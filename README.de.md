@@ -115,7 +115,7 @@ Unter **Einstellungen > Tastenkürzel** kannst du das globale Kürzel ändern un
 
 **Wo liegen meine Daten?** Standardmäßig unter `%APPDATA%\com.beetroot.desktop\`. Den aktuellen Ordner siehst du unter **Einstellungen > Daten**. Beende Beetroot über das Symbol im Infobereich, bevor du [den ganzen Ordner sicherst](PRIVACY.md#exporting-clipboard-history). Einstellungen und Schlüssel liegen separat. Lege den Ordner weder auf einem Netzlaufwerk noch in OneDrive, Dropbox oder Google Drive ab. Die automatischen Datenbanksicherungen enthalten keine Bilder oder Einstellungen.
 
-**Wie viele Clips bleiben im Verlauf?** Standardmäßig sind es 500 plus Clips mit Stern oder Tag. Der höchste Zahlenwert in den Einstellungen ist 1.000. Beetroot kann gespeicherte Werte bis 10.000 lesen. Die Bereinigung läuft in regelmäßigen Abständen. Um Clips sofort zu entfernen, lösche sie oder leere den Verlauf.
+**Wie viele Clips bleiben im Verlauf?** Standardmäßig sind es 500 plus Clips mit Stern oder Tag. In den Einstellungen kannst du ihn auf 1.000 erhöhen oder „Unbegrenzt“ wählen. Die Bereinigung läuft in regelmäßigen Abständen. Um Clips sofort zu entfernen, lösche sie oder leere den Verlauf.
 
 **Wie bekomme ich Updates?** Wenn du Beetroot nicht aus dem Microsoft Store installiert hast, sucht es nach dem Start auf GitHub nach Updates. Du entscheidest, wann du sie installierst. Unter **Einstellungen > Allgemein** kannst du die automatische Suche abschalten, unter **Einstellungen > Über** manuell suchen. Die Store-Version aktualisiert der Microsoft Store.
 

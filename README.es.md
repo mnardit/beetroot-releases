@@ -115,7 +115,7 @@ En **Configuración > Atajos** puedes cambiar el atajo global, asignar uno para 
 
 **¿Dónde están mis datos?** La carpeta predeterminada es `%APPDATA%\com.beetroot.desktop\`. En **Configuración > Datos** verás la que estás usando. Sal de Beetroot desde el icono del área de notificación antes de [copiar toda la carpeta](PRIVACY.md#exporting-clipboard-history). Los ajustes y las claves se guardan aparte. Mantén la carpeta fuera de OneDrive, Dropbox, Google Drive y las unidades de red. Las copias automáticas de la base de datos no incluyen imágenes ni ajustes.
 
-**¿Cuántos clips guarda Beetroot?** El límite predeterminado es de 500 clips, sin contar los que tienen estrella o etiqueta. El valor numérico más alto que puedes elegir en Configuración es 1000. Beetroot puede leer límites guardados de hasta 10 000. La limpieza es periódica. Para quitar clips de inmediato, bórralos o vacía el historial.
+**¿Cuántos clips guarda Beetroot?** El límite predeterminado es de 500 clips, sin contar los que tienen estrella o etiqueta. En Configuración puedes subirlo a 1000 o elegir «Sin límite». La limpieza es periódica. Para quitar clips de inmediato, bórralos o vacía el historial.
 
 **¿Cómo se actualiza?** La versión independiente busca actualizaciones en GitHub al iniciarse. Tú decides cuándo instalarlas. Puedes desactivar la búsqueda automática en **Configuración > General** o buscar a mano en **Configuración > Acerca de**. Microsoft Store actualiza su propia versión.
 
