@@ -115,7 +115,7 @@ In **Settings > Shortcuts** you can change the global shortcut, set one for plai
 
 **Where’s my data?** The default folder is `%APPDATA%\com.beetroot.desktop\`. Check **Settings > Data** for yours. Quit Beetroot from the tray before [backing up the whole folder](PRIVACY.md#exporting-clipboard-history). Settings and keys are separate. Keep the folder off network drives and out of OneDrive, Dropbox and Google Drive. Automatic database backups don’t include images or settings.
 
-**How much history does Beetroot keep?** The default limit is 500 clips, plus starred and tagged clips. The highest numbered option in Settings is 1,000. Beetroot can read a saved limit of up to 10,000. Cleanup runs periodically. To remove clips right away, delete them or clear history.
+**How much history does Beetroot keep?** The default limit is 500 clips, plus starred and tagged clips. In Settings you can raise it to 1,000 or choose Unlimited. Cleanup runs periodically. To remove clips right away, delete them or clear history.
 
 **How do updates work?** The standalone app checks GitHub after startup and lets you choose when to install. Turn off automatic checks in **Settings > General** or check manually in **Settings > About**. Microsoft Store handles its own updates.
 
