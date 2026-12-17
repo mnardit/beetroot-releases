@@ -1,15 +1,16 @@
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import { pasteItem, copyToClipboard } from "../lib/paste";
+import { pasteItem, copyToClipboard, PasteInjectionError } from "../lib/paste";
 import {
+  openImageExternal,
   showInExplorer,
   ocrImage,
   hideWindow,
   dbGetItem,
-  readImageBase64,
   showCopyOverlay,
 } from "../lib/tauri";
 import { textEntry } from "../lib/clipboard-utils";
+import { activateForOverlay } from "../lib/activation";
 import { OVERLAY_DURATION_MS } from "../lib/settings";
 import { createLogger } from "../lib/log";
 import type { ClipboardEntry } from "../types/clipboard";
@@ -18,11 +19,12 @@ import type { TFunction } from "../lib/i18n";
 
 const log = createLogger("clipboardActions");
 
+/** Outcome of text recognition on an image clip. */
+export type OcrResult = { status: "ok"; text: string } | { status: "empty" } | { status: "error" };
+
 interface UseClipboardActionsDeps {
   settings: AppSettings;
   addItem: (content: string, html?: string, sourceApp?: string, sourceTitle?: string) => void;
-  removeItem: (id: number) => Promise<void>;
-  restoreItem: (entry: ClipboardEntry, imageBase64?: string) => Promise<void>;
   starItem: (id: number, starred: boolean) => Promise<void>;
   touchItem: (id: number) => Promise<void>;
   previewItem: ClipboardEntry | null;
@@ -31,16 +33,19 @@ interface UseClipboardActionsDeps {
   setTransformItem: (item: ClipboardEntry | null) => void;
   setContextMenu: (menu: { x: number; y: number; item: ClipboardEntry } | null) => void;
   showError: (msg: string) => void;
+  showCopy?: (msg: string) => void;
   showInfo: (msg: string, action?: { label: string; onClick: () => void }) => void;
   t: TFunction;
+  /** Counts preview requests and closes: a load that is no longer the latest is ignored. */
+  previewSeqRef?: React.MutableRefObject<number>;
+  /** The clip the preview shows or is loading. */
+  previewTargetRef?: React.MutableRefObject<number | null>;
 }
 
 export function useClipboardActions(deps: UseClipboardActionsDeps) {
   const {
     settings,
     addItem,
-    removeItem,
-    restoreItem,
     starItem: starItemDb,
     touchItem,
     previewItem,
@@ -50,41 +55,61 @@ export function useClipboardActions(deps: UseClipboardActionsDeps) {
     setContextMenu,
     showError,
     showInfo,
+    showCopy = showInfo,
     t,
   } = deps;
   const [pastingItemId, setPastingItemId] = useState<number | null>(null);
-  const isPastingRef = useRef(false);
-  const showCopyFeedback = useCallback(async () => {
-    showInfo(t("toast.copied"));
-    if (!settings.showCopiedOverlay) return;
-    try {
-      // A final focus/modifier guard may reject paste after the popup has hidden.
-      if (!(await getCurrentWindow().isVisible())) {
-        await showCopyOverlay(
-          t("overlay.copied"),
-          settings.overlayPosition,
-          OVERLAY_DURATION_MS[settings.overlayDuration],
-          settings.overlayAnimation,
-        );
-      }
-    } catch (error) {
-      // Clipboard writing already succeeded; feedback failure must not retry it.
-      log.warn("Copy-only feedback unavailable", error);
+  const pasteRef = useRef<AbortController | null>(null);
+  useEffect(() => {
+    function cancelPaste() {
+      pasteRef.current?.abort();
+      pasteRef.current = null;
+      setPastingItemId(null);
     }
-  }, [
-    showInfo,
-    t,
-    settings.showCopiedOverlay,
-    settings.overlayPosition,
-    settings.overlayDuration,
-    settings.overlayAnimation,
-  ]);
+    window.addEventListener("beetroot-popup-changed", cancelPaste);
+    return () => {
+      window.removeEventListener("beetroot-popup-changed", cancelPaste);
+      pasteRef.current?.abort();
+    };
+  }, []);
+  const localPreviewSeqRef = useRef(0);
+  const localPreviewTargetRef = useRef<number | null>(null);
+  const previewSeqRef = deps.previewSeqRef ?? localPreviewSeqRef;
+  const previewTargetRef = deps.previewTargetRef ?? localPreviewTargetRef;
+  const showCopyFeedback = useCallback(
+    async (message?: string) => {
+      showCopy(message ?? t("toast.copied"));
+      if (!settings.showCopiedOverlay) return;
+      try {
+        // A final focus/modifier guard may reject paste after the popup has hidden.
+        if (!(await getCurrentWindow().isVisible())) {
+          await showCopyOverlay(
+            message ?? t("overlay.copied"),
+            settings.overlayPosition,
+            OVERLAY_DURATION_MS[settings.overlayDuration],
+            settings.overlayAnimation,
+          );
+        }
+      } catch (error) {
+        // Clipboard writing already succeeded; feedback failure must not retry it.
+        log.warn("Copy-only feedback unavailable", error);
+      }
+    },
+    [
+      showCopy,
+      t,
+      settings.showCopiedOverlay,
+      settings.overlayPosition,
+      settings.overlayDuration,
+      settings.overlayAnimation,
+    ],
+  );
   const loadItem = useCallback(
-    async (id: number) => {
+    async (id: number, signal?: AbortSignal) => {
       try {
         return await dbGetItem(id);
       } catch {
-        showError(t("toast.loadFailed"));
+        if (!signal?.aborted) showError(t("toast.loadFailed"));
         return null;
       }
     },
@@ -92,39 +117,53 @@ export function useClipboardActions(deps: UseClipboardActionsDeps) {
   );
 
   const handleSelect = useCallback(
-    async (item: ClipboardEntry) => {
-      if (isPastingRef.current) return;
-      isPastingRef.current = true;
+    /** `format` overrides the paste format setting (the preview's other-format action). */
+    async (item: ClipboardEntry, format?: AppSettings["pasteFormat"]) => {
+      if (pasteRef.current) return;
+      const generation = window.__beetrootPopup ?? 0;
+      const request = new AbortController();
+      pasteRef.current = request;
+      const stale = () => request.signal.aborted || generation !== (window.__beetrootPopup ?? 0);
       // When pinned (alwaysOnTop), always copy-only — window stays visible
       const autoPaste = settings.pasteMode === "auto" && !settings.alwaysOnTop;
       setPastingItemId(item.id);
       // Brief delay so the visual selection feedback renders before window hides for paste
       if (autoPaste) await new Promise((r) => setTimeout(r, 120));
       try {
-        // Fetch full content — search results have truncated content/no html
-        const fullItem = await loadItem(item.id);
-        if (!fullItem) return;
-        const result = await pasteItem(fullItem, autoPaste, settings.pasteFormat ?? "plain");
+        if (stale()) return;
+        const fullItem = await loadItem(item.id, request.signal);
+        if (stale() || !fullItem) return;
+        if (fullItem.content_type === "image" && !fullItem.image_path) return;
+        const result = await pasteItem(
+          fullItem,
+          autoPaste,
+          format ?? settings.pasteFormat ?? "plain",
+          () => !stale(),
+          generation,
+        );
+        if (!result && stale()) return;
         // Bump last_used so the item moves to the top of the list
         touchItem(item.id);
         if (result?.status === "copied") {
           await showCopyFeedback();
         } else if (settings.alwaysOnTop) {
           // Pinned mode: window stays visible, show toast as feedback
-          showInfo(t("toast.copied"));
+          showCopy(t("toast.copied"));
         } else if (!autoPaste) {
           await hideWindow();
         }
-      } catch {
-        showError(t("toast.pasteFailed"));
+      } catch (error) {
+        if (!stale() || error instanceof PasteInjectionError) showError(t("toast.pasteFailed"));
       } finally {
-        setPastingItemId(null);
-        isPastingRef.current = false;
+        if (pasteRef.current === request) {
+          pasteRef.current = null;
+          setPastingItemId(null);
+        }
       }
     },
     [
       showError,
-      showInfo,
+      showCopy,
       showCopyFeedback,
       touchItem,
       settings.pasteMode,
@@ -136,87 +175,65 @@ export function useClipboardActions(deps: UseClipboardActionsDeps) {
   );
 
   const handleCopyToClipboard = useCallback(
-    async (item: ClipboardEntry) => {
+    async (item: ClipboardEntry, format?: AppSettings["pasteFormat"]) => {
       try {
         const fullItem = await loadItem(item.id);
         if (!fullItem) return;
-        await copyToClipboard(fullItem, settings.pasteFormat ?? "plain");
+        await copyToClipboard(fullItem, format ?? settings.pasteFormat ?? "plain");
         touchItem(item.id);
-        showInfo(t("toast.copied"));
+        showCopy(t("toast.copied"));
       } catch {
         showError(t("toast.pasteFailed"));
       }
     },
-    [touchItem, showInfo, showError, settings.pasteFormat, t, loadItem],
-  );
-
-  const handleDelete = useCallback(
-    async (item: ClipboardEntry) => {
-      const fullItem = await loadItem(item.id);
-      if (!fullItem) return;
-      // Snapshot the image BEFORE delete — db_delete_item also removes the
-      // PNG from disk, so undo needs a source to restore from.
-      let imageBase64: string | undefined;
-      if (fullItem.content_type === "image" && fullItem.image_path) {
-        try {
-          imageBase64 = await readImageBase64(fullItem.image_path);
-        } catch {
-          // Without the bytes, this image cannot be restored after deletion.
-        }
-      }
-      try {
-        await removeItem(item.id);
-      } catch {
-        return; // error toast already shown by useDatabase.reportError
-      }
-      if (fullItem.content_type === "image" && !imageBase64) {
-        showInfo(t("deleted"));
-        return;
-      }
-      showInfo(t("deleted"), {
-        label: t("undo"),
-        onClick: () => restoreItem(fullItem, imageBase64).catch(() => {}),
-      });
-    },
-    [removeItem, restoreItem, showInfo, t, loadItem],
+    [touchItem, showCopy, showError, settings.pasteFormat, t, loadItem],
   );
 
   const handleStar = useCallback(
     async (id: number, starred: boolean) => {
-      try {
-        await starItemDb(id, starred);
-      } catch {
-        return;
-      }
+      // useDatabase already reports the error. The preview awaits this write
+      // before showing the new protection state.
+      await starItemDb(id, starred);
       showInfo(starred ? t("toast.pinned") : t("toast.unpinned"));
     },
     [starItemDb, showInfo, t],
+  );
+
+  // Loads may finish out of order (fast Down presses) or after the preview closed:
+  // only the latest request may change what the preview shows.
+  const loadPreview = useCallback(
+    async (item: ClipboardEntry) => {
+      const seq = ++previewSeqRef.current;
+      const shownId = previewItem?.id ?? null;
+      previewTargetRef.current = item.id;
+      const full = await loadItem(item.id);
+      if (seq !== previewSeqRef.current) return;
+      if (full) setPreviewItem(full);
+      else previewTargetRef.current = shownId;
+    },
+    [setPreviewItem, previewItem?.id, loadItem, previewSeqRef, previewTargetRef],
   );
 
   const handlePreview = useCallback(
     async (item: ClipboardEntry) => {
       // Toggle: Space opens preview, second Space on same item closes it
       if (previewItem?.id === item.id) {
+        previewSeqRef.current++;
+        previewTargetRef.current = null;
         setPreviewItem(null);
       } else {
         // Fetch full content for preview (search results are truncated to 200 chars)
-        const full = await loadItem(item.id);
-        if (full) setPreviewItem(full);
+        await loadPreview(item);
       }
     },
-    [setPreviewItem, previewItem, loadItem],
+    [setPreviewItem, previewItem, loadPreview, previewSeqRef, previewTargetRef],
   );
 
-  const handlePreviewNavigate = useCallback(
-    async (item: ClipboardEntry) => {
-      const full = await loadItem(item.id);
-      if (full) setPreviewItem(full);
-    },
-    [setPreviewItem, loadItem],
-  );
+  const handlePreviewNavigate = loadPreview;
 
   const handleTransform = useCallback(
-    async (item: ClipboardEntry) => {
+    /** `allow` decides on the loaded clip (the list may hold only its start). */
+    async (item: ClipboardEntry, allow?: (full: ClipboardEntry) => boolean) => {
       // Allow both text and image clips (vision prompts for images)
       // Toggle: Alt+T opens, second Alt+T on same item closes
       if (transformItem?.id === item.id) {
@@ -224,7 +241,7 @@ export function useClipboardActions(deps: UseClipboardActionsDeps) {
       } else {
         // Always fetch full content — search results are truncated to 200 chars
         const full = await loadItem(item.id);
-        if (full) setTransformItem(full);
+        if (full && (!allow || allow(full))) setTransformItem(full);
       }
     },
     [setTransformItem, transformItem, loadItem],
@@ -234,20 +251,25 @@ export function useClipboardActions(deps: UseClipboardActionsDeps) {
     async (text: string, sourceItemId?: number) => {
       setTransformItem(null);
       const autoPaste = settings.pasteMode === "auto" && !settings.alwaysOnTop;
+      const generation = window.__beetrootPopup ?? 0;
+      const current = () => generation === (window.__beetrootPopup ?? 0);
       try {
-        const result = await pasteItem(textEntry(text), autoPaste);
+        const result = await pasteItem(textEntry(text), autoPaste, "plain", current, generation);
+        if (!result && !current()) return;
         if (sourceItemId) touchItem(sourceItemId);
         addItem(text); // save transformed text to history
         if (result?.status === "copied") await showCopyFeedback();
-        else showInfo(t(autoPaste ? "toast.pasted" : "toast.copied"));
-      } catch {
-        showError(t("toast.pasteFailed"));
+        else if (autoPaste) showInfo(t("toast.pasted"));
+        else showCopy(t("toast.copied"));
+      } catch (error) {
+        if (current() || error instanceof PasteInjectionError) showError(t("toast.pasteFailed"));
       }
     },
     [
       setTransformItem,
       touchItem,
       addItem,
+      showCopy,
       showInfo,
       showCopyFeedback,
       showError,
@@ -259,9 +281,24 @@ export function useClipboardActions(deps: UseClipboardActionsDeps) {
 
   const handleItemContextMenu = useCallback(
     (x: number, y: number, item: ClipboardEntry) => {
+      // In no-focus mode the keyboard hook hides the window on Escape and arrows move the
+      // list: activate so the menu itself gets its keys (Escape closes only the menu).
+      activateForOverlay();
       setContextMenu({ x, y, item });
     },
     [setContextMenu],
+  );
+
+  const handleOpenInViewer = useCallback(
+    async (item: ClipboardEntry) => {
+      if (item.content_type !== "image" || !item.image_path) return;
+      try {
+        await openImageExternal(item.id);
+      } catch {
+        showError(t("toast.viewerFailed"));
+      }
+    },
+    [showError, t],
   );
 
   const handleShowInExplorer = useCallback(
@@ -275,22 +312,27 @@ export function useClipboardActions(deps: UseClipboardActionsDeps) {
     [showError, t],
   );
 
+  // Only the context menu adds a clip. The preview shows the result and has its own Copy.
   const handleOcr = useCallback(
-    async (item: ClipboardEntry) => {
-      if (item.content_type !== "image" || !item.image_path) return;
-      showInfo(t("toast.ocrStarted"));
+    async (item: ClipboardEntry, fromMenu = true): Promise<OcrResult> => {
+      if (item.content_type !== "image" || !item.image_path) return { status: "error" };
+      if (fromMenu) showInfo(t("toast.ocrStarted"));
       try {
         const text = await ocrImage(item.image_path);
         const trimmed = text.trim();
-        if (trimmed) {
+        if (!trimmed) {
+          if (fromMenu) showInfo(t("toast.ocrEmpty"));
+          return { status: "empty" };
+        }
+        if (fromMenu) {
           addItem(trimmed);
           showInfo(t("toast.ocrSuccess"));
-        } else {
-          showInfo(t("toast.ocrEmpty"));
         }
+        return { status: "ok", text: trimmed };
       } catch (e) {
         const msg = e instanceof Error ? e.message : String(e);
-        showError(t("toast.ocrFailed") + ": " + msg);
+        if (fromMenu) showError(t("toast.ocrFailed") + ": " + msg);
+        return { status: "error" };
       }
     },
     [addItem, showInfo, showError, t],
@@ -298,15 +340,16 @@ export function useClipboardActions(deps: UseClipboardActionsDeps) {
 
   return {
     pastingItemId,
+    showCopyFeedback,
     handleSelect,
     handleCopyToClipboard,
-    handleDelete,
     handleStar,
     handlePreview,
     handlePreviewNavigate,
     handleTransform,
     handleApplyTransform,
     handleItemContextMenu,
+    handleOpenInViewer,
     handleShowInExplorer,
     handleOcr,
   };

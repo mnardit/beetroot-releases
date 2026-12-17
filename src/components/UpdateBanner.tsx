@@ -1,6 +1,13 @@
-import { IconDownload, IconRefresh, IconAlertCircle } from "@tabler/icons-react";
+import {
+  IconDownload,
+  IconLoader2,
+  IconCircleCheck,
+  IconAlertCircle,
+  IconX,
+} from "@tabler/icons-react";
 import { useTranslation } from "../lib/i18n";
 import type { UpdateStatus } from "../hooks/useUpdater";
+import { Tooltip } from "./Tooltip";
 import "../styles/UpdateBanner.css";
 
 interface UpdateBannerProps {
@@ -13,61 +20,65 @@ interface UpdateBannerProps {
 export function UpdateBanner({ status, onDownload, onRestart, onDismiss }: UpdateBannerProps) {
   const t = useTranslation();
 
-  // Only show for certain states
-  if (status.state === "idle" || status.state === "checking" || status.state === "upToDate") {
-    return null;
+  let message: string;
+  switch (status.state) {
+    case "available":
+      message = t("update.available", { version: status.version });
+      break;
+    case "downloading":
+      message = t("update.downloading");
+      break;
+    case "ready":
+      message = t("update.ready");
+      break;
+    case "error":
+      message = t("update.error", { error: status.message });
+      break;
+    default:
+      message = "";
   }
 
+  const progress = status.state === "downloading" ? ` ${status.progress}%` : "";
   return (
-    <div className="update-banner" role="alert" aria-live="polite">
-      {status.state === "available" && (
-        <>
-          <span className="update-banner__text">
-            <IconDownload size={16} className="update-banner__icon" />
-            {t("update.available", { version: status.version })}
-          </span>
-          <div className="update-banner__actions">
-            <button className="update-banner__btn update-banner__btn--primary" onClick={onDownload}>
-              {t("update.download")}
-            </button>
-            <button
-              className="update-banner__btn update-banner__btn--secondary"
-              onClick={onDismiss}
-            >
-              {t("update.later")}
-            </button>
-          </div>
-        </>
-      )}
-
-      {status.state === "downloading" && (
-        <span className="update-banner__text">
-          {t("update.downloading")} {status.progress}%
-        </span>
-      )}
-
+    <div className={message ? "popup-bar update-banner" : "sr-only"}>
+      {status.state === "available" && <IconDownload aria-hidden />}
+      {status.state === "downloading" && <IconLoader2 className="icon-spin" aria-hidden />}
       {status.state === "ready" && (
+        <IconCircleCheck className="update-banner__success" aria-hidden />
+      )}
+      {status.state === "error" && <IconAlertCircle className="update-banner__error" aria-hidden />}
+      <Tooltip text={message + progress} overflowOnly>
+        <span className="update-banner__text" data-tooltip-label>
+          <span role="status">{status.state !== "error" && message}</span>
+          {status.state === "error" && <span role="alert">{message}</span>}
+          {progress && <span aria-live="off">{progress}</span>}
+        </span>
+      </Tooltip>
+      {(status.state === "available" || status.state === "ready") && (
         <>
-          <span className="update-banner__text">
-            <IconRefresh size={16} className="update-banner__icon" />
-            {t("update.ready")}
-          </span>
-          <button className="update-banner__btn update-banner__btn--primary" onClick={onRestart}>
-            {t("update.restart")}
+          <button
+            type="button"
+            className="bar-button"
+            onClick={status.state === "ready" ? onRestart : onDownload}
+          >
+            {t(status.state === "ready" ? "update.restart" : "update.download")}
+          </button>
+          <button type="button" className="bar-button bar-button--ghost" onClick={onDismiss}>
+            {t("update.later")}
           </button>
         </>
       )}
-
       {status.state === "error" && (
-        <>
-          <span className="update-banner__text update-banner__text--error">
-            <IconAlertCircle size={16} className="update-banner__icon" />
-            {t("update.error", { error: status.message })}
-          </span>
-          <button className="update-banner__btn update-banner__btn--secondary" onClick={onDismiss}>
-            {t("close")}
+        <Tooltip text={t("close")}>
+          <button
+            type="button"
+            className="bar-button bar-button--ghost update-banner__close"
+            onClick={onDismiss}
+            aria-label={t("close")}
+          >
+            <IconX className="bar-icon-sm" aria-hidden />
           </button>
-        </>
+        </Tooltip>
       )}
     </div>
   );

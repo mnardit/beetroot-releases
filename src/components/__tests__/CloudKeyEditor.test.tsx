@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, within } from "@testing-library/react";
 import { StrictMode } from "react";
 import { invoke } from "@tauri-apps/api/core";
-import { CloudKeyEditor } from "../CloudKeyEditor";
+import { CloudKeyEditor, KeyMigrationRecovery } from "../CloudKeyEditor";
 import { CLOUD_PROVIDERS, SETTINGS_KEY, loadSettings, saveSettings } from "../../lib/settings";
 import { migrateSecretsFromLocalStorage } from "../../lib/secrets-migration";
 import { en } from "../../lib/i18n";
@@ -41,10 +41,8 @@ describe("CloudKeyEditor", () => {
     ipc.mockClear();
     const callbacks = props();
     callbacks.onRetry.mockImplementation(() => migrateSecretsFromLocalStorage());
-    const { container } = render(
-      <CloudKeyEditor {...callbacks} provider="gemini" ready={false} migrationError />,
-    );
-    const ui = within(container);
+    const { container } = render(<KeyMigrationRecovery onRetry={callbacks.onRetry} />);
+    const ui = within(within(container).getByRole("group", { name: "Google Gemini" }));
     fireEvent.click(ui.getByRole("button", { name: "Discard old key" }));
     expect(JSON.parse(localStorage.getItem(SETTINGS_KEY)!).geminiKey).toBe("bad\nkey");
     fireEvent.click(ui.getByRole("button", { name: "Cancel" }));
@@ -126,7 +124,7 @@ describe("CloudKeyEditor", () => {
     expect(callbacks.onKeysChanged).not.toHaveBeenCalled();
   });
 
-  it("disables key actions until bootstrap succeeds and offers retry after failure", () => {
+  it("disables key actions until bootstrap succeeds", () => {
     const callbacks = props();
     const { container } = render(<CloudKeyEditor {...callbacks} ready={false} migrationError />);
     for (const key of [
@@ -136,8 +134,6 @@ describe("CloudKeyEditor", () => {
     ] as const) {
       expect(within(container).getByRole("button", { name: en[key] })).toBeDisabled();
     }
-    fireEvent.click(within(container).getByRole("button", { name: en["settings.aiRetryKeys"] }));
-    expect(callbacks.onRetry).toHaveBeenCalledTimes(1);
     expect(ipc).not.toHaveBeenCalled();
   });
 

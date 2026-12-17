@@ -23,7 +23,7 @@ export default defineConfig(async () => ({
     maxWorkers: Math.min(4, availableParallelism()),
     environment: "happy-dom",
     setupFiles: ["./src/test/setup.ts"],
-    exclude: ["e2e/**", "node_modules/**", ".claude/**"],
+    exclude: ["node_modules/**", ".claude/**"],
     coverage: {
       provider: "v8",
       include: ["src/**/*.{ts,tsx}"],

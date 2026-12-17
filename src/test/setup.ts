@@ -31,11 +31,6 @@ vi.mock("@tauri-apps/api/event", () => ({
   listen: vi.fn().mockResolvedValue(() => {}),
 }));
 
-// Mock Tauri dialog plugin
-vi.mock("@tauri-apps/plugin-dialog", () => ({
-  open: vi.fn().mockResolvedValue(null),
-}));
-
 // Mock Tauri webview window
 vi.mock("@tauri-apps/api/webviewWindow", () => ({
   getCurrentWebviewWindow: () => ({
@@ -98,6 +93,7 @@ vi.mock("tauri-plugin-clipboard-api", () => ({
   writeImageBase64: vi.fn().mockResolvedValue(undefined),
   writeHtmlAndText: vi.fn().mockResolvedValue(undefined),
   hasHTML: vi.fn().mockResolvedValue(false),
+  hasText: vi.fn().mockResolvedValue(true),
   readHtml: vi.fn().mockResolvedValue(""),
 }));
 

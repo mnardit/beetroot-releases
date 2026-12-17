@@ -5,18 +5,30 @@ use tauri::Manager;
 use tracing::{info, warn};
 
 use crate::error::AppError;
-use crate::hotkey::{self, HotkeyManager};
+use crate::hotkey::{self, HotkeyManager, Registration};
 
 pub struct PlainTextShortcut(pub parking_lot::Mutex<String>);
 
 pub(crate) trait ShortcutRegistrar {
-    fn register(&self, id: i32, modifiers: u32, code: Code) -> Result<(), String>;
+    fn register(
+        &self,
+        id: i32,
+        modifiers: u32,
+        code: Code,
+        registration: Registration,
+    ) -> Result<(), String>;
     fn unregister(&self, id: i32) -> Result<(), String>;
 }
 
 impl ShortcutRegistrar for HotkeyManager {
-    fn register(&self, id: i32, modifiers: u32, code: Code) -> Result<(), String> {
-        self.register(id, modifiers, code)
+    fn register(
+        &self,
+        id: i32,
+        modifiers: u32,
+        code: Code,
+        registration: Registration,
+    ) -> Result<(), String> {
+        self.register(id, modifiers, code, registration)
     }
     fn unregister(&self, id: i32) -> Result<(), String> {
         self.unregister(id)
@@ -30,6 +42,7 @@ pub(crate) fn initialize_main_shortcut(
         hotkey::ID_MAIN_PRIMARY,
         hotkey::MOD_CONTROL,
         Code::Backquote,
+        Registration::Assign,
     ) {
         Ok(()) => "Ctrl+Backquote",
         Err(e) => {
@@ -41,8 +54,66 @@ pub(crate) fn initialize_main_shortcut(
 }
 
 #[tauri::command]
-pub fn retry_no_focus_navigation(app: tauri::AppHandle, vk: u32, generation: u64) {
-    hotkey::retry_no_focus_navigation(app, vk, generation);
+pub fn confirm_no_focus(
+    delete_done: Option<bool>,
+    generation: u64,
+    escape: Option<u64>,
+    enter_done: Option<bool>,
+    auto_paste: Option<bool>,
+) {
+    if delete_done.is_some() {
+        crate::keyboard_hook::finish_delete(generation);
+        return;
+    }
+    crate::keyboard_hook::confirm(generation, escape, enter_done == Some(true), auto_paste);
+}
+
+#[tauri::command]
+pub fn set_no_focus_view(view: &str, generation: Option<u64>) {
+    use crate::keyboard_hook::VIEW;
+    use std::sync::atomic::Ordering::Relaxed;
+    if matches!(view, "block-search" | "allow-search") {
+        hotkey::set_search_blocked(generation, view == "block-search");
+        return;
+    }
+    let _ = VIEW.fetch_update(Relaxed, Relaxed, |current| Some(view_flags(current, view)));
+}
+
+// Undo belongs to the popup, independently of which view owns navigation.
+fn view_flags(current: u8, view: &str) -> u8 {
+    use crate::keyboard_hook::{IMAGE, LIST, UNDO, VIEWER};
+    match view {
+        "undo" => current | UNDO,
+        "no-undo" => current & !UNDO,
+        "list" => (current & UNDO) | LIST,
+        "image" => (current & UNDO) | IMAGE,
+        "image-viewer" => (current & UNDO) | IMAGE | VIEWER,
+        _ => current & UNDO,
+    }
+}
+
+#[test]
+fn undo_survives_list_cleanup_and_preview_changes() {
+    use crate::keyboard_hook::{IMAGE, LIST, UNDO, VIEWER};
+    let list = view_flags(LIST, "undo");
+    assert_eq!(list, LIST | UNDO);
+    let text = view_flags(list, "none");
+    assert_eq!(text, UNDO);
+    let image = view_flags(text, "image");
+    assert_eq!(image, IMAGE | UNDO);
+    assert_eq!(view_flags(image, "image-viewer"), IMAGE | VIEWER | UNDO);
+    assert_eq!(view_flags(image, "no-undo"), IMAGE);
+    assert_eq!(view_flags(image, "none"), UNDO);
+}
+
+#[tauri::command]
+pub fn retry_no_focus_navigation(
+    app: tauri::AppHandle,
+    vk: u32,
+    generation: u64,
+    text: Option<String>,
+) {
+    hotkey::retry_no_focus_navigation(app, vk, generation, text);
 }
 
 /// Parsed hotkey definition (replaces tauri_plugin_global_shortcut::Shortcut).
@@ -161,13 +232,14 @@ fn register_with_variants(
     def: &HotkeyDef,
     primary_id: i32,
     altgr_id: i32,
+    registration: Registration,
 ) -> Result<(), String> {
     let win_mods = hotkey::parse_modifiers_to_win(def.modifiers);
-    manager.register(primary_id, win_mods, def.code)?;
+    manager.register(primary_id, win_mods, def.code, registration)?;
 
     if needs_altgr_variant(def) {
         let altgr_mods = win_mods | hotkey::MOD_CONTROL;
-        if let Err(e) = manager.register(altgr_id, altgr_mods, def.code) {
+        if let Err(e) = manager.register(altgr_id, altgr_mods, def.code, registration) {
             // Rollback primary
             manager.unregister(primary_id)?;
             return Err(e);
@@ -183,12 +255,13 @@ pub async fn change_hotkey(app: tauri::AppHandle, shortcut_str: String) -> Resul
     let manager = app.state::<HotkeyManager>();
     let current = app.state::<crate::CurrentShortcutStr>();
     let mut current = current.0.lock();
-    replace_shortcut(
+    apply_shortcut(
         &*manager,
         &mut current,
         &shortcut_str,
         hotkey::ID_MAIN_PRIMARY,
         hotkey::ID_MAIN_ALTGR,
+        Registration::Saved,
     )
     .map(|_| ())
 }
@@ -203,12 +276,13 @@ pub async fn register_plain_text_hotkey(
     let manager = app.state::<HotkeyManager>();
     let current = app.state::<PlainTextShortcut>();
     let mut current = current.0.lock();
-    replace_shortcut(
+    apply_shortcut(
         &*manager,
         &mut current,
         &shortcut_str,
         hotkey::ID_PLAIN_PRIMARY,
         hotkey::ID_PLAIN_ALTGR,
+        Registration::Saved,
     )
     .map(|_| ())
 }
@@ -226,29 +300,37 @@ pub async fn replace_hotkey(
     app: tauri::AppHandle,
     action: HotkeyAction,
     shortcut_str: String,
+    restore: Option<bool>,
 ) -> Result<String, AppError> {
     let manager = app.state::<HotkeyManager>();
+    let registration = if restore == Some(true) {
+        Registration::Saved
+    } else {
+        Registration::Assign
+    };
     match action {
         HotkeyAction::Main => {
             let current = app.state::<crate::CurrentShortcutStr>();
             let mut current = current.0.lock();
-            replace_shortcut(
+            apply_shortcut(
                 &*manager,
                 &mut current,
                 &shortcut_str,
                 hotkey::ID_MAIN_PRIMARY,
                 hotkey::ID_MAIN_ALTGR,
+                registration,
             )
         }
         HotkeyAction::PlainText => {
             let current = app.state::<PlainTextShortcut>();
             let mut current = current.0.lock();
-            replace_shortcut(
+            apply_shortcut(
                 &*manager,
                 &mut current,
                 &shortcut_str,
                 hotkey::ID_PLAIN_PRIMARY,
                 hotkey::ID_PLAIN_ALTGR,
+                registration,
             )
         }
     }
@@ -294,6 +376,24 @@ fn replace_shortcut(
     primary: i32,
     altgr: i32,
 ) -> Result<String, AppError> {
+    apply_shortcut(
+        manager,
+        current,
+        replacement,
+        primary,
+        altgr,
+        Registration::Assign,
+    )
+}
+
+fn apply_shortcut(
+    manager: &impl ShortcutRegistrar,
+    current: &mut String,
+    replacement: &str,
+    primary: i32,
+    altgr: i32,
+    registration: Registration,
+) -> Result<String, AppError> {
     let parse = |value: &str| {
         if value.is_empty() {
             Ok(None)
@@ -309,9 +409,11 @@ fn replace_shortcut(
     manager.unregister(primary).map_err(AppError::Other)?;
     manager.unregister(altgr).map_err(AppError::Other)?;
     if let Some(new) = new {
-        if let Err(error) = register_with_variants(manager, &new, primary, altgr) {
+        if let Err(error) = register_with_variants(manager, &new, primary, altgr, registration) {
             if let Some(old) = old {
-                if let Err(rollback) = register_with_variants(manager, &old, primary, altgr) {
+                if let Err(rollback) =
+                    register_with_variants(manager, &old, primary, altgr, Registration::Saved)
+                {
                     current.clear();
                     return Err(AppError::Other(format!("Failed to register hotkey: {error}. Rollback failed: {rollback}. No hotkey is active for this action. Restart the app.")));
                 }
@@ -322,6 +424,11 @@ fn replace_shortcut(
         }
     }
     Ok(std::mem::replace(current, replacement.to_string()))
+}
+
+#[tauri::command]
+pub(crate) fn get_search_keys() -> hotkey::SearchKeys {
+    hotkey::get_search_keys()
 }
 
 /// Returns display characters for all known key codes on the current keyboard layout.
@@ -342,10 +449,18 @@ mod tests {
         active: RefCell<HashMap<i32, (u32, Code)>>,
         blocked: RefCell<Vec<(u32, Code)>>,
         calls: RefCell<Vec<(i32, bool)>>,
+        registrations: RefCell<Vec<Registration>>,
     }
 
     impl ShortcutRegistrar for FakeRegistrar {
-        fn register(&self, id: i32, modifiers: u32, code: Code) -> Result<(), String> {
+        fn register(
+            &self,
+            id: i32,
+            modifiers: u32,
+            code: Code,
+            registration: Registration,
+        ) -> Result<(), String> {
+            self.registrations.borrow_mut().push(registration);
             self.calls.borrow_mut().push((id, true));
             let key = (modifiers, code);
             if self.blocked.borrow().contains(&key)
@@ -365,6 +480,35 @@ mod tests {
             self.active.borrow_mut().remove(&id);
             Ok(())
         }
+    }
+
+    #[test]
+    fn startup_and_rollback_restore_saved_bindings() {
+        let registrar = FakeRegistrar::default();
+        let mut current = String::new();
+        apply_shortcut(
+            &registrar,
+            &mut current,
+            "Ctrl+KeyZ",
+            1,
+            2,
+            Registration::Saved,
+        )
+        .unwrap();
+        registrar
+            .blocked
+            .borrow_mut()
+            .push((hotkey::MOD_CONTROL, Code::KeyY));
+        assert!(replace_shortcut(&registrar, &mut current, "Ctrl+KeyY", 1, 2).is_err());
+        assert_eq!(current, "Ctrl+KeyZ");
+        assert_eq!(
+            *registrar.registrations.borrow(),
+            [
+                Registration::Saved,
+                Registration::Assign,
+                Registration::Saved
+            ]
+        );
     }
 
     #[test]

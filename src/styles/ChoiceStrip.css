@@ -1,0 +1,42 @@
+.choice-strip {
+  display: flex;
+  align-items: center;
+  min-inline-size: 0;
+}
+
+.choice-strip__arrow:not([hidden]) {
+  display: grid;
+  place-items: center;
+  flex: none;
+  inline-size: var(--hit-min);
+  block-size: var(--hit-min);
+  color: var(--ink-muted);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  cursor: pointer;
+}
+
+.choice-strip__arrow:enabled:hover {
+  color: var(--ink);
+  background: var(--fill-subtle);
+}
+
+.choice-strip__arrow svg {
+  inline-size: var(--icon-md);
+  block-size: var(--icon-md);
+}
+
+.choice-strip__arrow:dir(rtl) svg {
+  transform: scaleX(-1);
+}
+
+:root .choice-strip__arrow:focus-visible {
+  outline-offset: calc(-1 * var(--focus-w));
+}
+
+/* Keep the roving tab stop reachable. Focus reveals it before paint. */
+.choice-strip [data-clipped] {
+  clip-path: inset(100%);
+  pointer-events: none;
+}

@@ -26,7 +26,7 @@ if (!msixMatch) {
 }
 const msix = msixMatch[1];
 
-const expected = `${pkg}.0`;
+const expected = `${pkg.replace(/-.*$/, "")}.0`; // MSIX has no pre-release part
 const drifts = [];
 if (lock !== pkg) drifts.push(`package-lock.json: ${lock} (expected ${pkg})`);
 if (tauri !== pkg) drifts.push(`tauri.conf.json: ${tauri} (expected ${pkg})`);

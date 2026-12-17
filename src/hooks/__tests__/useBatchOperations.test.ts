@@ -1,169 +1,119 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { afterEach, describe, it, expect, vi } from "vitest";
+import { invoke } from "@tauri-apps/api/core";
 import { renderHook, act } from "@testing-library/react";
 import { useBatchOperations } from "../useBatchOperations";
-import { makeEntry } from "../../test/fixtures";
+import { defaultSettings, makeEntry } from "../../test/fixtures";
 
-const mockReadImageBase64 = vi.fn();
-const mockDbGetItem = vi.fn();
-vi.mock("../../lib/tauri", () => ({
-  readImageBase64: (...args: unknown[]) => mockReadImageBase64(...args),
-  dbGetItem: (...args: unknown[]) => mockDbGetItem(...args),
-}));
-
-vi.mock("../../lib/paste", () => ({
-  pasteItem: vi.fn(),
-}));
-
-vi.mock("../../lib/clipboard-utils", () => ({
-  textEntry: (text: string) => ({ id: 0, content: text, content_type: "text" }),
-}));
-
-const t = (key: string, opts?: { count?: number; skipped?: number }) =>
-  opts ? `${key}:${opts.count ?? ""}:${opts.skipped ?? ""}` : key;
-
-describe("useBatchOperations handleBatchDelete budget", () => {
-  beforeEach(() => {
-    mockReadImageBase64.mockReset();
-    mockDbGetItem.mockReset();
+describe("batch auto-paste", () => {
+  afterEach(() => {
+    delete window.__beetrootPopup;
+    vi.clearAllMocks();
   });
 
-  it.each([null, "/img/empty.png", "/img/missing.png"])(
-    "does not offer image undo without recoverable bytes (%s)",
-    async (imagePath) => {
-      mockDbGetItem.mockResolvedValue(
-        makeEntry(1, { content_type: "image", image_path: imagePath }),
-      );
-      if (imagePath === "/img/missing.png") {
-        mockReadImageBase64.mockRejectedValue(new Error("Missing image"));
-      } else {
-        mockReadImageBase64.mockResolvedValue("");
-      }
+  it.each(["pasted", "copied", "reopened", "stale", "stale write", "injection failure"])(
+    "uses only the original popup target and handles its hide (%s)",
+    async (outcome) => {
+      window.__beetrootPopup = 7;
+      const hideGenerationRef = { current: 0 };
       const showInfo = vi.fn();
-      const restoreBatchItems = vi.fn().mockResolvedValue(undefined);
-      const batchRemoveItems = vi.fn().mockResolvedValue(undefined);
+      const showError = vi.fn();
+      const onCopied = vi.fn();
+      const filtered = [makeEntry(1)];
       const { result } = renderHook(() =>
         useBatchOperations({
-          filtered: [makeEntry(1, { content_type: "image", image_path: imagePath })],
-          batchRemoveItems,
-          restoreBatchItems,
+          filtered,
+          settings: defaultSettings(),
+          hideGenerationRef,
+          deleteClips: vi.fn(),
           showInfo,
-          showError: vi.fn(),
-          t,
+          onCopied,
+          showError,
+          t: (key) => key,
         }),
       );
       act(() => result.current.handleToggleMultiSelect(1));
-      await act(async () => {
-        await result.current.handleBatchDelete();
-      });
-      expect(batchRemoveItems).toHaveBeenCalledWith([1]);
-      expect(showInfo).toHaveBeenCalledWith("toast.deletedItemsSkipped:1:1", undefined);
-      expect(restoreBatchItems).not.toHaveBeenCalled();
+      vi.mocked(invoke).mockResolvedValueOnce(filtered[0]);
+      if (outcome.startsWith("stale")) {
+        vi.mocked(invoke).mockImplementationOnce(async () => {
+          window.__beetrootPopup = 9;
+          if (outcome === "stale write") throw new Error("Stale paste request");
+          return 42;
+        });
+      } else {
+        vi.mocked(invoke).mockResolvedValueOnce(42);
+        vi.mocked(invoke).mockImplementationOnce(async () => {
+          hideGenerationRef.current++;
+          window.__beetrootPopup = outcome === "reopened" ? 9 : 8;
+          if (outcome === "injection failure") throw new Error("SendInput failed");
+          return { status: outcome === "pasted" ? "pasted" : "copied" };
+        });
+      }
+      await act(async () => result.current.handleBatchCopy("\n"));
+      if (outcome.startsWith("stale")) expect(invoke).toHaveBeenCalledTimes(2);
+      else
+        expect(invoke).toHaveBeenCalledWith("paste_selected_item", { generation: 7, sequence: 42 });
+      expect(result.current.multiSelected.size).toBe(
+        outcome === "pasted" || outcome === "copied" ? 0 : 1,
+      );
+      if (outcome === "injection failure")
+        expect(showError).toHaveBeenCalledExactlyOnceWith("toast.pasteFailed");
+      else expect(showError).not.toHaveBeenCalled();
+      expect(onCopied).toHaveBeenCalledTimes(outcome === "copied" ? 1 : 0);
+      expect(showInfo).toHaveBeenCalledTimes(outcome === "pasted" ? 1 : 0);
+    },
+  );
+});
+
+describe("useBatchOperations handleBatchDelete", () => {
+  it.each([true, false])(
+    "stages every selected image in one operation (success %s)",
+    async (success) => {
+      const items = Array.from({ length: 25 }, (_, i) =>
+        makeEntry(i + 1, { content_type: "image", image_path: "/images/" + i + ".png" }),
+      );
+      const deleteClips = vi.fn().mockResolvedValue(success);
+      const { result } = renderHook(() =>
+        useBatchOperations({
+          filtered: items,
+          deleteClips,
+          showInfo: vi.fn(),
+          showError: vi.fn(),
+          t: (key) => key,
+        }),
+      );
+      const ids = items.map((item) => item.id);
+      act(() => result.current.setMultiSelected(new Set(ids)));
+      await act(async () => result.current.handleBatchDelete());
+      expect(deleteClips).toHaveBeenCalledExactlyOnceWith(ids);
+      expect([...result.current.multiSelected]).toEqual(success ? [] : ids);
     },
   );
 
-  it("respects 50MB byte budget when snapshotting images for undo", async () => {
-    // 12 image items, each "5MB" base64 string = 60MB total
-    const FIVE_MB = "x".repeat(5 * 1024 * 1024);
-    mockReadImageBase64.mockImplementation(async () => FIVE_MB);
-
-    const items = Array.from({ length: 12 }, (_, i) =>
-      makeEntry(i + 1, { content_type: "image", image_path: `/img/${i}.png` }),
+  it("leaves clips hidden by the filter alone and keeps them selected", async () => {
+    const deleteClips = vi.fn().mockResolvedValue(true);
+    const deps = {
+      deleteClips,
+      showInfo: vi.fn(),
+      showError: vi.fn(),
+      t: (key: string) => key,
+    };
+    const both = [makeEntry(1), makeEntry(2)];
+    const { result, rerender } = renderHook(
+      ({ filtered }) => useBatchOperations({ ...deps, filtered }),
+      { initialProps: { filtered: both } },
     );
-    mockDbGetItem.mockImplementation(async (id: number) => items.find((row) => row.id === id));
+    act(() => result.current.handleToggleMultiSelect(1));
+    act(() => result.current.handleToggleMultiSelect(2));
 
-    const restoreBatchItems = vi.fn().mockResolvedValue(undefined);
-    const batchRemoveItems = vi.fn().mockResolvedValue(undefined);
-    const showInfo = vi.fn();
+    rerender({ filtered: [both[0]] });
+    expect([...result.current.multiSelected]).toEqual([1]);
+    rerender({ filtered: both });
+    expect(result.current.multiSelected.size).toBe(2);
 
-    const { result } = renderHook(() =>
-      useBatchOperations({
-        filtered: items,
-        batchRemoveItems,
-        restoreBatchItems,
-        showInfo,
-        showError: vi.fn(),
-        t,
-      }),
-    );
-
-    // Select all 12
-    act(() => {
-      items.forEach((i) => result.current.handleToggleMultiSelect(i.id));
-    });
-
-    await act(async () => {
-      await result.current.handleBatchDelete();
-    });
-
-    // Find the undo callback registered with showInfo
-    const undoCall = showInfo.mock.calls[0];
-    expect(undoCall).toBeDefined();
-    const undoAction = undoCall[1] as { onClick: () => void };
-    undoAction.onClick();
-
-    // The Map passed to restoreBatchItems should have at most 10 entries
-    // (50MB / 5MB = 10), demonstrating the budget cut off.
-    const snapshotsArg = restoreBatchItems.mock.calls[0][1] as Map<number, string>;
-    expect(snapshotsArg.size).toBeLessThanOrEqual(10);
-    expect(snapshotsArg.size).toBeGreaterThan(0);
-
-    // The items array passed to restoreBatchItems should match the snapshot
-    // count — image items WITHOUT a snapshot are dropped from the restorable
-    // set so undo doesn't recreate DB rows pointing at deleted PNG files.
-    const restorableItems = restoreBatchItems.mock.calls[0][0] as Array<{ id: number }>;
-    expect(restorableItems.length).toBe(snapshotsArg.size);
-    for (const item of restorableItems) {
-      expect(snapshotsArg.has(item.id)).toBe(true);
-    }
-  });
-
-  it("keeps non-image items in undo set even when image budget is exhausted", async () => {
-    const FIVE_MB = "x".repeat(5 * 1024 * 1024);
-    mockReadImageBase64.mockImplementation(async () => FIVE_MB);
-
-    // 12 images (60MB > 50MB budget) + 3 text items
-    const imageItems = Array.from({ length: 12 }, (_, i) =>
-      makeEntry(i + 1, { content_type: "image", image_path: `/img/${i}.png` }),
-    );
-    const textItems = Array.from({ length: 3 }, (_, i) =>
-      makeEntry(100 + i, { content_type: "text", content: `text-${i}` }),
-    );
-    const items = [...imageItems, ...textItems];
-    mockDbGetItem.mockImplementation(async (id: number) => items.find((row) => row.id === id));
-
-    const restoreBatchItems = vi.fn().mockResolvedValue(undefined);
-    const batchRemoveItems = vi.fn().mockResolvedValue(undefined);
-    const showInfo = vi.fn();
-
-    const { result } = renderHook(() =>
-      useBatchOperations({
-        filtered: items,
-        batchRemoveItems,
-        restoreBatchItems,
-        showInfo,
-        showError: vi.fn(),
-        t,
-      }),
-    );
-
-    act(() => {
-      items.forEach((i) => result.current.handleToggleMultiSelect(i.id));
-    });
-
-    await act(async () => {
-      await result.current.handleBatchDelete();
-    });
-
-    const undoAction = showInfo.mock.calls[0][1] as { onClick: () => void };
-    undoAction.onClick();
-
-    const restorableItems = restoreBatchItems.mock.calls[0][0] as Array<{
-      id: number;
-      content_type: string;
-    }>;
-    // All 3 text items must be in the restorable set even though some images
-    // were skipped due to the budget.
-    const restoredText = restorableItems.filter((i) => i.content_type === "text");
-    expect(restoredText.length).toBe(3);
+    rerender({ filtered: [both[0]] });
+    await act(async () => result.current.handleBatchDelete());
+    expect(deleteClips).toHaveBeenCalledWith([1]);
+    rerender({ filtered: both });
+    expect([...result.current.multiSelected]).toEqual([2]);
   });
 });

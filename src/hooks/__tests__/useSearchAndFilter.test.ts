@@ -81,6 +81,27 @@ describe("useSearchAndFilter", () => {
     );
   });
 
+  it("hides a pending batch through concurrent searches, then accepts the database refresh", async () => {
+    const { result, rerender } = renderHook((key) => useSearchAndFilter(500, key), {
+      initialProps: 0,
+    });
+    await waitFor(() => expect(result.current.filtered).toHaveLength(3));
+    let finish!: () => void;
+    act(() => {
+      finish = result.current.hideDuringDelete([1, 3]);
+    });
+    expect(result.current.filtered).toEqual([textItems[1]]);
+    await act(async () => {
+      rerender(1);
+    });
+    expect(result.current.filtered).toEqual([textItems[1]]);
+    finish();
+    await act(async () => {
+      rerender(2);
+    });
+    expect(result.current.filtered).toEqual(textItems);
+  });
+
   it("passes type_filter to searchItems when typeFilter changes", async () => {
     const { result } = renderHook(() => useSearchAndFilter(500, 0));
 
@@ -117,8 +138,67 @@ describe("useSearchAndFilter", () => {
     });
   });
 
+  it("keeps late match context separate and masks values that cross its edges", async () => {
+    const response = makeSearchResponse(textItems);
+    mockSearchItems.mockResolvedValue({
+      ...response,
+      items: textItems.slice(0, 2).map((item, index) => ({
+        ...item,
+        matches: [
+          {
+            field: "content",
+            indices: [[0, 5]],
+            excerpt: index
+              ? { before: 'password="', text: "abc1234567", after: '"' }
+              : { before: "例".repeat(301), text: "needle", after: "" },
+          },
+        ],
+      })),
+    });
+    const { result } = renderHook(() => useSearchAndFilter(500, 0));
+    act(() => result.current.setQuery("needle"));
+    await waitFor(() => expect(result.current.filtered).toHaveLength(2));
+    expect(result.current.filtered[0]).toMatchObject({
+      content: "hello world",
+      matchExcerpt: "needle",
+    });
+    expect(result.current.filtered[1].sensitive).toBe(true);
+    expect(result.current.filtered[1].matchExcerpt).toBeUndefined();
+  });
+
+  it("falls back to the row prefix when the excerpt starts deep inside a token or PEM block", async () => {
+    const token = "aZ3kQ9xW".repeat(100);
+    const contexts = [
+      token,
+      token + ".eyJ" + token.slice(0, 80),
+      (token.slice(0, 64) + "\n").repeat(6),
+    ];
+    mockSearchItems.mockResolvedValue({
+      ...makeSearchResponse(textItems),
+      items: textItems.map((item, i) => ({
+        ...item,
+        matches: [
+          {
+            field: "content",
+            indices: [[166, 171]],
+            excerpt: {
+              before: contexts[i].slice(-301),
+              text: token.slice(-165) + "\nregion",
+              after: "",
+            },
+          },
+        ],
+      })),
+    });
+    const { result } = renderHook(() => useSearchAndFilter(500, 0));
+    act(() => result.current.setQuery("region"));
+    await waitFor(() => expect(result.current.filtered).toHaveLength(3));
+    expect(result.current.filtered).toEqual(textItems);
+    expect(result.current.matchMap.size).toBe(0);
+  });
+
   it("sets regexError for invalid regex in regex mode", async () => {
-    mockSearchItems.mockResolvedValue({ ...makeSearchResponse([]), regex_error: true });
+    mockSearchItems.mockResolvedValue({ ...makeSearchResponse(textItems), regex_error: true });
     const { result } = renderHook(() => useSearchAndFilter(500, 0));
 
     await waitFor(() => expect(mockSearchItems).toHaveBeenCalled());
@@ -130,6 +210,7 @@ describe("useSearchAndFilter", () => {
 
     await waitFor(() => {
       expect(result.current.regexError).toBeTruthy();
+      expect(result.current.filtered).toEqual([]);
     });
   });
 
@@ -257,5 +338,64 @@ describe("useSearchAndFilter", () => {
     await waitFor(() => {
       expect(mockSearchItems).toHaveBeenCalledTimes(2);
     });
+  });
+
+  it("reports a pending search until the results match the query", async () => {
+    const { result } = renderHook(() => useSearchAndFilter(500, 0));
+    await waitFor(() => expect(result.current.filtered).toHaveLength(3));
+    let resolve!: (value: unknown) => void;
+    mockSearchItems.mockReturnValueOnce(new Promise((r) => (resolve = r)));
+    act(() => result.current.setQuery("foo"));
+    expect(result.current.searchPending).toBe(true);
+    expect(result.current.filtered).toEqual([]);
+    await act(async () => resolve(makeSearchResponse([textItems[1]])));
+    expect(result.current.searchPending).toBe(false);
+
+    mockSearchItems.mockReturnValueOnce(new Promise(() => {}));
+    act(() => result.current.setTypeFilter("starred"));
+    expect(result.current.searchPending).toBe(true);
+    expect(result.current.filtered).toEqual([]);
+  });
+
+  it("settles a failed filter without stale rows and retries the same filter", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const { result } = renderHook(() => useSearchAndFilter(500, 0));
+    await waitFor(() => expect(result.current.filtered).toHaveLength(3));
+    mockSearchItems.mockRejectedValueOnce(new Error("offline"));
+    await act(async () => result.current.setTypeFilter("starred"));
+    expect(result.current.searchPending).toBe(false);
+    expect(result.current.filtered).toEqual([]);
+    expect(result.current.failure?.reason).toBe("offline");
+    mockSearchItems.mockResolvedValueOnce(makeSearchResponse([textItems[2]]));
+    act(() => result.current.failure!.onRetry());
+    expect(result.current.searchPending).toBe(true);
+    expect(result.current.failure).toBeUndefined();
+    await waitFor(() => expect(result.current.filtered).toEqual([textItems[2]]));
+    expect(mockSearchItems).toHaveBeenLastCalledWith(
+      expect.objectContaining({ type_filter: "starred" }),
+    );
+  });
+
+  it("passes tag_filter and keeps it when the current tab has no clips with the tag", async () => {
+    mockSearchItems.mockResolvedValue({
+      ...makeSearchResponse(textItems),
+      tag_counts: { work: 2 },
+    });
+    const { result } = renderHook(() => useSearchAndFilter(500, 0));
+    await waitFor(() => expect(result.current.tagCounts).toEqual({ work: 2 }));
+
+    act(() => result.current.setTagFilter("work"));
+    await waitFor(() =>
+      expect(mockSearchItems).toHaveBeenCalledWith(expect.objectContaining({ tag_filter: "work" })),
+    );
+
+    // Images tab: no image has the tag. Dropping the tag would show unrelated images.
+    mockSearchItems.mockResolvedValue({ ...makeSearchResponse([]), tag_counts: {} });
+    act(() => result.current.setTypeFilter("image"));
+    await waitFor(() => expect(result.current.tagCounts).toEqual({}));
+    expect(result.current.tagFilter).toBe("work");
+    expect(mockSearchItems).toHaveBeenLastCalledWith(
+      expect.objectContaining({ tag_filter: "work", type_filter: "image" }),
+    );
   });
 });

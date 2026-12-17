@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, within } from "@testing-library/react";
 import { ContextMenu } from "../ContextMenu";
+import { en } from "../../lib/i18n";
 import { TransformMenu } from "../TransformMenu";
 import { defaultSettings, makeEntry } from "../../test/fixtures";
 import type { AIConfig } from "../../lib/openai";
@@ -52,7 +53,7 @@ describe.each(["context", "transform"] as const)("%s menu local model contract",
         command === "db_get_item" ? item : undefined,
       );
       fireEvent.click(
-        within(container).getByRole(menu === "context" ? "menuitem" : "button", {
+        within(container).getByRole(menu === "context" ? "menuitem" : "option", {
           name: /Summarize/,
         }),
       );
@@ -66,8 +67,10 @@ describe.each(["context", "transform"] as const)("%s menu local model contract",
       }),
     );
     if (menu === "transform") {
-      expect(container.querySelector(".transform-menu__provider-badge")?.textContent).toBe(
-        model || "local",
+      expect(container.querySelector(".transform-menu__divider")?.textContent).toBe(
+        [en["transform.aiSection"], en["settings.aiProviderLocal"], model]
+          .filter(Boolean)
+          .join(" · "),
       );
     }
   });

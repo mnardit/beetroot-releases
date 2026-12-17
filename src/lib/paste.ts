@@ -1,5 +1,5 @@
 import { writeText, writeImageBase64, writeHtmlAndText } from "tauri-plugin-clipboard-api";
-import { pasteSelectedItem, readImageBase64 } from "./tauri";
+import { pasteSelectedItem, readImageBase64, writePasteClipboard } from "./tauri";
 import { encodeCfHtml } from "./cf-html";
 import type { PasteResult } from "./tauri";
 import type { ClipboardEntry } from "../types/clipboard";
@@ -22,6 +22,12 @@ export function setSuppressNext(count = 1) {
   suppressIntent = intent;
   intent.timer = setTimeout(() => cancelIntent(intent), SUPPRESS_TIMEOUT_MS);
   return intent;
+}
+
+/** A write from a paused or stopped monitor cannot claim a later notification. */
+export function resetSuppression() {
+  if (suppressIntent) cancelIntent(suppressIntent);
+  suppressIntent = undefined;
 }
 
 function cancelIntent(intent: WriteIntent) {
@@ -53,7 +59,7 @@ export function checkAndResetSuppress(): boolean {
 
 /** A coherent text, image or combined HTML/text write consumes one generation.
  * Notification multiplicity is not a reliable count of clipboard writes. */
-export async function suppressedWrite<T>(write: () => Promise<T>, count = 1): Promise<T> {
+async function writeSuppressed<T>(write: () => Promise<T>, count = 1): Promise<T> {
   const intent = setSuppressNext(count);
   try {
     return await write();
@@ -64,42 +70,80 @@ export async function suppressedWrite<T>(write: () => Promise<T>, count = 1): Pr
   }
 }
 
-/** Write item to system clipboard without pasting (no Ctrl+V, no window hide). */
+// Keep the write and native handoff together, even while the popup is hidden.
+// A failed operation rejects its caller but must release the next writer.
+let clipboardQueue = Promise.resolve();
+export function withClipboard<T>(
+  operation: (write: typeof writeSuppressed) => Promise<T>,
+): Promise<T> {
+  const result = clipboardQueue.then(() => operation(writeSuppressed));
+  clipboardQueue = result.then(
+    () => {},
+    () => {},
+  );
+  return result;
+}
+
+export function suppressedWrite<T>(write: () => Promise<T>, count = 1): Promise<T> {
+  return withClipboard((suppress) => suppress(write, count));
+}
+
+/** Automatic paste needs the sequence captured during the native write. */
+async function writeItem(
+  item: ClipboardEntry,
+  pasteFormat: PasteFormat,
+  generation?: number,
+  isCurrent?: () => boolean,
+): Promise<number | undefined> {
+  if (item.content_type === "image") {
+    if (!item.image_path) return;
+    const image = await readImageBase64(item.image_path);
+    if (isCurrent && !isCurrent()) return;
+    if (generation !== undefined)
+      return writeSuppressed(() => writePasteClipboard({ generation, image }));
+    await writeSuppressed(() => writeImageBase64(image));
+  } else {
+    const text = item.content;
+    const html =
+      pasteFormat === "original" && item.html_content ? encodeCfHtml(item.html_content) : undefined;
+    if (generation !== undefined)
+      return writeSuppressed(() => writePasteClipboard({ generation, text, html }));
+    if (html) await writeSuppressed(() => writeHtmlAndText(html, text));
+    else await writeSuppressed(() => writeText(text));
+  }
+}
+
 export async function copyToClipboard(
   item: ClipboardEntry,
   pasteFormat: PasteFormat = "plain",
 ): Promise<void> {
-  if (item.content_type === "image") {
-    if (!item.image_path) return;
-    const base64 = await readImageBase64(item.image_path);
-    await suppressedWrite(() => writeImageBase64(base64));
-  } else if (pasteFormat === "original" && item.html_content) {
-    const html = encodeCfHtml(item.html_content);
-    await suppressedWrite(() => writeHtmlAndText(html, item.content));
-  } else {
-    await suppressedWrite(() => writeText(item.content));
-  }
+  await pasteItem(item, false, pasteFormat);
 }
 
-/** Write item to system clipboard and optionally simulate Ctrl+V to paste into the active app.
- *  Returns "pasted", "copied" (target window gone), or undefined (autoPaste=false). */
-export async function pasteItem(
+// Native paste may already have hidden the popup when it reports a failure.
+export class PasteInjectionError extends Error {}
+
+/** Write item to system clipboard and optionally simulate Ctrl+V in the active app. */
+export function pasteItem(
   item: ClipboardEntry,
   autoPaste = true,
   pasteFormat: PasteFormat = "plain",
+  isCurrent?: () => boolean,
+  generation = window.__beetrootPopup ?? 0,
 ): Promise<PasteResult | undefined> {
-  if (item.content_type === "image") {
-    if (!item.image_path) return undefined;
-    const base64 = await readImageBase64(item.image_path);
-    await suppressedWrite(() => writeImageBase64(base64));
-  } else if (pasteFormat === "original" && item.html_content) {
-    const html = encodeCfHtml(item.html_content);
-    await suppressedWrite(() => writeHtmlAndText(html, item.content));
-  } else {
-    await suppressedWrite(() => writeText(item.content));
-  }
-  if (autoPaste) {
-    return await pasteSelectedItem();
-  }
-  return undefined;
+  return withClipboard<PasteResult | undefined>(async () => {
+    if (isCurrent && !isCurrent()) return;
+    const sequence = await writeItem(
+      item,
+      pasteFormat,
+      autoPaste ? generation : undefined,
+      isCurrent,
+    );
+    if (!sequence || (isCurrent && !isCurrent())) return;
+    try {
+      return await pasteSelectedItem({ generation }, sequence);
+    } catch (error) {
+      throw new PasteInjectionError(String(error));
+    }
+  });
 }

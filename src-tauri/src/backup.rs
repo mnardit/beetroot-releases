@@ -97,6 +97,7 @@ pub fn is_first_launch_of_version(db_path: &Path) -> bool {
 fn sqlite_backup_to_file(
     conn: &rusqlite::Connection,
     dest: &Path,
+    pre_migration: bool,
 ) -> Result<(), Box<dyn std::error::Error>> {
     let tmp = dest.with_extension("tmp");
     // Run backup into tmp file; clean up on any error
@@ -107,7 +108,14 @@ fn sqlite_backup_to_file(
         drop(backup);
         // Checkpoint WAL into main file then switch to DELETE journal mode
         // so no -wal/-shm sidecar files remain after close.
-        let _ = dst.execute_batch("PRAGMA wal_checkpoint(TRUNCATE); PRAGMA journal_mode=DELETE;");
+        dst.execute_batch("PRAGMA wal_checkpoint(TRUNCATE); PRAGMA journal_mode=DELETE;")?;
+        // A pre-migration snapshot can contain crashed deletes. Finalise only
+        // the private copy, before publishing it and without touching images.
+        if pre_migration && crate::has_pending_deletes(&dst)? {
+            let tx = dst.transaction()?;
+            crate::commands::delete_pending_rows(&tx, None)?;
+            tx.commit()?;
+        }
         drop(dst);
         Ok(())
     })();
@@ -309,7 +317,7 @@ pub fn backup_rotate(db_path: &Path, conn: &rusqlite::Connection) {
 
     let dest = backup_path_for_now(db_path);
 
-    if let Err(e) = sqlite_backup_to_file(conn, &dest) {
+    if let Err(e) = sqlite_backup_to_file(conn, &dest, false) {
         warn!(error = %e, "backup failed");
         return;
     }
@@ -347,8 +355,18 @@ pub fn backup_rotate(db_path: &Path, conn: &rusqlite::Connection) {
 pub fn backup_db(app: &tauri::AppHandle, db_path: &Path) {
     let pool = app.state::<DbPool>();
     let conn = pool.0.lock();
+    runtime_backup(db_path, &conn, &WRITES_SINCE_BACKUP);
+}
+
+fn runtime_backup(db_path: &Path, conn: &rusqlite::Connection, writes: &AtomicU32) {
+    // Undo can still restore a staged row. Keep the last good backup and
+    // retry on the next write, including if the pending check itself failed.
+    if !matches!(crate::has_pending_deletes(conn), Ok(false)) {
+        writes.fetch_max(BACKUP_INTERVAL, Ordering::Relaxed);
+        return;
+    }
     let _ = conn.execute_batch("PRAGMA wal_checkpoint(PASSIVE)");
-    backup_rotate(db_path, &conn);
+    backup_rotate(db_path, conn);
     // Counter is reset by maybe_backup's compare_exchange — no store(0) here
     // to avoid losing writes that happen between CAS and backup completion.
 }
@@ -420,6 +438,15 @@ pub fn clear_force_recovery(db_path: &Path) {
     let _ = fs::remove_file(&marker);
 }
 
+/// Even an empty SQLite file passes integrity_check.
+pub(crate) fn has_clipboard_table(conn: &rusqlite::Connection) -> rusqlite::Result<bool> {
+    conn.query_row(
+        "SELECT EXISTS(SELECT 1 FROM sqlite_master WHERE type='table' AND name='clipboard_items')",
+        [],
+        |r| r.get(0),
+    )
+}
+
 /// Attempt to recover from a corrupted database.
 ///
 /// Returns the path of a valid DB file (restored backup or fresh), or Err if
@@ -461,7 +488,8 @@ pub fn recovery_flow(db_path: &Path) -> Result<PathBuf, AppError> {
             candidate,
             rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY,
         ) {
-            let ok = full_integrity_check(&test_conn).unwrap_or(false);
+            let ok = has_clipboard_table(&test_conn).unwrap_or(false)
+                && full_integrity_check(&test_conn).unwrap_or(false);
             drop(test_conn);
             if ok {
                 match fs::copy(candidate, db_path) {
@@ -503,14 +531,7 @@ pub fn recovery_flow(db_path: &Path) -> Result<PathBuf, AppError> {
 /// Idempotent — skips if this version's snapshot already exists.
 pub fn backup_before_migration(db_path: &Path, conn: &rusqlite::Connection) {
     // Skip on fresh install — no point snapshotting an empty database
-    let has_data: bool = conn
-        .query_row(
-            "SELECT EXISTS(SELECT 1 FROM sqlite_master WHERE type='table' AND name='clipboard_items')",
-            [],
-            |r| r.get(0),
-        )
-        .unwrap_or(false);
-    if !has_data {
+    if !has_clipboard_table(conn).unwrap_or(false) {
         info!("fresh database, skipping pre-migration backup");
         return;
     }
@@ -523,7 +544,7 @@ pub fn backup_before_migration(db_path: &Path, conn: &rusqlite::Connection) {
         return;
     }
 
-    match sqlite_backup_to_file(conn, &snap) {
+    match sqlite_backup_to_file(conn, &snap, true) {
         Ok(()) => {
             if verify_backup(&snap) {
                 info!(path = %snap.display(), "pre-migration backup created and verified");
@@ -739,6 +760,76 @@ mod tests {
     }
 
     #[test]
+    fn pre_migration_snapshot_finalises_crashed_deletes_only_in_the_copy() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("clipboard.db");
+        let mut conn = rusqlite::Connection::open(&path).unwrap();
+        conn.execute_batch("PRAGMA journal_mode=WAL;").unwrap();
+        crate::migrations::run_migrations(&mut conn).unwrap();
+        conn.execute_batch(
+            "INSERT INTO clipboard_items(content, content_hash, pending_delete)
+             VALUES ('keep', 'a', NULL), ('deleted', 'b', 'crash');",
+        )
+        .unwrap();
+        drop(conn); // startup has no temp.restored_clips yet
+        let conn = rusqlite::Connection::open(&path).unwrap();
+        backup_before_migration(&path, &conn);
+        assert!(crate::has_pending_deletes(&conn).unwrap());
+        conn.execute_batch("ALTER TABLE clipboard_items ADD COLUMN later TEXT")
+            .unwrap();
+        backup_before_migration(&path, &conn);
+        let snapshots = list_version_snapshots(&path);
+        assert_eq!(snapshots.len(), 1);
+        let snapshot = rusqlite::Connection::open(&snapshots[0]).unwrap();
+        assert!(snapshot
+            .prepare("SELECT later FROM clipboard_items")
+            .is_err());
+        assert_eq!(
+            snapshot
+                .query_row(
+                    "SELECT group_concat(content) FROM clipboard_items",
+                    [],
+                    |r| r.get::<_, String>(0),
+                )
+                .unwrap(),
+            "keep"
+        );
+    }
+
+    #[test]
+    fn runtime_rotation_waits_for_undo_and_retries_on_the_next_write() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("clipboard.db");
+        let mut conn = rusqlite::Connection::open(&path).unwrap();
+        crate::migrations::run_migrations(&mut conn).unwrap();
+        conn.execute_batch(
+            "INSERT INTO clipboard_items(content, content_hash, pending_delete)
+             VALUES ('keep', 'a', 'undo'), ('other', 'b', NULL);",
+        )
+        .unwrap();
+        let writes = AtomicU32::new(0);
+        runtime_backup(&path, &conn, &writes);
+        assert!(list_timestamped_backups(&path).is_empty());
+        assert_eq!(writes.load(Ordering::Relaxed), BACKUP_INTERVAL);
+        conn.execute("UPDATE clipboard_items SET pending_delete = NULL", [])
+            .unwrap();
+        runtime_backup(&path, &conn, &writes);
+        let backups = list_timestamped_backups(&path);
+        assert_eq!(backups.len(), 1);
+        let restored = rusqlite::Connection::open(&backups[0]).unwrap();
+        assert_eq!(
+            restored
+                .query_row(
+                    "SELECT count(*) FROM clipboard_items WHERE pending_delete IS NULL",
+                    [],
+                    |r| r.get::<_, i64>(0),
+                )
+                .unwrap(),
+            2
+        );
+    }
+
+    #[test]
     fn backup_before_migration_creates_snapshot() {
         let dir = tempfile::tempdir().unwrap();
         let db_path = dir.path().join("clipboard.db");
@@ -819,7 +910,7 @@ mod tests {
         // Create a valid legacy backup DB
         {
             let conn = rusqlite::Connection::open(&bak).unwrap();
-            conn.execute_batch("CREATE TABLE t (id INTEGER PRIMARY KEY);")
+            conn.execute_batch("CREATE TABLE clipboard_items (id INTEGER PRIMARY KEY);")
                 .unwrap();
         }
 
@@ -845,7 +936,7 @@ mod tests {
         let snap = dir.path().join("clipboard.pre-v1.0.0.backup");
         {
             let conn = rusqlite::Connection::open(&snap).unwrap();
-            conn.execute_batch("CREATE TABLE t (id INTEGER PRIMARY KEY);")
+            conn.execute_batch("CREATE TABLE clipboard_items (id INTEGER PRIMARY KEY);")
                 .unwrap();
         }
 
@@ -1065,12 +1156,16 @@ mod tests {
         // Both are valid SQLite DBs
         let conn_old = rusqlite::Connection::open(&old_snap).unwrap();
         conn_old
-            .execute_batch("CREATE TABLE t(v TEXT); INSERT INTO t VALUES ('old');")
+            .execute_batch(
+                "CREATE TABLE clipboard_items(v TEXT); INSERT INTO clipboard_items VALUES ('old');",
+            )
             .unwrap();
         drop(conn_old);
         let conn_new = rusqlite::Connection::open(&new_snap).unwrap();
         conn_new
-            .execute_batch("CREATE TABLE t(v TEXT); INSERT INTO t VALUES ('new');")
+            .execute_batch(
+                "CREATE TABLE clipboard_items(v TEXT); INSERT INTO clipboard_items VALUES ('new');",
+            )
             .unwrap();
         drop(conn_new);
 
@@ -1080,7 +1175,7 @@ mod tests {
         if db_path.exists() {
             let restored = rusqlite::Connection::open(&db_path).unwrap();
             let val: String = restored
-                .query_row("SELECT v FROM t", [], |r| r.get(0))
+                .query_row("SELECT v FROM clipboard_items", [], |r| r.get(0))
                 .unwrap();
             assert_eq!(val, "new");
         }

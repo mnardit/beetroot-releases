@@ -37,11 +37,13 @@ vi.mock("tauri-plugin-clipboard-api", () => ({
   writeImageBase64: vi.fn().mockResolvedValue(undefined),
   MONITOR_UPDATE_EVENT: "plugin:clipboard://clipboard-monitor/update",
 }));
+const mockCacheWrapperSource = vi.fn();
 const mockGetClipboardFormats = vi.fn();
 const mockGetClipboardSource = vi.fn();
 const mockGetClipboardSequence = vi.fn();
 const mockReadClipboardImageFile = vi.fn();
 vi.mock("../../lib/tauri", () => ({
+  cacheWrapperSource: (source: unknown) => mockCacheWrapperSource(source),
   getClipboardFormats: () => mockGetClipboardFormats(),
   getClipboardSequence: () => mockGetClipboardSequence(),
   getClipboardSource: () => mockGetClipboardSource(),
@@ -106,15 +108,212 @@ beforeEach(() => {
   mockGetClipboardFormats.mockResolvedValue([]);
   mockGetClipboardSource.mockResolvedValue({ app: "Unknown", title: "", exe_name: "" });
   mockGetClipboardSequence.mockImplementation(async () => sequence);
-  mockReadClipboardImageFile.mockResolvedValue("");
+  mockReadClipboardImageFile.mockResolvedValue({ base64: "", mime: "image/png" });
 });
 afterEach(async () => {
   cleanup();
   await act(settle);
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
 });
 
 describe("useClipboardMonitor", () => {
+  describe("excluded apps", () => {
+    async function mountExcluding(apps: string[]) {
+      const onText = vi.fn(),
+        onImage = vi.fn(),
+        onWarning = vi.fn();
+      renderHook(() => useClipboardMonitor(onText, onImage, false, onWarning, apps));
+      await act(settle);
+      return { onText, onImage, onWarning };
+    }
+    // What the Rust side returns: for an app inside a runtime, exe_name is a display name
+    // and exe_file the program file of the clipboard owner.
+    const dictation = {
+      app: "Dictation Client",
+      title: "Dictation Client",
+      exe_name: "Dictation Client",
+      exe_path: "C:\\Python312\\python.exe",
+      exe_file: "python.exe",
+    };
+    const notepad = {
+      has_owner: true,
+      app: "Notepad",
+      title: "notes.txt - Notepad",
+      exe_name: "notepad.exe",
+      exe_path: "C:\\Windows\\notepad.exe",
+      exe_file: "notepad.exe",
+    };
+    const explorer = {
+      app: "Windows Explorer",
+      title: "Pictures",
+      exe_name: "explorer.exe",
+      exe_path: "C:\\Windows\\explorer.exe",
+      exe_file: "explorer.exe",
+    };
+
+    it("only caches wrapper metadata after accepting the clip", async () => {
+      await mountExcluding(["python.exe"]);
+      mockCacheWrapperSource.mockResolvedValue(undefined);
+      const wrapper = {
+        display_name: "Sensitive title",
+        exe_file: "python.exe",
+        exe_path: dictation.exe_path,
+        icon_base64: "AAAA",
+      };
+      mockGetClipboardSource.mockResolvedValue({ ...dictation, wrapper });
+      await text("private");
+      await image("AAAA");
+      expect(mockCacheWrapperSource).not.toHaveBeenCalled();
+      cleanup();
+      await mountExcluding([]);
+      await text("accepted");
+      expect(mockCacheWrapperSource).toHaveBeenCalledExactlyOnceWith(wrapper);
+    });
+
+    it("matches the program file of an app inside a runtime, in any letter case", async () => {
+      const { onText, onImage } = await mountExcluding(["PYTHON.exe"]);
+      mockGetClipboardSource.mockResolvedValue(dictation);
+      await text("dictated words");
+      await image("aW1hZ2U=");
+      expect(onText).not.toHaveBeenCalled();
+      expect(onImage).not.toHaveBeenCalled();
+    });
+
+    it("never matches the display name of a source", async () => {
+      const { onText } = await mountExcluding(["Dictation Client.exe"]);
+      mockGetClipboardSource.mockResolvedValue(dictation);
+      await text("kept");
+      expect(onText).toHaveBeenCalledWith(
+        "kept",
+        undefined,
+        "Dictation Client",
+        "Dictation Client",
+        expect.any(Function),
+      );
+    });
+
+    it("stores clips from other apps and from an unknown source", async () => {
+      const { onText, onImage } = await mountExcluding(["python.exe"]);
+      mockGetClipboardSource.mockResolvedValue(notepad);
+      await text("kept");
+      mockGetClipboardSource.mockRejectedValue(new Error("no owner"));
+      await image("aW1hZ2U=");
+      expect(onText).toHaveBeenCalledWith(
+        "kept",
+        undefined,
+        "notepad.exe",
+        "notes.txt - Notepad",
+        expect.any(Function),
+      );
+      expect(onImage).toHaveBeenCalledTimes(1);
+    });
+
+    it("does not store an excluded clip again when its app closes and hands it over", async () => {
+      const { onText } = await mountExcluding(["notepad.exe"]);
+      mockGetClipboardSource.mockResolvedValue(notepad);
+      await text("secret note");
+      // Notepad closes: the same text is announced again, credited to the window in front.
+      mockGetClipboardSource.mockResolvedValue({ ...explorer, has_owner: false });
+      await text("secret note");
+      expect(onText).not.toHaveBeenCalled();
+      // Something new from that window is stored as usual, and so is the old text after it.
+      await text("other");
+      await text("secret note");
+      expect(onText).toHaveBeenCalledTimes(2);
+    });
+
+    it("accepts identical content copied by a known allowed owner after exclusion", async () => {
+      const { onText, onImage } = await mountExcluding(["python.exe"]);
+      mockGetClipboardSource.mockResolvedValue(dictation);
+      await text("same");
+      mockGetClipboardSource.mockResolvedValue(notepad);
+      await text("same");
+      expect(onText).toHaveBeenCalledOnce();
+      // A later ownerless notification no longer belongs to the excluded copy.
+      vi.spyOn(Date, "now").mockReturnValue(Date.now() + 1000);
+      mockGetClipboardSource.mockResolvedValue({ ...notepad, has_owner: false });
+      await text("same");
+      expect(onText).toHaveBeenCalledTimes(2);
+      mockGetClipboardSource.mockResolvedValue(dictation);
+      await image("AAAA");
+      mockGetClipboardSource.mockResolvedValue(notepad);
+      await image("AAAA");
+      expect(onImage).toHaveBeenCalledOnce();
+    });
+
+    it("stores the same text again once its app is no longer excluded", async () => {
+      const onText = vi.fn();
+      const { rerender } = renderHook(
+        ({ apps }) => useClipboardMonitor(onText, vi.fn(), false, vi.fn(), apps),
+        { initialProps: { apps: ["notepad.exe"] } },
+      );
+      await act(settle);
+      mockGetClipboardSource.mockResolvedValue(notepad);
+      await text("same-A");
+      expect(onText).not.toHaveBeenCalled();
+      rerender({ apps: [] });
+      await text("same-A");
+      expect(onText).toHaveBeenCalledTimes(1);
+    });
+
+    it("shows no warning for content an excluded app copied", async () => {
+      vi.mocked(hasFiles).mockResolvedValue(true);
+      vi.mocked(readFiles).mockResolvedValue(["C:\\Pictures\\photo.tif"]);
+      const excluded = await mountExcluding(["explorer.exe"]);
+      mockGetClipboardSource.mockResolvedValue(explorer);
+      sequence++;
+      await update();
+      expect(excluded.onWarning).not.toHaveBeenCalled();
+      cleanup();
+      const allowed = await mountExcluding([]);
+      sequence++;
+      await update();
+      expect(allowed.onWarning).toHaveBeenCalledWith("toast.imageFormatNotSupported");
+    });
+
+    /** The owner changes while a capture runs: the first read is discarded and retried. */
+    function ownerChangesDuringCapture(first: object, second: object) {
+      let calls = 0;
+      mockGetClipboardSource.mockImplementation(async () => {
+        calls++;
+        if (calls === 1) {
+          sequence++;
+          vi.mocked(readText).mockResolvedValue("second");
+          return first;
+        }
+        return second;
+      });
+    }
+
+    it("drops a clip when the owner changes from an allowed app to an excluded one", async () => {
+      const { onText } = await mountExcluding(["python.exe"]);
+      vi.mocked(hasText).mockResolvedValue(true);
+      vi.mocked(readText).mockResolvedValue("first");
+      ownerChangesDuringCapture(notepad, dictation);
+      sequence++;
+      await update();
+      expect(onText).not.toHaveBeenCalled();
+    });
+
+    it("stores a clip when the owner changes from an excluded app to an allowed one", async () => {
+      const { onText } = await mountExcluding(["python.exe"]);
+      vi.mocked(hasText).mockResolvedValue(true);
+      vi.mocked(readText).mockResolvedValue("first");
+      ownerChangesDuringCapture(dictation, notepad);
+      sequence++;
+      await update();
+      expect(onText).toHaveBeenCalledTimes(1);
+      expect(onText).toHaveBeenCalledWith(
+        "second",
+        undefined,
+        "notepad.exe",
+        "notes.txt - Notepad",
+        expect.any(Function),
+      );
+    });
+  });
+
   it("starts monitor after subscribing to raw clipboard notifications", async () => {
     await mount();
     expect(mockListen).toHaveBeenCalledTimes(1);
@@ -262,17 +461,6 @@ describe("useClipboardMonitor", () => {
     expect(app.onImage).toHaveBeenCalledWith("bitmap-data", "", "", expect.any(Function));
     expect(mockReadClipboardImageFile).not.toHaveBeenCalled();
   });
-  it("reads image file from Explorer when no bitmap", async () => {
-    vi.mocked(hasFiles).mockResolvedValue(true);
-    vi.mocked(hasText).mockResolvedValue(true);
-    vi.mocked(readFiles).mockResolvedValue(["C:/Photos/image.png"]);
-    mockReadClipboardImageFile.mockResolvedValue("file-image-base64");
-    const app = await mount();
-    await update();
-    expect(mockReadClipboardImageFile).toHaveBeenCalledWith("C:/Photos/image.png");
-    expect(app.onImage).toHaveBeenCalledWith("file-image-base64", "", "", expect.any(Function));
-    expect(app.onText).not.toHaveBeenCalled();
-  });
   it("falls through to text for non-image files", async () => {
     vi.mocked(hasFiles).mockResolvedValue(true);
     vi.mocked(readFiles).mockResolvedValue(["C:/Docs/readme.txt"]);
@@ -320,23 +508,152 @@ describe("useClipboardMonitor", () => {
     expect(readText).not.toHaveBeenCalled();
     expect(readImageBase64).not.toHaveBeenCalled();
   });
-  it("rejects non-PNG image files from Explorer ingest and warns", async () => {
-    vi.mocked(hasFiles).mockResolvedValue(true);
-    vi.mocked(readFiles).mockResolvedValue(["C:/Photos/photo.jpg", "C:/Photos/later.png"]);
-    const app = await mount();
-    await update();
-    expect(app.onImage).not.toHaveBeenCalled();
-    expect(mockReadClipboardImageFile).not.toHaveBeenCalled();
-    expect(app.onWarning).toHaveBeenCalledWith("toast.imageFormatNotSupported");
-  });
-  it("ingests .png files from Explorer normally", async () => {
-    vi.mocked(hasFiles).mockResolvedValue(true);
-    vi.mocked(readFiles).mockResolvedValue(["C:/Photos/screenshot.PNG"]);
-    mockReadClipboardImageFile.mockResolvedValue("iVBORw0KGgo...");
-    const app = await mount();
-    await update();
-    expect(app.onImage).toHaveBeenCalledWith("iVBORw0KGgo...", "", "", expect.any(Function));
-    expect(app.onWarning).not.toHaveBeenCalled();
+  it.each(["tif", "TIFF", "ico", "svg", "heic"])(
+    "warns about an unsupported .%s image from Explorer",
+    async (ext) => {
+      vi.mocked(hasFiles).mockResolvedValue(true);
+      vi.mocked(hasText).mockResolvedValue(true);
+      vi.mocked(readFiles).mockResolvedValue([`C:/Photos/photo.${ext}`, "C:/Photos/later.png"]);
+      const app = await mount();
+      await update();
+      expect(app.onWarning).toHaveBeenCalledWith("toast.imageFormatNotSupported");
+      expect(app.onImage).not.toHaveBeenCalled();
+      expect(app.onText).not.toHaveBeenCalled();
+      expect(mockReadClipboardImageFile).not.toHaveBeenCalled();
+    },
+  );
+  describe("Explorer image capture", () => {
+    const bitmap = { width: 640, height: 480, close: vi.fn() };
+    const decode = vi.fn();
+    const drawImage = vi.fn();
+    const encode = vi.fn();
+    let dimensions: number[];
+    const png = new Blob([new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10])], {
+      type: "image/png",
+    });
+
+    beforeEach(() => {
+      vi.mocked(hasFiles).mockResolvedValue(true);
+      vi.mocked(hasText).mockResolvedValue(true);
+      vi.mocked(readText).mockResolvedValue("file path");
+      vi.mocked(readFiles).mockResolvedValue(["C:/Photos/photo.jpg"]);
+      mockReadClipboardImageFile.mockResolvedValue({ base64: "/9j/", mime: "image/jpeg" });
+      vi.stubGlobal("createImageBitmap", decode.mockResolvedValue(bitmap));
+      vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({
+        drawImage,
+      } as unknown as CanvasRenderingContext2D);
+      vi.spyOn(HTMLCanvasElement.prototype, "toBlob").mockImplementation(encode);
+      encode.mockImplementation(function (this: HTMLCanvasElement, callback: BlobCallback) {
+        dimensions = [this.width, this.height];
+        callback(png);
+      });
+    });
+
+    it.each([
+      ["JpG", "jpeg"],
+      ["jpeg", "jpeg"],
+      ["webp", "webp"],
+      ["gif", "gif"],
+      ["bmp", "bmp"],
+      ["AVIF", "avif"],
+    ])("captures a .%s file as a full-size PNG", async (ext, type) => {
+      const path = `C:/Photos/photo.${ext}`;
+      vi.mocked(readFiles).mockResolvedValue([path, "C:/Photos/later.png"]);
+      mockReadClipboardImageFile.mockResolvedValue({ base64: "/9j/", mime: `image/${type}` });
+      const app = await mount();
+      await update();
+      expect(mockReadClipboardImageFile).toHaveBeenCalledWith(path);
+      const blob: Blob = decode.mock.calls[0][0];
+      expect(blob.type).toBe(`image/${type}`);
+      expect(new Uint8Array(await blob.arrayBuffer())).toEqual(new Uint8Array([0xff, 0xd8, 0xff]));
+      expect(drawImage).toHaveBeenCalledWith(bitmap, 0, 0);
+      expect(encode).toHaveBeenCalledWith(expect.any(Function), "image/png");
+      expect(dimensions).toEqual([640, 480]);
+      expect(encode.mock.contexts[0]).toMatchObject({ width: 0, height: 0 });
+      expect(bitmap.close).toHaveBeenCalledOnce();
+      expect(app.onImage).toHaveBeenCalledWith("iVBORw0KGgo=", "", "", expect.any(Function));
+      expect(app.onWarning).not.toHaveBeenCalled();
+    });
+
+    it("passes PNG bytes through unchanged even when text is available", async () => {
+      decode.mockResolvedValueOnce({ ...bitmap, width: 16_385, height: 16_385 });
+      vi.mocked(readFiles).mockResolvedValue(["C:/Photos/screenshot.PNG"]);
+      mockReadClipboardImageFile.mockResolvedValue({
+        base64: "iVBORw0KGgoAAA==",
+        mime: "image/png",
+      });
+      const app = await mount();
+      await update();
+      expect(mockReadClipboardImageFile).toHaveBeenCalledWith("C:/Photos/screenshot.PNG");
+      expect(app.onImage).toHaveBeenCalledWith("iVBORw0KGgoAAA==", "", "", expect.any(Function));
+      expect(app.onText).not.toHaveBeenCalled();
+      expect(drawImage).not.toHaveBeenCalled();
+      expect(encode).not.toHaveBeenCalled();
+      expect(bitmap.close).toHaveBeenCalledOnce();
+    });
+
+    it.each(["jpeg", "png"])("skips a %s file that fails to decode", async (type) => {
+      vi.mocked(readFiles).mockResolvedValue([`C:/Photos/photo.${type}`]);
+      mockReadClipboardImageFile.mockResolvedValue({ base64: "AAAA", mime: `image/${type}` });
+      decode.mockRejectedValueOnce(new Error("Invalid image"));
+      const app = await mount();
+      await update();
+      expect(decode).toHaveBeenCalledOnce();
+      expect(encode).not.toHaveBeenCalled();
+      expect(app.onImage).not.toHaveBeenCalled();
+      expect(app.onText).not.toHaveBeenCalled();
+      expect(app.onWarning).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      [16_385, 1],
+      [1, 16_385],
+      [8_000, 5_001],
+    ])("skips a %d by %d bitmap before creating a canvas", async (width, height) => {
+      decode.mockResolvedValueOnce({ ...bitmap, width, height });
+      const app = await mount();
+      const create = vi.spyOn(document, "createElement");
+      await update();
+      expect(create).not.toHaveBeenCalledWith("canvas");
+      expect(bitmap.close).toHaveBeenCalledOnce();
+      expect(app.onImage).not.toHaveBeenCalled();
+      expect(app.onText).not.toHaveBeenCalled();
+      expect(app.onWarning).not.toHaveBeenCalled();
+    });
+
+    it.each(["null", "oversized"])(
+      "skips %s toBlob results before base64 encoding",
+      async (result) => {
+        if (result === "null") encode.mockImplementationOnce((callback) => callback(null));
+        else vi.spyOn(png, "size", "get").mockReturnValue(Math.floor(MAX_IMAGE_SIZE / 4) * 3 + 1);
+        const warn = vi.spyOn(console, "warn");
+        const read = vi.spyOn(FileReader.prototype, "readAsDataURL");
+        const app = await mount();
+        await update();
+        expect(encode).toHaveBeenCalledOnce();
+        expect(read).not.toHaveBeenCalled();
+        expect(warn).not.toHaveBeenCalled();
+        expect(bitmap.close).toHaveBeenCalledOnce();
+        expect(encode.mock.contexts[0]).toMatchObject({ width: 0, height: 0 });
+        expect(app.onImage).not.toHaveBeenCalled();
+        expect(app.onText).not.toHaveBeenCalled();
+        expect(app.onWarning).not.toHaveBeenCalled();
+      },
+    );
+
+    it("releases the bitmap and canvas when PNG encoding throws", async () => {
+      encode.mockImplementationOnce(() => {
+        throw new Error("Encoding failed");
+      });
+      const app = await mount();
+      await update();
+      expect(encode).toHaveBeenCalledOnce();
+      expect(bitmap.close).toHaveBeenCalledOnce();
+      expect(encode.mock.contexts[0]).toMatchObject({ width: 0, height: 0 });
+      expect(app.onImage).not.toHaveBeenCalled();
+      expect(app.onText).not.toHaveBeenCalled();
+      expect(app.onWarning).not.toHaveBeenCalled();
+    });
   });
   it("does not let an image dedup against a recent text event", async () => {
     const app = await mount();

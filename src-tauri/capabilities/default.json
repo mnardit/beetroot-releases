@@ -20,7 +20,6 @@
     "core:window:allow-set-effects",
     "core:window:allow-start-dragging",
     "autostart:default",
-    "positioner:default",
     "clipboard:default",
     "clipboard:read-all",
     "clipboard:write-all",

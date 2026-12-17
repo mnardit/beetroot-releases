@@ -173,7 +173,7 @@ describe("release hygiene", () => {
     const pkg = JSON.parse(readRepoFile("package.json"));
     const manifest = readRepoFile("packaging/msix/AppxManifest.xml");
 
-    expect(manifest).toMatch(new RegExp(`Version="${pkg.version}\\.0"`));
+    expect(manifest).toMatch(new RegExp(`Version="${pkg.version.replace(/-.*$/, "")}\\.0"`));
   });
 
   it("preserves Windows SDK switches in Git Bash and passes native output paths", () => {

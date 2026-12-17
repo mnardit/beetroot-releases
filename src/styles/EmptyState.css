@@ -1,29 +1,87 @@
-/* Empty state */
 .empty-state {
+  container: empty / size;
+  display: flex;
   flex: 1;
+  min-block-size: 0;
+  overflow-y: auto;
+  color: var(--ink-muted);
+  font: var(--text-label-weight) var(--text-label-size) / var(--text-label-line-height)
+    var(--font-ui);
+}
+
+.empty-state__inner {
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
-  color: var(--text-muted);
-  gap: var(--space-2);
-  padding: var(--space-6) var(--space-4);
+  gap: var(--sp-4);
+  flex: none;
+  max-inline-size: 100%;
+  margin: auto;
+  padding: var(--sp-32) var(--sp-16);
+  text-align: center;
+  overflow-wrap: anywhere;
 }
 
 .empty-state__illustration {
-  color: var(--border-base);
-  margin-bottom: var(--space-1);
-  opacity: 0.6;
+  inline-size: var(--icon-xl);
+  block-size: var(--icon-xl);
+  margin-block-end: var(--sp-8);
+  color: var(--border-control);
 }
 
 .empty-state__title {
-  margin: 0;
-  font-size: var(--text-base);
-  color: var(--text-muted);
+  color: var(--ink);
+  font: var(--text-subtitle-weight) var(--text-subtitle-size) / var(--text-subtitle-line-height)
+    var(--font-ui);
 }
 
-.empty-state__hint {
-  margin: 0;
-  font-size: var(--text-sm);
-  color: var(--text-disabled);
+.empty-state__action {
+  margin-block-start: var(--sp-12);
+  padding-inline: var(--sp-12);
+  min-block-size: max(var(--control-md), var(--text-label-line-height) + var(--sp-12));
+  border: var(--hairline-w) solid var(--hairline);
+  border-radius: var(--radius-md);
+  background: var(--surface-hover);
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+  transition: background-color var(--control-transition);
+}
+
+.empty-state__action:hover {
+  background: var(--surface-selected);
+}
+
+.empty-state__action:active {
+  background: var(--surface-chrome);
+}
+
+.empty-state__inner[data-tight] .empty-state__illustration {
+  display: none;
+}
+
+.empty-state__inner[data-tight] {
+  padding-block: var(--sp-8);
+}
+
+.empty-state__inner[data-tight] .empty-state__action {
+  margin-block-start: var(--sp-8);
+}
+
+.empty-state__inner[data-short] .empty-state__hint {
+  display: none;
+}
+
+.empty-state__inner[data-short],
+.empty-state__inner--invalid {
+  padding-block: var(--sp-4);
+  gap: var(--sp-8);
+}
+
+.empty-state__inner[data-short] .empty-state__action {
+  margin-block-start: 0;
+}
+
+.empty-state__reason {
+  color: var(--danger);
 }

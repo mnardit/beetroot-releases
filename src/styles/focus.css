@@ -1,72 +1,249 @@
-/* Focus-visible for keyboard navigation */
-:focus-visible {
-  outline: 2px solid var(--border-focus);
-  outline-offset: 2px;
+/* Load after component styles so fields and menu items keep a keyboard ring. */
+:root :focus-visible {
+  outline: var(--focus-w) solid var(--focus-ring);
+  outline-offset: var(--focus-w);
 }
 
-button:focus-visible {
-  outline: 2px solid var(--border-focus);
-  outline-offset: 1px;
-  border-radius: var(--radius-sm);
+:root :is(input, select, textarea):focus-visible {
+  outline-offset: -1px;
+  box-shadow: none;
 }
 
-.search-input:focus-visible {
+.search-bar:has(.search-input:focus) {
+  box-shadow: inset 0 calc(-1 * var(--focus-w)) 0 var(--focus-ring);
+}
+
+:root .search-input:focus-visible {
   outline: none;
-  box-shadow: 0 1px 0 0 var(--border-focus);
 }
 
-.clip-item:focus-visible {
-  outline: 2px solid var(--border-focus);
-  outline-offset: -2px;
+:root
+  :is(
+    [role="tab"],
+    [role="option"],
+    [role="menuitem"],
+    .shortcuts__list,
+    [role="menuitemradio"],
+    .preview-panel,
+    .transform-menu__item,
+    .app-filter__item,
+    .tag-editor__option,
+    .settings__tag-open
+  ):focus-visible {
+  outline-offset: calc(-1 * var(--focus-w));
 }
 
-.settings__chip:focus-visible {
-  outline: 2px solid var(--border-focus);
-  outline-offset: 1px;
+/* A contrasting gap separates the outline from the control's own fill. */
+:root
+  :is(
+    .onboarding__next,
+    .filter-bar__chip--active,
+    .tag-color__swatch,
+    input[type="color"],
+    input:checked,
+    input:indeterminate,
+    [role="switch"][aria-checked="true"]
+  ):focus-visible {
+  outline-color: var(--ink);
+  outline-offset: var(--focus-w);
+  box-shadow: 0 0 0 var(--focus-w) var(--surface-window);
 }
 
-.settings__toggle:focus-visible {
-  outline: 2px solid var(--border-focus);
-  outline-offset: 1px;
+:root .filter-bar__types .filter-bar__chip--active:focus-visible,
+:root .app-filter__trigger[role="group"] button:focus-visible {
+  outline-color: var(--on-accent);
+  outline-offset: calc(-1 * var(--focus-w));
 }
 
-.settings__btn:focus-visible {
-  outline: 2px solid var(--border-focus);
-  outline-offset: 1px;
+:root .filter-bar__types .filter-bar__chip:focus-visible {
+  outline-offset: calc(-1 * var(--focus-w));
+  box-shadow: none;
 }
 
-.footer__pause:focus-visible {
-  outline: 2px solid var(--border-focus);
-  outline-offset: 1px;
+:root :is(.settings, .confirmation) input[aria-invalid="true"]:focus-visible {
+  border-color: var(--danger);
+  outline-offset: var(--focus-w);
 }
 
-.footer__settings:focus-visible {
-  outline: 2px solid var(--border-focus);
-  outline-offset: 2px;
-  border-radius: var(--radius-sm);
+:is(.settings__options button, .preview-image__segment)[aria-checked="true"] {
+  position: relative;
 }
 
-.footer__help:focus-visible {
-  outline: 2px solid var(--border-focus);
-  outline-offset: 1px;
+:is(.settings__options button, .preview-image__segment)[aria-checked="true"]::after {
+  content: "";
+  position: absolute;
+  inset-inline: var(--sp-8);
+  inset-block-end: var(--sp-2);
+  border-block-end: var(--segment-mark-h) solid var(--ink-muted);
+  pointer-events: none;
 }
 
-.footer__batch-btn:focus-visible {
-  outline: 2px solid var(--border-focus);
-  outline-offset: 1px;
-}
+@media (forced-colors: active) {
+  :is(.settings__options button, .preview-image__segment)[aria-checked="true"]::after {
+    border-color: HighlightText;
+  }
 
-.search-mode:focus-visible {
-  outline: 2px solid var(--border-focus);
-  outline-offset: 1px;
-}
+  .search-bar:has(.search-input:focus) {
+    box-shadow: none;
+    border-block-end: var(--focus-w) solid Highlight;
+  }
 
-.context-menu__item:focus-visible {
-  outline: none;
-  background: var(--accent-main);
-  color: var(--text-on-accent);
-}
+  :root :focus-visible {
+    outline-color: Highlight !important;
+    box-shadow: none !important;
+  }
 
-.preview-panel:focus-visible {
-  outline: none;
+  .filter-bar__chip {
+    border-color: ButtonBorder;
+  }
+
+  .app-filter__trigger[role="group"] .filter-bar__chip {
+    border-color: transparent;
+  }
+
+  .filter-bar__chip--scoped {
+    border-color: Highlight;
+  }
+
+  :root
+    :is(
+      .filter-bar__chip--active,
+      .app-filter__trigger[role="group"],
+      .footer__pause--active,
+      [role="tab"][aria-selected="true"],
+      .app-filter__item:focus,
+      .sep-menu__item:focus,
+      :is([role="radio"], [role="switch"])[aria-checked="true"]:not(.tag-color__swatch),
+      [aria-pressed="true"]:not(.filter-bar__chip--scoped)
+    ):not(:disabled, [aria-disabled="true"]) {
+    forced-color-adjust: none;
+    background: Highlight;
+    color: HighlightText;
+    border-color: Highlight;
+  }
+
+  :root [role="tab"][aria-selected="true"]:focus-visible,
+  :root
+    :is(
+      .app-filter__item,
+      .sep-menu__item,
+      .preview-panel__more-item,
+      .context-menu__item
+    ):focus-visible,
+  :root .tag-editor__create:focus-visible,
+  :root .tag-editor__row:focus-within .tag-editor__remove:focus-visible,
+  :root .filter-bar__chip--active:focus-visible,
+  :root .app-filter__trigger[role="group"] button:focus-visible {
+    outline-color: HighlightText !important;
+  }
+
+  :root .app-filter__item:focus :not(.tag-dot),
+  :root .app-filter__trigger[role="group"] :not(.tag-dot) {
+    forced-color-adjust: none;
+    background: none;
+    color: HighlightText;
+  }
+
+  :root
+    :is(
+      .filter-bar__chip--active,
+      .sep-menu__item:focus,
+      [aria-pressed="true"]:not(.filter-bar__chip--scoped, :disabled, [aria-disabled="true"])
+    )
+    :not(.clip-item__highlight, .tag-dot, .clip-item__swatch) {
+    color: HighlightText;
+    border-color: HighlightText;
+  }
+
+  .clip-item.clip-item--selected
+    :not(.clip-item__highlight, .tag-dot, .clip-item__swatch, .clip-item__check) {
+    forced-color-adjust: none;
+    background: none;
+    color: HighlightText;
+  }
+
+  .clip-item__highlight {
+    forced-color-adjust: none;
+    background: Mark;
+    color: MarkText;
+  }
+
+  .tag-dot,
+  .tag-color__swatch,
+  .settings__color-picker,
+  .preview-panel__color-swatch,
+  .clip-item__swatch {
+    forced-color-adjust: none;
+  }
+
+  .shortcuts-overlay,
+  .onboarding-overlay {
+    background: none;
+  }
+
+  .shortcuts,
+  .onboarding,
+  .app-filter__dropdown,
+  .sep-menu {
+    border-color: CanvasText;
+  }
+
+  .paused-banner,
+  .update-banner,
+  .onboarding__skip,
+  .toast__action,
+  .empty-state__action {
+    border: 1px solid ButtonBorder;
+  }
+
+  .onboarding__next {
+    forced-color-adjust: none;
+    background: ButtonText;
+    color: ButtonFace;
+    border: var(--hairline-w) solid ButtonText;
+  }
+
+  .onboarding__dot {
+    forced-color-adjust: none;
+    background: GrayText;
+  }
+
+  .onboarding__dot--active {
+    background: Highlight;
+  }
+
+  :root button:is(:disabled, [aria-disabled="true"]),
+  :root :is(input, select, textarea):disabled {
+    color: GrayText;
+    border-color: GrayText;
+  }
+
+  :root button:enabled:not([aria-disabled="true"], :focus-visible, .tag-color__swatch):hover {
+    filter: none;
+    opacity: 1;
+    outline: 1px solid Highlight;
+    outline-offset: -1px;
+  }
+
+  .filter-bar__separator,
+  .context-menu__separator,
+  .settings__separator,
+  .transform-menu__divider {
+    border-color: CanvasText;
+  }
+
+  :root img {
+    forced-color-adjust: none;
+    filter: none;
+  }
+
+  .preview-panel__image {
+    background: Canvas;
+    outline-color: CanvasText;
+  }
+
+  :root .settings .settings__color-picker,
+  .preview-panel__color-swatch {
+    border-color: CanvasText;
+  }
 }

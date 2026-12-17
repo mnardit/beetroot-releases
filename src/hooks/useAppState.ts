@@ -1,8 +1,19 @@
-import { useState, useCallback, useRef, useEffect, useMemo, type SetStateAction } from "react";
+import {
+  useState,
+  useCallback,
+  useRef,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  type SetStateAction,
+} from "react";
+import { setDocumentLanguage } from "../lib/direction";
+import { updateNote } from "../lib/db";
+import { useDeleteHistory } from "./useDeleteHistory";
 import { useDatabase } from "./useDatabase";
 import { useClipboardMonitor } from "./useClipboardMonitor";
 import { useWindowVisibility } from "./useWindowVisibility";
-import { useKeyboardNav } from "./useKeyboardNav";
+import { POPUP_SELECTOR, useKeyboardNav, type PreviewAction } from "./useKeyboardNav";
 import { useUpdater } from "./useUpdater";
 import { useSearchAndFilter } from "./useSearchAndFilter";
 import { useAppIcons } from "./useAppIcons";
@@ -10,15 +21,23 @@ import { useOnboarding } from "./useOnboarding";
 import { useClipboardActions } from "./useClipboardActions";
 import { useBatchOperations } from "./useBatchOperations";
 import { useWindowPosition } from "./useWindowPosition";
+import { usePreferredWindowSize } from "./usePreferredWindowSize";
 import { usePlainTextHotkey } from "./usePlainTextHotkey";
 import { useBackgroundJobs } from "./useBackgroundJobs";
 import type { JobCompletedPayload } from "./useBackgroundJobs";
 import { copyToClipboard } from "../lib/paste";
 import { dialogActive } from "../lib/dialogState";
+import { activateForOverlay } from "../lib/activation";
+import { tagKey } from "../lib/tags";
+import { selectedTextIn } from "../lib/selection";
+import { isLikelySecret } from "../lib/secrets";
+import { closeTopEscapeLayer } from "../lib/escape-layers";
+import { textEntry } from "../lib/clipboard-utils";
 import { listen } from "@tauri-apps/api/event";
 import {
   CLOUD_PROVIDERS,
   type CloudProvider,
+  acquireAutostart,
   loadSettings,
   saveSettings,
   FONT_SIZE_PX,
@@ -27,20 +46,25 @@ import {
   OVERLAY_DURATION_MS,
   type AppSettings,
 } from "../lib/settings";
-import { applyTheme } from "../lib/themes";
+import { applyTheme, watchSystemTheme } from "../lib/themes";
 import {
   changeHotkey,
   checkRecoveryNotice,
+  confirmNoFocus,
+  dbGetItem,
   disableAutostart,
   enableAutostart,
   getOsBuild,
   getApiKeyStatus,
   isAutostartEnabled,
   isIsolatedBuild,
+  setNoFocusView,
   setWindowMode,
   setWindowPosition,
   showCopyOverlay,
+  dbListTags,
 } from "../lib/tauri";
+import { tagColorMap, type TagColorMap } from "../lib/tagColors";
 import { useToast } from "./useToast";
 import { createLogger } from "../lib/log";
 import { createTranslator, loadLanguage, type TranslationDictionary } from "../lib/i18n";
@@ -49,15 +73,30 @@ import type { ClipboardEntry } from "../types/clipboard";
 
 import type { AIConfig } from "../lib/openai";
 import { migrateSecretsFromLocalStorage } from "../lib/secrets-migration";
+import {
+  MAX_EXCLUDED_APPS,
+  canExcludeMore,
+  excludedAppLabel,
+  isExcludedApp,
+  normalizeExeName,
+} from "../lib/excludedApps";
+import { loadKnownApps } from "../lib/knownApps";
+import { getAppDisplayName } from "../lib/appNames";
 
 const log = createLogger("app");
 const LAST_FILTER_KEY = "beetroot_last_type_filter";
+/** Set once a clip has been tagged so the footer hint stays dismissed. */
+const TAG_HINT_DONE_KEY = "beetroot_tag_hint_done";
+
+function rememberedTypeFilter(): TypeFilter {
+  const saved = localStorage.getItem(LAST_FILTER_KEY);
+  return TYPE_FILTER_VALUES.find((filter) => filter === saved) ?? "all";
+}
 
 export function useAppState() {
-  const [selState, setSelState] = useState({ index: 0, resetKey: "" });
+  const [selState, setSelState] = useState({ index: 0, resetKey: "", version: 0 });
   const [settings, setSettings] = useState<AppSettings>(loadSettings);
   const settingsRef = useRef(settings);
-  settingsRef.current = settings;
   const [keyStatuses, setKeyStatuses] = useState<Record<CloudProvider, boolean>>({
     openai: false,
     gemini: false,
@@ -67,7 +106,10 @@ export function useAppState() {
   const [keysReady, setKeysReady] = useState(false);
   const [keysError, setKeysError] = useState(false);
   const [keyRetry, setKeyRetry] = useState(0);
-  const retryKeyMigration = useCallback(() => setKeyRetry((n) => n + 1), []);
+  const retryKeyMigration = useCallback(() => {
+    setKeysError(false);
+    setKeyRetry((n) => n + 1);
+  }, []);
   const refreshKeyStatuses = useCallback(async () => {
     const statuses = await Promise.all(CLOUD_PROVIDERS.map(getApiKeyStatus));
     setKeyStatuses(
@@ -100,28 +142,42 @@ export function useAppState() {
   );
   const [monitorPaused, setMonitorPaused] = useState(false);
   const [isNoFocus, setIsNoFocus] = useState(false);
+  const [noFocusGeneration, setNoFocusGeneration] = useState(0);
   const [newItemId, setNewItemId] = useState<number | null>(null);
   const prevItemsRef = useRef<ClipboardEntry[]>([]);
   const searchRef = useRef<HTMLInputElement>(null);
-  const lastInputRef = useRef<"keyboard" | "mouse">("mouse");
-  const { showError, showInfo } = useToast();
-  const {
-    refreshKey,
-    bump,
-    addItem,
-    addImageItem,
-    removeItem,
-    batchRemoveItems,
-    restoreItem,
-    restoreBatchItems,
-    starItem,
-    touchItem,
-    updateNote,
-  } = useDatabase(settings.maxHistorySize, showError, settings.autoDeleteDays);
+  const { showError, showInfo, showCopy = showInfo, dismiss: dismissToast } = useToast();
+  const { refreshKey, bump, addItem, addImageItem, starItem, touchItem } = useDatabase(
+    settings.maxHistorySize,
+    showError,
+    settings.autoDeleteDays,
+  );
 
   // --- Sub-hooks ---
 
-  const search = useSearchAndFilter(settings.maxHistorySize, refreshKey);
+  const search = useSearchAndFilter(
+    settings.maxHistorySize,
+    refreshKey,
+    settings.rememberTypeFilter ? rememberedTypeFilter : "all",
+  );
+
+  // Search and the filter recognise every tag, including tags with no clips.
+  const [tagNames, setTagNames] = useState<string[]>([]);
+  const tagKeys = useMemo(() => new Set(tagNames.map(tagKey)), [tagNames]);
+  const [tagColors, setTagColors] = useState<TagColorMap>(() => new Map());
+  useEffect(() => {
+    let live = true;
+    dbListTags()
+      .then((tags) => {
+        if (!live) return;
+        setTagNames(tags.map((tag) => tag.name));
+        setTagColors(tagColorMap(tags));
+      })
+      .catch((e) => log.warn("failed to read tags", e));
+    return () => {
+      live = false;
+    };
+  }, [refreshKey]);
   const {
     query,
     setQuery,
@@ -133,6 +189,9 @@ export function useAppState() {
     setAppFilter,
     appCounts,
     appLastUsed,
+    tagFilter,
+    setTagFilter,
+    tagCounts: searchTagCounts,
     filtered,
     matchMap,
     titleMatchMap,
@@ -143,51 +202,38 @@ export function useAppState() {
     regexError,
   } = search;
 
+  const tagCounts = useMemo(
+    () =>
+      Object.fromEntries(
+        tagNames.map((name) => {
+          const count = searchTagCounts[name];
+          return [name, typeof count === "number" ? count : 0];
+        }),
+      ),
+    [tagNames, searchTagCounts],
+  );
+
+  // The footer suggests Alt+G until a clip is tagged. Tag counts cover every clip only
+  // without a search or a narrower tab, so the hint waits for that view.
+  const [tagHintDone, setTagHintDone] = useState(
+    () => localStorage.getItem(TAG_HINT_DONE_KEY) === "1",
+  );
+  const hasTaggedClips = Object.values(searchTagCounts).some((count) => count > 0);
+  useEffect(() => {
+    if (tagHintDone || !hasTaggedClips) return;
+    localStorage.setItem(TAG_HINT_DONE_KEY, "1");
+    setTagHintDone(true);
+  }, [tagHintDone, hasTaggedClips]);
+  const showTagHint =
+    !tagHintDone &&
+    !hasTaggedClips &&
+    filtered.length > 0 &&
+    !query &&
+    typeFilter === "all" &&
+    !appFilter &&
+    !tagFilter;
+
   const appIcons = useAppIcons(filtered);
-
-  // --- Overlay state (inlined from useOverlays) ---
-  const [showSettings, setShowSettings] = useState(false);
-  const [previewItem, setPreviewItem] = useState<ClipboardEntry | null>(null);
-  const [transformItem, setTransformItem] = useState<ClipboardEntry | null>(null);
-  const [contextMenu, setContextMenu] = useState<{
-    x: number;
-    y: number;
-    item: ClipboardEntry;
-  } | null>(null);
-  const [showShortcuts, setShowShortcuts] = useState(false);
-  const { shouldShow: showOnboarding, markDone: markOnboardingDone } = useOnboarding();
-  const [onboardingVisible, setOnboardingVisible] = useState(showOnboarding);
-  const hasActiveOverlayRef = useRef(false);
-  const isPreviewOpenRef = useRef(false);
-  const isNoFocusRef = useRef(false);
-  isNoFocusRef.current = isNoFocus;
-
-  useEffect(() => {
-    hasActiveOverlayRef.current = !!(
-      previewItem ||
-      transformItem ||
-      showShortcuts ||
-      contextMenu ||
-      onboardingVisible ||
-      showSettings
-    );
-  }, [previewItem, transformItem, showShortcuts, contextMenu, onboardingVisible, showSettings]);
-
-  useEffect(() => {
-    isPreviewOpenRef.current = !!previewItem;
-  }, [previewItem]);
-
-  useEffect(() => {
-    const unlisten = listen("open-settings", () => {
-      setTimeout(() => setShowSettings(true), 100);
-    }).catch((e) => {
-      log.warn("failed to listen for open-settings", e);
-      return null;
-    });
-    return () => {
-      unlisten.then((fn) => fn?.()).catch((e) => log.warn("failed to unlisten open-settings", e));
-    };
-  }, []);
 
   const [langDict, setLangDict] = useState<TranslationDictionary | null>(null);
 
@@ -206,6 +252,124 @@ export function useAppState() {
     [settings.language, langDict],
   );
 
+  // --- Overlay state (inlined from useOverlays) ---
+  const {
+    deleteClips: stageDelete,
+    undo,
+    finishSession,
+    canUndo,
+  } = useDeleteHistory(settings.windowMode === "pinned", bump, t, search.hideDuringDelete);
+  const [deleteConfirmation, setDeleteConfirmation] = useState<{
+    total: number;
+    tagged: number;
+    onConfirm: () => void;
+    onCancel: () => void;
+  } | null>(null);
+  const cancelDelete = useRef<(() => void) | null>(null);
+  const [showSettings, setSettingsVisible] = useState(false);
+  const settingsRequest = useRef(0);
+  const setShowSettings = useCallback(
+    (open: boolean) => {
+      const request = ++settingsRequest.current;
+      if (!open) {
+        setSettingsVisible(false);
+        return;
+      }
+      cancelDelete.current?.();
+      const finishing = finishSession();
+      if (!finishing) setSettingsVisible(true);
+      else
+        void finishing.then(() => {
+          if (request === settingsRequest.current) setSettingsVisible(true);
+        });
+    },
+    [finishSession],
+  );
+  const [previewItem, setPreviewItemState] = useState<ClipboardEntry | null>(null);
+  /** The clip the preview shows; read by keyboard actions between renders. */
+  const previewItemRef = useRef<ClipboardEntry | null>(null);
+  previewItemRef.current = previewItem;
+  /** Bumped on every preview request and close: a slower, older load is then ignored. */
+  const previewSeqRef = useRef(0);
+  /** The clip the preview shows or is loading. Differs from the shown one while loading. */
+  const previewTargetRef = useRef<number | null>(null);
+  const setPreviewItem = useCallback((item: ClipboardEntry | null) => {
+    previewSeqRef.current++;
+    previewTargetRef.current = item?.id ?? null;
+    previewItemRef.current = item;
+    setPreviewItemState(item);
+  }, []);
+  const [transformItem, setTransformItem] = useState<ClipboardEntry | null>(null);
+  const [contextMenu, setContextMenu] = useState<{
+    x: number;
+    y: number;
+    item: ClipboardEntry;
+  } | null>(null);
+  // A menu can outlive its row during the exit animation or a failed refresh.
+  if (contextMenu && (search.searchPending || search.failure)) setContextMenu(null);
+  const [showShortcuts, setShowShortcuts] = useState(false);
+  /** Clips whose tags are being edited, or null when the tag editor is closed. */
+  const [tagEditorItems, setTagEditorItems] = useState<ClipboardEntry[] | null>(null);
+  const { shouldShow: showOnboarding, markDone: markOnboardingDone } = useOnboarding();
+  const [onboardingVisible, setOnboardingVisible] = useState(showOnboarding);
+  const hasActiveOverlayRef = useRef(false);
+  const isPreviewOpenRef = useRef(false);
+  const isNoFocusRef = useRef(false);
+  isNoFocusRef.current = isNoFocus;
+
+  const abovePreview = !!(
+    deleteConfirmation ||
+    transformItem ||
+    showShortcuts ||
+    contextMenu ||
+    tagEditorItems ||
+    onboardingVisible ||
+    showSettings
+  );
+  const hasActiveOverlay = !!previewItem || abovePreview;
+  useEffect(() => {
+    hasActiveOverlayRef.current = hasActiveOverlay;
+  }, [hasActiveOverlay]);
+
+  // A dead key produces no page action. Tell Rust when search is blocked,
+  // including local filter dialogs and menus outside the app overlay state.
+  useLayoutEffect(() => {
+    if (!isNoFocus) return;
+    const generation = window.__beetrootPopup;
+    let blocked = false;
+    function sync() {
+      const next = hasActiveOverlay || !!document.querySelector(POPUP_SELECTOR);
+      if (next === blocked) return;
+      blocked = next;
+      setNoFocusView(blocked ? "block-search" : "allow-search", generation).catch(() => {});
+    }
+    sync();
+    const observer = new MutationObserver(sync);
+    if (!hasActiveOverlay) observer.observe(document.body, { childList: true, subtree: true });
+    return () => {
+      observer.disconnect();
+      if (blocked) setNoFocusView("allow-search", generation).catch(() => {});
+    };
+  }, [hasActiveOverlay, isNoFocus, noFocusGeneration]);
+
+  // The preview takes keys only while it is the top layer.
+  const previewOnTop = !!previewItem && !abovePreview;
+  useEffect(() => {
+    isPreviewOpenRef.current = previewOnTop;
+  }, [previewOnTop]);
+
+  useEffect(() => {
+    const unlisten = listen("open-settings", () => {
+      setTimeout(() => setShowSettings(true), 100);
+    }).catch((e) => {
+      log.warn("failed to listen for open-settings", e);
+      return null;
+    });
+    return () => {
+      unlisten.then((fn) => fn?.()).catch((e) => log.warn("failed to unlisten open-settings", e));
+    };
+  }, [setShowSettings]);
+
   // Listen for runtime corruption detection from Rust
   useEffect(() => {
     const unlisten = listen("db-corruption-detected", () => {
@@ -221,7 +385,9 @@ export function useAppState() {
     };
   }, [showError, t]);
 
-  // Listen for no-focus mode changes from Rust
+  // A native edge resize can focus an already visible popup, even in no-focus mode.
+  // Only a hide arms the next reset, regardless of how many focus events arrive.
+  const shownRef = useRef(document.hasFocus());
   useEffect(() => {
     const unlisten = listen<boolean>("no-focus-changed", ({ payload }) => {
       setIsNoFocus(payload);
@@ -229,16 +395,21 @@ export function useAppState() {
       // tauri://focus doesn't fire in no-focus mode, so the onShow callback
       // doesn't run — we handle overlay reset here instead.
       if (payload) {
+        cancelDelete.current?.();
+        setNoFocusGeneration((n) => n + 1);
+        shownRef.current = true;
         setQuery("");
         setSelectedIndex(0);
         setPreviewItem(null);
         setTransformItem(null);
         setContextMenu(null);
+        setTagEditorItems(null);
         setShowShortcuts(false);
         if (!loadSettings().rememberTypeFilter) {
           setTypeFilter("all");
         }
         setAppFilter(null);
+        setTagFilter(null);
         batch.setMultiSelected(new Set());
       }
     }).catch((e) => {
@@ -258,16 +429,31 @@ export function useAppState() {
   }, []);
 
   // Sync search focus with window mode:
-  // - No-focus mode → blur (no cursor blink, user can't type)
+  // - No-focus mode → blur (the keyboard hook supplies search text)
   // - Pinned mode → focus (user expects to type immediately)
   // Handles mode switches while window is visible (Alt+P toggle).
+  const searchFocusTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const scheduleSearchFocus = useCallback(() => {
+    clearTimeout(searchFocusTimer.current);
+    searchFocusTimer.current = setTimeout(() => {
+      if (
+        !dialogActive &&
+        !hasActiveOverlayRef.current &&
+        !document.querySelector(POPUP_SELECTOR) &&
+        previewTargetRef.current === null &&
+        !isNoFocusRef.current
+      )
+        searchRef.current?.focus();
+    }, 50);
+  }, []);
   useEffect(() => {
     if (isNoFocus) {
       searchRef.current?.blur();
     } else if (settings.windowMode === "pinned") {
-      setTimeout(() => searchRef.current?.focus(), 50);
+      scheduleSearchFocus();
     }
-  }, [isNoFocus, settings.windowMode]);
+    return () => clearTimeout(searchFocusTimer.current);
+  }, [isNoFocus, settings.windowMode, scheduleSearchFocus]);
 
   // One-time check for DB recovery notice on mount
   useEffect(() => {
@@ -283,11 +469,63 @@ export function useAppState() {
       .catch((e) => log.warn("failed to check recovery notice", e));
   }, [showError, t]);
 
+  /** Settings renamed a tag: an active filter on it follows the new name. */
+  const handleTagRenamed = useCallback(
+    (old: string, name: string) =>
+      setTagFilter((current) =>
+        current !== null && tagKey(current) === tagKey(old) ? name : current,
+      ),
+    [setTagFilter],
+  );
+
+  /** Settings deleted a tag: an active filter on it goes too. */
+  const handleTagDeleted = useCallback(
+    (name: string) =>
+      setTagFilter((current) =>
+        current !== null && tagKey(current) === tagKey(name) ? null : current,
+      ),
+    [setTagFilter],
+  );
+
+  // A preview may still show a clip that has left the current filter. Include its
+  // tags as well as those on the latest list rows, and freeze the gesture's IDs.
+  const deleteClips = useCallback(
+    (ids: number[], single?: ClipboardEntry) => {
+      if (cancelDelete.current) return Promise.resolve(false);
+      const targets = new Set(ids);
+      const tagged = single?.tags?.length
+        ? [single.id]
+        : filtered.filter((row) => targets.has(row.id) && row.tags?.length).map((row) => row.id);
+      if (!tagged.length) return stageDelete(ids);
+      setContextMenu(null);
+      activateForOverlay();
+      return new Promise<boolean>((resolve) => {
+        const finish = (confirmed: boolean) => {
+          if (cancelDelete.current !== onCancel) return;
+          cancelDelete.current = null;
+          setDeleteConfirmation(null);
+          resolve(confirmed ? stageDelete([...targets], tagged) : false);
+        };
+        const onCancel = () => finish(false);
+        cancelDelete.current = onCancel;
+        setDeleteConfirmation({
+          total: targets.size,
+          tagged: tagged.length,
+          onConfirm: () => finish(true),
+          onCancel,
+        });
+      });
+    },
+    [filtered, stageDelete],
+  );
+  const handleDelete = useCallback(
+    (item: ClipboardEntry) => deleteClips([item.id], item),
+    [deleteClips],
+  );
+
   const actions = useClipboardActions({
     settings,
     addItem,
-    removeItem,
-    restoreItem,
     starItem,
     touchItem,
     setPreviewItem,
@@ -295,9 +533,12 @@ export function useAppState() {
     previewItem,
     transformItem,
     setContextMenu,
+    showCopy,
     showError,
     showInfo,
     t,
+    previewSeqRef,
+    previewTargetRef,
   });
 
   const bgJobs = useBackgroundJobs({
@@ -318,10 +559,15 @@ export function useAppState() {
     ),
   });
 
+  // Invalidate pending batch loads and Transforms when the popup hides.
+  const hideGenerationRef = useRef(0);
   const batch = useBatchOperations({
+    settings,
+    hideGenerationRef,
+    onCopied: actions.showCopyFeedback,
+    showCopy,
     filtered,
-    batchRemoveItems,
-    restoreBatchItems,
+    deleteClips,
     showInfo,
     showError,
     t,
@@ -334,18 +580,32 @@ export function useAppState() {
   // --- Window position persistence ---
 
   useWindowPosition(settings.windowMode ?? "normal", settings.windowPosition);
-  usePlainTextHotkey(settings);
+  usePreferredWindowSize();
+  const [mainHotkeyReady, setMainHotkeyReady] = useState(
+    !settings.hotkey || settings.hotkey === "Ctrl+Backquote",
+  );
+  usePlainTextHotkey(settings, mainHotkeyReady);
 
   // --- Settings effects ---
+
+  const commitSettings = useCallback((next: AppSettings) => {
+    if (!saveSettings(next)) return false;
+    settingsRef.current = next;
+    setSettings(next);
+    return true;
+  }, []);
+  const persist = useCallback(
+    (patch: Partial<AppSettings>) => {
+      if (commitSettings({ ...settingsRef.current, ...patch })) return true;
+      showError(t("toast.settingsSaveFailed"));
+      return false;
+    },
+    [commitSettings, showError, t],
+  );
 
   // Credential migration must finish before any startup path can save settings.
   useEffect(() => {
     let cancelled = false;
-    const persist = (updated: AppSettings) => {
-      settingsRef.current = updated;
-      setSettings(updated);
-      if (!saveSettings(updated)) showError(t("toast.settingsSaveFailed"));
-    };
     (async () => {
       try {
         await migrateSecretsFromLocalStorage();
@@ -366,27 +626,33 @@ export function useAppState() {
         if (cancelled) return;
         const current = settingsRef.current;
         if (build > 0 && build < 22000 && current.windowEffect === "mica") {
-          persist({ ...current, windowEffect: "acrylic" });
+          persist({ windowEffect: "acrylic" });
         }
       } catch (e) {
         log.warn("failed to check Windows build", e);
       }
       try {
         if (cancelled || (await isIsolatedBuild())) return;
-        const osEnabled = await isAutostartEnabled();
-        if (cancelled) return;
-        const desired = settingsRef.current.autostart;
-        if (desired) {
-          try {
-            await enableAutostart();
-          } catch (e) {
-            log.warn("autostart enable failed", e);
-            if (!cancelled && !osEnabled && settingsRef.current.autostart) {
-              persist({ ...settingsRef.current, autostart: false });
+        const release = await acquireAutostart();
+        try {
+          if (cancelled) return;
+          const osEnabled = await isAutostartEnabled();
+          if (cancelled) return;
+          const desired = settingsRef.current.autostart;
+          if (desired) {
+            try {
+              await enableAutostart();
+            } catch (e) {
+              log.warn("autostart enable failed", e);
+              if (!cancelled && !osEnabled && settingsRef.current.autostart) {
+                persist({ autostart: false });
+              }
             }
+          } else if (osEnabled) {
+            await disableAutostart();
           }
-        } else if (osEnabled) {
-          await disableAutostart();
+        } finally {
+          release();
         }
       } catch (e) {
         log.warn("autostart reconciliation failed", e);
@@ -400,14 +666,14 @@ export function useAppState() {
   }, [keyRetry, refreshKeyStatuses]);
 
   useEffect(() => {
-    applyTheme(settings.theme, settings.accentColor, settings.windowEffect);
-    if (settings.theme === "auto") {
-      const mq = window.matchMedia("(prefers-color-scheme: dark)");
-      const onChange = () => applyTheme("auto", settings.accentColor, settings.windowEffect);
-      mq.addEventListener("change", onChange);
-      return () => mq.removeEventListener("change", onChange);
-    }
-  }, [settings.theme, settings.accentColor, settings.windowEffect]);
+    const apply = () => {
+      const accepted = applyTheme(settings.theme, settings.accentColor, settings.windowEffect);
+      if (accepted || !settings.accentColor) return;
+      persist({ accentColor: "" });
+    };
+    apply();
+    if (settings.theme === "auto") return watchSystemTheme(apply);
+  }, [settings.theme, settings.accentColor, settings.windowEffect, persist]);
 
   useEffect(() => {
     const px = FONT_SIZE_PX[settings.fontSize] ?? FONT_SIZE_PX.default;
@@ -415,18 +681,21 @@ export function useAppState() {
   }, [settings.fontSize]);
 
   useEffect(() => {
-    document.documentElement.style.setProperty("--font-ui", resolveUIFontFamily(settings.uiFont));
+    document.documentElement.style.setProperty(
+      "--font-ui-preset",
+      resolveUIFontFamily(settings.uiFont),
+    );
   }, [settings.uiFont]);
 
   useEffect(() => {
     document.documentElement.style.setProperty(
-      "--font-code",
+      "--font-code-preset",
       resolveCodeFontFamily(settings.codeFont),
     );
   }, [settings.codeFont]);
 
   useEffect(() => {
-    document.documentElement.lang = settings.language;
+    setDocumentLanguage(settings.language);
   }, [settings.language]);
 
   useEffect(() => {
@@ -441,20 +710,28 @@ export function useAppState() {
     );
   }, [settings.windowPosition]);
 
-  // Register saved hotkey on startup (Rust defaults to Ctrl+Backquote)
+  // Rust initially owns Ctrl+Backquote. Release it before the plain-text
+  // shortcut can claim it. Still try the latter if the main registration fails.
   useEffect(() => {
-    if (settings.hotkey && settings.hotkey !== "Ctrl+Backquote") {
-      changeHotkey(settings.hotkey).catch((e) =>
-        log.warn("failed to register saved hotkey on startup", e),
-      );
-    }
+    if (mainHotkeyReady) return;
+    let cancelled = false;
+    changeHotkey(settings.hotkey)
+      .catch((e) => log.warn("failed to register saved hotkey on startup", e))
+      .finally(() => {
+        if (!cancelled) setMainHotkeyReady(true);
+      });
+    return () => {
+      cancelled = true;
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // --- Selection & new-item tracking ---
 
-  // Derive selectedIndex: auto-resets to 0 when query or item count changes.
-  const selResetKey = `${query}|${filtered.length}|${filtered[0]?.id ?? 0}`;
+  // A new search or filter moves the viewport with the selection. A refresh
+  // can reset the index too, but must leave the user's scroll offset alone.
+  const viewKey = JSON.stringify([query, searchMode, typeFilter, appFilter, tagFilter]);
+  const selResetKey = `${viewKey}|${filtered.length}|${filtered[0]?.id ?? 0}`;
   const selectedIndex = selState.resetKey === selResetKey ? selState.index : 0;
   const setSelectedIndex = useCallback(
     (action: SetStateAction<number>) => {
@@ -463,11 +740,20 @@ export function useAppState() {
           typeof action === "function"
             ? action(prev.resetKey === selResetKey ? prev.index : 0)
             : action;
-        return { index, resetKey: selResetKey };
+        return { index, resetKey: selResetKey, version: prev.version + 1 };
       });
     },
     [selResetKey],
   );
+
+  /** "Clear filters" in the empty list: back to the whole history. */
+  const clearFilters = useCallback(() => {
+    setQuery("");
+    setTypeFilter("all");
+    setAppFilter(null);
+    setTagFilter(null);
+    setSelectedIndex(0);
+  }, [setQuery, setTypeFilter, setAppFilter, setTagFilter, setSelectedIndex]);
 
   useEffect(() => {
     const prev = prevItemsRef.current;
@@ -518,7 +804,7 @@ export function useAppState() {
       addImageItem(base64, sourceApp, sourceTitle, isCurrent);
       if (settings.showCopiedOverlay) {
         showCopyOverlay(
-          t("overlay.imageCopied"),
+          t("overlay.copied"),
           settings.overlayPosition,
           OVERLAY_DURATION_MS[settings.overlayDuration],
           settings.overlayAnimation,
@@ -535,32 +821,37 @@ export function useAppState() {
     ],
   );
 
-  useClipboardMonitor(handleNewClip, handleNewImage, monitorPaused, (key) => showInfo(t(key)));
+  useClipboardMonitor(
+    handleNewClip,
+    handleNewImage,
+    monitorPaused,
+    (key) => showInfo(t(key)),
+    settings.excludedApps,
+  );
 
   // --- Window visibility reset ---
 
   useWindowVisibility(
     () => {
+      if (shownRef.current) return;
+      shownRef.current = true;
       if (dialogActive || showSettings) return;
       setQuery("");
       setSelectedIndex(0);
       setShowSettings(false);
-      if (settings.rememberTypeFilter) {
-        const saved = localStorage.getItem(LAST_FILTER_KEY);
-        if (saved && TYPE_FILTER_VALUES.includes(saved as TypeFilter)) {
-          setTypeFilter(saved as TypeFilter);
-        }
-      } else {
-        setTypeFilter("all");
-      }
+      setTypeFilter(settings.rememberTypeFilter ? rememberedTypeFilter() : "all");
       setAppFilter(null);
+      setTagFilter(null);
       batch.setMultiSelected(new Set());
+      setPreviewItem(null);
+      setTransformItem(null);
       setContextMenu(null);
+      setTagEditorItems(null);
       setShowShortcuts(false);
       // Only auto-focus search in pinned mode. In normal/follow-cursor (no-focus),
-      // the cursor shouldn't blink — user needs to click search to activate.
+      // the cursor shouldn't blink until the user activates the search field.
       if (settings.windowMode === "pinned") {
-        setTimeout(() => searchRef.current?.focus(), 50);
+        scheduleSearchFocus();
       }
     },
     { suppressHideOnBlur: showSettings || settings.windowMode === "pinned" || isNoFocus },
@@ -578,91 +869,475 @@ export function useAppState() {
   // --- Save settings ---
 
   const handleSaveSettings = useCallback(
-    (newSettings: AppSettings) => {
-      const ok = saveSettings(newSettings);
-      if (!ok) {
-        showError(t("toast.settingsSaveFailed"));
-        return false;
-      }
-      setSettings(newSettings);
-      setShowSettings(false);
-      return true;
+    (next: AppSettings) => {
+      // A native write can span a startup correction or a Pin/Follow change.
+      if (settings === settingsRef.current) return commitSettings(next);
+      const changed = Object.fromEntries(
+        Object.entries(next).filter(([key, value]) => settings[key as keyof AppSettings] !== value),
+      );
+      return commitSettings({ ...settingsRef.current, ...changed });
     },
-    [setShowSettings, showError, t],
+    [settings, commitSettings],
   );
 
   const handleTogglePin = useCallback(() => {
-    setSettings((prev) => {
-      const nextMode = prev.windowMode === "pinned" ? "normal" : "pinned";
-      const next = {
-        ...prev,
-        windowMode: nextMode as AppSettings["windowMode"],
-        alwaysOnTop: nextMode === "pinned",
-      };
-      if (!saveSettings(next)) {
-        showError(t("toast.settingsSaveFailed"));
-      }
-      return next;
-    });
-  }, [showError, t]);
+    const pinned = settingsRef.current.windowMode !== "pinned";
+    persist({ windowMode: pinned ? "pinned" : "normal", alwaysOnTop: pinned });
+  }, [persist]);
 
   const handleToggleFollowCursor = useCallback(() => {
-    setSettings((prev) => {
-      const nextMode = prev.windowMode === "follow-cursor" ? "normal" : "follow-cursor";
-      const next = {
-        ...prev,
-        windowMode: nextMode as AppSettings["windowMode"],
-        alwaysOnTop: false,
-      };
-      if (!saveSettings(next)) {
-        showError(t("toast.settingsSaveFailed"));
-      }
-      return next;
-    });
-  }, [showError, t]);
+    const follow = settingsRef.current.windowMode !== "follow-cursor";
+    persist({ windowMode: follow ? "follow-cursor" : "normal", alwaysOnTop: false });
+  }, [persist]);
 
-  // --- Input tracking (keyboard vs mouse) ---
-
+  // Program files behind display-name sources, so the clip menu can exclude them.
   useEffect(() => {
-    function handleMouseMove() {
-      lastInputRef.current = "mouse";
-    }
-    window.addEventListener("mousemove", handleMouseMove);
-    return () => window.removeEventListener("mousemove", handleMouseMove);
+    loadKnownApps().catch((error) => log.warn("Known apps could not be loaded", error));
   }, []);
 
-  const handleHover = useCallback(
-    (index: number) => {
-      if (lastInputRef.current === "keyboard") return;
-      setSelectedIndex(index);
+  /** Toasts whose Undo would re-include an app; dismissed when Settings opens. */
+  const excludeToastsRef = useRef<Set<number>>(new Set());
+
+  /**
+   * Stop storing clips from a program file (`exeFile`, e.g. "python.exe"); `sourceApp` is the
+   * clip source key, used for the name in the toast. Settings change only after a successful
+   * save; the toast offers Undo.
+   */
+  const handleExcludeApp = useCallback(
+    (exeFile: string, sourceApp?: string) => {
+      const name = normalizeExeName(exeFile);
+      if (!name) return;
+      const current = settingsRef.current;
+      if (isExcludedApp(name, current.excludedApps)) return;
+      if (!canExcludeMore(current.excludedApps)) {
+        showError(t("settings.excludedAppsFull", { max: MAX_EXCLUDED_APPS }));
+        return;
+      }
+      if (!persist({ excludedApps: [...current.excludedApps, name] })) return;
+      const source = sourceApp ?? name;
+      const app = excludedAppLabel(name, source, getAppDisplayName(source, appIcons));
+      const toastId = showInfo(t("toast.appExcluded", { app }), {
+        label: t("undo"),
+        onClick: () => {
+          const latest = settingsRef.current;
+          const excludedApps = latest.excludedApps.filter(
+            (entry) => entry.toLowerCase() !== name.toLowerCase(),
+          );
+          if (excludedApps.length !== latest.excludedApps.length && !persist({ excludedApps }))
+            return;
+          excludeToastsRef.current.delete(toastId);
+          dismissToast(toastId);
+        },
+      });
+      excludeToastsRef.current.add(toastId);
     },
-    [setSelectedIndex],
+    [appIcons, persist, dismissToast, showError, showInfo, t],
   );
+
+  // Settings keeps its own draft of the list; an Undo after it opened would be overwritten
+  // by the next Save, so the offer ends when Settings opens.
+  useEffect(() => {
+    if (!showSettings) return;
+    for (const id of excludeToastsRef.current) dismissToast(id);
+    excludeToastsRef.current.clear();
+  }, [showSettings, dismissToast]);
+
+  // A right-click makes its row the keyboard target before the menu opens.
+  const openItemContextMenu = actions.handleItemContextMenu;
+  const handleItemContextMenu = useCallback(
+    (x: number, y: number, item: ClipboardEntry) => {
+      const index = filtered.findIndex((entry) => entry.id === item.id);
+      if (index >= 0) setSelectedIndex(index);
+      openItemContextMenu(x, y, item);
+    },
+    [filtered, setSelectedIndex, openItemContextMenu],
+  );
+
+  // --- Tabs ---
+
+  const filters = useMemo<TypeFilter[]>(
+    () => [
+      "all",
+      "starred",
+      "text",
+      ...(hasImages || typeFilter === "image" ? (["image"] as const) : []),
+      ...(hasNotes || typeFilter === "notes" ? (["notes"] as const) : []),
+    ],
+    [hasImages, hasNotes, typeFilter],
+  );
+  const handleSwitchTab = useCallback(
+    (step: 1 | -1) => {
+      const index = Math.max(0, filters.indexOf(typeFilter));
+      setTypeFilter(filters[(index + step + filters.length) % filters.length]);
+      setSelectedIndex(0);
+    },
+    [filters, typeFilter, setTypeFilter, setSelectedIndex],
+  );
+
+  // --- Tags ---
+
+  // A clip inside a multi-selection tags the whole selection; otherwise only that clip.
+  const handleEditTags = useCallback(
+    (item: ClipboardEntry) => {
+      const selected = batch.multiSelected;
+      const targets =
+        selected.size > 1 && selected.has(item.id)
+          ? filtered.filter((i) => selected.has(i.id))
+          : [item];
+      setContextMenu(null);
+      // Typing a new tag needs keyboard focus, which no-focus mode does not give.
+      activateForOverlay();
+      setTagEditorItems(targets);
+    },
+    [batch.multiSelected, filtered],
+  );
+
+  // Preview: More > Edit tags or Alt+G tags the previewed clip. The preview stays open below
+  // the editor and shows the new tags when it closes.
+  const handleEditPreviewTags = useCallback(
+    (item?: ClipboardEntry) => {
+      const target = item ?? previewItem;
+      // Only the topmost dialog takes keys: not under Transform, which opens over the preview.
+      if (!target || transformItem) return;
+      activateForOverlay();
+      setTagEditorItems([target]);
+    },
+    [previewItem, transformItem],
+  );
+
+  // A saved tag change refreshes the list and the open preview.
+  const handleTagsChanged = useCallback(() => {
+    bump();
+    const id = previewItem?.id;
+    if (id === undefined) return;
+    dbGetItem(id)
+      .then((full) => setPreviewItemState((current) => (current?.id === id ? full : current)))
+      .catch(() => {});
+  }, [bump, previewItem?.id]);
+
+  // A tag clicked in the preview: close it and show the clips with that tag.
+  const handleFilterByTag = useCallback(
+    (tag: string) => {
+      setPreviewItem(null);
+      setTagFilter(tag);
+      setSelectedIndex(0);
+    },
+    [setPreviewItem, setTagFilter, setSelectedIndex],
+  );
+
+  // Ctrl+G opens the tag filter: each request bumps this number.
+  const [tagFilterOpenSignal, setTagFilterOpenSignal] = useState(0);
+  const handleOpenTagFilter = useCallback(() => setTagFilterOpenSignal((n) => n + 1), []);
+
+  // Settings > Tags: show a tag's clips. Search, type and app filters would hide some of them.
+  const handleOpenTagFromSettings = useCallback(
+    (name: string) => {
+      setShowSettings(false);
+      clearFilters();
+      setTagFilter(name);
+    },
+    [clearFilters, setTagFilter, setShowSettings],
+  );
+
+  // The batch footer tags the selected clips that the list shows.
+  const handleEditSelectedTags = useCallback(() => {
+    const targets = filtered.filter((i) => batch.multiSelected.has(i.id));
+    if (targets.length === 0) return;
+    activateForOverlay();
+    setTagEditorItems(targets);
+  }, [batch.multiSelected, filtered]);
+
+  /** After a delete from the preview: select this row once the deleted one left the list. */
+  const [selectAfterDelete, setSelectAfterDelete] = useState<{
+    deleted: number;
+    next: number;
+  } | null>(null);
+
+  // A list refresh resets the selection to the top. While the preview is open, the selection
+  // stays on the previewed clip, so Up/Down continue from it.
+  useEffect(() => {
+    const id = previewTargetRef.current;
+    if (id === null) return;
+    const index = filtered.findIndex((i) => i.id === id);
+    if (index >= 0) setSelectedIndex(index);
+  }, [filtered, setSelectedIndex]);
+
+  useEffect(() => {
+    if (!selectAfterDelete || filtered.some((i) => i.id === selectAfterDelete.deleted)) return;
+    const index = filtered.findIndex((i) => i.id === selectAfterDelete.next);
+    if (index >= 0) setSelectedIndex(index);
+    setSelectAfterDelete(null);
+  }, [filtered, selectAfterDelete, setSelectedIndex]);
+
+  // Delete from the preview: once deleted, the preview closes and the list selects the row
+  // that took its place. On failure the preview stays open.
+  const handlePreviewDelete = useCallback(
+    async (item: ClipboardEntry) => {
+      const index = filtered.findIndex((i) => i.id === item.id);
+      const neighbour = index >= 0 ? (filtered[index + 1] ?? filtered[index - 1]) : undefined;
+      const deleted = await handleDelete(item);
+      if (!deleted || previewItemRef.current?.id !== item.id) return false;
+      if (neighbour) setSelectAfterDelete({ deleted: item.id, next: neighbour.id });
+      setPreviewItem(null);
+      return true;
+    },
+    [filtered, handleDelete, setPreviewItem],
+  );
+
+  // A clip that looks like a credential is masked; while it is, it is not sent to transforms
+  // (which can call an AI service). The preview reports which clip the user revealed.
+  const previewRevealedIdRef = useRef<number | null>(null);
+  const previewBlockedIdRef = useRef<number | null>(null);
+  const handlePreviewReveal = useCallback((id: number | null, blockedId: number | null) => {
+    previewRevealedIdRef.current = id;
+    previewBlockedIdRef.current = blockedId;
+  }, []);
+  const handleTransform = useCallback(
+    (item: ClipboardEntry) => {
+      if (previewBlockedIdRef.current === item.id) return;
+      const generation = hideGenerationRef.current;
+      const previewSeq = previewItemRef.current?.id === item.id ? previewSeqRef.current : null;
+      const allowed = (full: ClipboardEntry) => {
+        if (hideGenerationRef.current !== generation) return false;
+        if (previewSeq !== null && previewSeq !== previewSeqRef.current) return false;
+        if (previewBlockedIdRef.current === full.id) return false;
+        // Decided on the whole clip: the list holds only the start of a long one.
+        if (
+          !full.image_path &&
+          isLikelySecret(full.content) &&
+          previewRevealedIdRef.current !== full.id
+        ) {
+          showInfo(t("toast.revealToTransform"));
+          return false;
+        }
+        return true;
+      };
+      return actions.handleTransform(item, allowed);
+    },
+    [actions, showInfo, t],
+  );
+  // Hiding also invalidates a preview load that has not returned yet.
+  useEffect(() => {
+    let disposed = false;
+    let unlisten: (() => void) | null = null;
+    listen("window-hidden", () => {
+      shownRef.current = false;
+      clearTimeout(searchFocusTimer.current);
+      setPreviewItem(null);
+      cancelDelete.current?.();
+      settingsRequest.current++;
+      void finishSession();
+      hideGenerationRef.current += 1;
+      setTransformItem(null);
+    })
+      .then((fn) => {
+        if (disposed) fn();
+        else unlisten = fn;
+      })
+      .catch(() => {});
+    return () => {
+      disposed = true;
+      unlisten?.();
+    };
+  }, [setPreviewItem, setTransformItem, finishSession]);
+
+  // The editor needs the write rejection to keep the draft and mark it invalid.
+  // useDatabase.updateNote handles errors internally.
+  const handleUpdateNote = useCallback(
+    async (id: number, note: string) => {
+      await updateNote(id, note);
+      bump();
+    },
+    [bump],
+  );
+
+  // Star from the preview: the open preview shows the new state at once.
+  const handlePreviewStar = useCallback(
+    async (item: ClipboardEntry) => {
+      const starred = !item.starred;
+      await actions.handleStar(item.id, starred);
+      setPreviewItemState((current) =>
+        current?.id === item.id ? { ...current, starred } : current,
+      );
+    },
+    [actions],
+  );
+
+  // Paste (or copy) an HTML clip in the format the setting does not use.
+  const handlePreviewPasteAlternate = useCallback(
+    (item: ClipboardEntry) =>
+      actions.handleSelect(item, settings.pasteFormat === "original" ? "plain" : "original"),
+    [actions, settings.pasteFormat],
+  );
+
+  // OCR can still be running for an earlier clip after navigating away.
+  const previewOcr = useRef(new Map<number, ReturnType<typeof actions.handleOcr>>());
+
+  // Keys in the open preview act on the clip it shows, never on the list selection. While the
+  // next clip is still loading, they do nothing: the user has not seen that clip yet.
+  const handlePreviewAction = useCallback(
+    (action: PreviewAction) => {
+      // Closing needs no clip: it also works while the next one is still loading.
+      if (action === "close") {
+        setPreviewItem(null);
+        return;
+      }
+      const shown = previewItemRef.current;
+      if (!shown || previewTargetRef.current !== shown.id) return;
+      switch (action) {
+        case "enter":
+          return actions.handleSelect(shown);
+        case "open-viewer":
+          return actions.handleOpenInViewer(shown);
+        case "copy": {
+          // Ctrl+C with text selected in the preview copies the selection, as in focused mode.
+          const selected = selectedTextIn(document.querySelector(".preview-panel__body"));
+          if (!selected) actions.handleCopyToClipboard(shown);
+          else
+            copyToClipboard(textEntry(selected)).then(
+              () => showCopy(t("toast.copied")),
+              () => showError(t("toast.pasteFailed")),
+            );
+          break;
+        }
+        case "delete":
+          return handlePreviewDelete(shown);
+        case "star":
+          handlePreviewStar(shown);
+          break;
+        case "transform":
+          if (!previewOcr.current.has(shown.id)) handleTransform(shown);
+          break;
+        case "tags":
+          handleEditPreviewTags(shown);
+          break;
+      }
+    },
+    [
+      actions,
+      handleEditPreviewTags,
+      handlePreviewDelete,
+      handlePreviewStar,
+      handleTransform,
+      setPreviewItem,
+      showCopy,
+      showError,
+      t,
+    ],
+  );
+
+  // Keep the result in the preview until the user chooses Copy.
+  const handlePreviewOcr = useCallback(
+    (item: ClipboardEntry) => {
+      const pending = previewOcr.current.get(item.id);
+      if (pending) return pending;
+      const result = actions
+        .handleOcr(item, false)
+        .finally(() => previewOcr.current.delete(item.id));
+      previewOcr.current.set(item.id, result);
+      return result;
+    },
+    [actions],
+  );
+
+  // Escape closes the topmost layer; only with nothing open does it hide the window.
+  // Returns true when the caller should hide. In focused mode the open overlays handle their
+  // own Escape, so this runs only for keys that reached the list.
+  const overlayStateRef = useRef({
+    tagEditorItems,
+    contextMenu,
+    transformItem,
+    showShortcuts,
+    onboardingVisible,
+    showSettings,
+  });
+  overlayStateRef.current = {
+    tagEditorItems,
+    contextMenu,
+    transformItem,
+    showShortcuts,
+    onboardingVisible,
+    showSettings,
+  };
+  const { multiSelected, setMultiSelected } = batch;
+  const handleEscape = useCallback((): boolean => {
+    if (closeTopEscapeLayer()) return false;
+    const o = overlayStateRef.current;
+    if (o.tagEditorItems) setTagEditorItems(null);
+    else if (o.contextMenu) setContextMenu(null);
+    else if (o.transformItem) setTransformItem(null);
+    else if (o.showShortcuts) setShowShortcuts(false);
+    else if (o.onboardingVisible) {
+      markOnboardingDone();
+      setOnboardingVisible(false);
+    } else if (o.showSettings) setShowSettings(false);
+    else if (previewItemRef.current) setPreviewItem(null);
+    else if (multiSelected.size > 0) setMultiSelected(new Set());
+    else return true;
+    return false;
+  }, [markOnboardingDone, setShowSettings, setPreviewItem, multiSelected, setMultiSelected]);
 
   // --- Keyboard navigation ---
 
   useKeyboardNav({
     items: filtered,
+    searchPending: search.searchPending,
+    isNoFocus,
     selectedIndex,
     setSelectedIndex,
     onSelect: actions.handleSelect,
-    onDelete: actions.handleDelete,
+    multiSelected,
+    onEnter: multiSelected.size ? () => batch.handleBatchCopy(batch.batchSeparator) : undefined,
+    onDelete: multiSelected.size ? batch.handleBatchDelete : handleDelete,
+    onUndo: undo,
     onStar: actions.handleStar,
     onPreview: actions.handlePreview,
-    onTransform: actions.handleTransform,
+    onTransform: handleTransform,
     onCopy: actions.handleCopyToClipboard,
-    onItemContextMenu: actions.handleItemContextMenu,
+    onItemContextMenu: handleItemContextMenu,
     onToggleMultiSelect: batch.handleToggleMultiSelect,
+    onEditTags: handleEditTags,
+    onEditPreviewTags: handleEditPreviewTags,
+    onOpenTagFilter: handleOpenTagFilter,
+    onSwitchTab: handleSwitchTab,
     onTogglePinWindow: handleTogglePin,
     onToggleFollowCursor: handleToggleFollowCursor,
     shortcutPinWindow: settings.shortcutPinWindow,
     shortcutFollowCursor: settings.shortcutFollowCursor,
-    lastInputRef,
     hasActiveOverlayRef,
     isPreviewOpenRef,
     onPreviewNavigate: actions.handlePreviewNavigate,
+    previewIdRef: previewTargetRef,
+    onPreviewAction: handlePreviewAction,
+    onCloseTransform: () => {
+      if (!overlayStateRef.current.transformItem) return false;
+      setTransformItem(null);
+      return true;
+    },
+    onEscape: handleEscape,
     isNoFocusRef,
   });
+
+  // Only a live document with both keyboard handlers can renew this popup.
+  // Capture the generation once so a late timer cannot arm the next popup.
+  useEffect(() => {
+    const generation = window.__beetrootPopup;
+    if (!isNoFocus || generation === undefined) return;
+    const autoPaste = settings.pasteMode === "auto" && !settings.alwaysOnTop;
+    const confirm = () => {
+      if (
+        generation === window.__beetrootPopup &&
+        !document.hidden &&
+        window.__beetrootNav &&
+        window.__beetrootAction
+      ) {
+        confirmNoFocus(generation, autoPaste).catch(() => {});
+      }
+    };
+    confirm();
+    const timer = setInterval(confirm, 200);
+    return () => clearInterval(timer);
+  }, [isNoFocus, noFocusGeneration, settings.pasteMode, settings.alwaysOnTop]);
 
   return {
     // Search
@@ -674,13 +1349,13 @@ export function useAppState() {
     regexError,
 
     // Items & filtering
-    loading: false as const,
+    loading: search.searchPending,
+    searchFailure: search.failure,
     filtered,
     matchMap,
     titleMatchMap,
     noteMatchMap,
-    hasImages,
-    hasNotes,
+    filters,
     typeFilter,
     setTypeFilter,
     filterCounts,
@@ -689,10 +1364,33 @@ export function useAppState() {
     setAppFilter,
     appCounts,
     appLastUsed,
+    tagFilter,
+    setTagFilter,
+    tagCounts,
+    handleTagRenamed,
+    handleEditSelectedTags,
+    showTagHint,
+    tagFilterOpenSignal,
+    tagColors,
+    tagKeys,
+    handleOpenTagFromSettings,
+    handleEditPreviewTags,
+    handlePreviewAction,
+    handlePreviewDelete,
+    handlePreviewStar,
+    handlePreviewPasteAlternate,
+    handleEscape,
+    handleTagsChanged,
+    handleFilterByTag,
+    handleTagDeleted,
+    clearFilters,
+    selectionVersion: `${selState.version}|${viewKey}`,
     selectedIndex,
     setSelectedIndex,
 
     // Overlays
+    hasActiveOverlay,
+    previewOnTop,
     showSettings,
     setShowSettings,
     previewItem,
@@ -701,6 +1399,8 @@ export function useAppState() {
     setTransformItem,
     contextMenu,
     setContextMenu,
+    tagEditorItems,
+    setTagEditorItems,
     showShortcuts,
     setShowShortcuts,
     onboardingVisible,
@@ -714,6 +1414,8 @@ export function useAppState() {
     setMultiSelected: batch.setMultiSelected,
     monitorPaused,
     setMonitorPaused,
+    canUndo,
+    noFocusGeneration,
     isNoFocus,
 
     // Settings
@@ -729,20 +1431,27 @@ export function useAppState() {
     // Callbacks
     handleSelect: actions.handleSelect,
     handleCopyToClipboard: actions.handleCopyToClipboard,
-    handleDelete: actions.handleDelete,
+    handleDelete,
+    deleteConfirmation,
     handleStar: actions.handleStar,
     handlePreview: actions.handlePreview,
-    handleTransform: actions.handleTransform,
+    handleTransform,
+    handlePreviewReveal,
     handleApplyTransform: actions.handleApplyTransform,
     submitJob: bgJobs.submitJob,
-    handleItemContextMenu: actions.handleItemContextMenu,
+    handleItemContextMenu,
+    handleOpenInViewer: actions.handleOpenInViewer,
     handleShowInExplorer: actions.handleShowInExplorer,
     handleOcr: actions.handleOcr,
-    handleUpdateNote: updateNote,
+    handlePreviewOcr,
+    handleUpdateNote,
     handleToggleMultiSelect: batch.handleToggleMultiSelect,
+    handleEditTags,
+    handleExcludeApp,
+    refreshList: bump,
     handleBatchDelete: batch.handleBatchDelete,
     handleBatchCopy: batch.handleBatchCopy,
-    handleHover,
+    batchSeparator: batch.batchSeparator,
     handleTogglePin,
     handleToggleFollowCursor,
 

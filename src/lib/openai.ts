@@ -7,8 +7,6 @@ import type {
   DeepSeekModel,
 } from "./settings";
 
-export const MAX_AI_INPUT_LENGTH = 50_000;
-
 export interface AIConfig {
   provider: AIProvider;
   hasKey: Record<CloudProvider, boolean>;

@@ -1,0 +1,200 @@
+/* Beetroot design system v2. Theme colours are installed by applyThemeColors. */
+:root {
+  --font-ui-system:
+    "Segoe UI Variable Text", "Segoe UI Variable", "Segoe UI", "Yu Gothic UI", "Microsoft YaHei UI",
+    "Microsoft JhengHei UI", "Malgun Gothic", system-ui, sans-serif;
+  --font-ui: var(--font-ui-preset, var(--font-ui-system));
+  --font-ui-small: var(
+    --font-ui-preset,
+    "Segoe UI Variable Small",
+    "Segoe UI Variable Text",
+    "Segoe UI",
+    "Yu Gothic UI",
+    "Microsoft YaHei UI",
+    "Microsoft JhengHei UI",
+    "Malgun Gothic",
+    system-ui,
+    sans-serif
+  );
+  --font-ui-display: var(
+    --font-ui-preset,
+    "Segoe UI Variable Display",
+    "Segoe UI Variable Text",
+    "Segoe UI",
+    "Yu Gothic UI",
+    "Microsoft YaHei UI",
+    "Microsoft JhengHei UI",
+    "Malgun Gothic",
+    system-ui,
+    sans-serif
+  );
+  --font-code-system:
+    "Cascadia Code", "Cascadia Mono", Consolas, "BIZ UDGothic", "Microsoft YaHei UI", ui-monospace,
+    monospace;
+  --font-code: var(--font-code-preset, var(--font-code-system));
+
+  /* The size setting shifts all styles equally. Keep line heights on even pixels. */
+  --font-size: 13px;
+  --type-delta: calc(var(--font-size) - 13px);
+  --text-display-size: max(11px, 20px + var(--type-delta));
+  --text-display-line-height: max(28px, round(up, var(--text-display-size) * 28 / 20, 2px));
+  --text-display-weight: 600;
+  --text-title-size: max(11px, 16px + var(--type-delta));
+  --text-title-line-height: max(22px, round(up, var(--text-title-size) * 22 / 16, 2px));
+  --text-title-weight: 600;
+  --text-subtitle-size: max(11px, 14px + var(--type-delta));
+  --text-subtitle-line-height: max(20px, round(up, var(--text-subtitle-size) * 20 / 14, 2px));
+  --text-subtitle-weight: 600;
+  --text-reading-size: max(11px, 14px + var(--type-delta));
+  --text-reading-line-height: max(22px, round(up, var(--text-reading-size) * 22 / 14, 2px));
+  --text-reading-weight: 400;
+  --text-body-size: max(11px, var(--font-size));
+  --text-body-line-height: max(20px, round(up, var(--text-body-size) * 20 / 13, 2px));
+  --text-body-weight: 400;
+  --text-body-strong-size: var(--text-body-size);
+  --text-body-strong-line-height: var(--text-body-line-height);
+  --text-body-strong-weight: 600;
+  --text-label-size: max(11px, 12px + var(--type-delta));
+  --text-label-line-height: max(16px, round(up, var(--text-label-size) * 16 / 12, 2px));
+  --text-label-weight: 400;
+  --text-label-strong-size: var(--text-label-size);
+  --text-label-strong-line-height: var(--text-label-line-height);
+  --text-label-strong-weight: 600;
+  --text-caption-size: max(11px, 11px + var(--type-delta));
+  --text-caption-line-height: max(16px, round(up, var(--text-caption-size) * 16 / 11, 2px));
+  --text-caption-weight: 400;
+  --text-caption-strong-size: var(--text-caption-size);
+  --text-caption-strong-line-height: var(--text-caption-line-height);
+  --text-caption-strong-weight: 600;
+  --text-code-size: max(11px, 12px + var(--type-delta));
+  --text-code-line-height: max(18px, round(up, var(--text-code-size) * 18 / 12, 2px));
+  --text-code-weight: 400;
+  --text-code-sm-size: max(11px, 11px + var(--type-delta));
+  --text-code-sm-line-height: max(16px, round(up, var(--text-code-sm-size) * 16 / 11, 2px));
+  --text-code-sm-weight: 400;
+
+  --sp-2: 2px;
+  --sp-4: 4px;
+  --sp-6: 6px;
+  --sp-8: 8px;
+  --sp-12: 12px;
+  --sp-16: 16px;
+  --sp-20: 20px;
+  --sp-24: 24px;
+  --sp-32: 32px;
+  --sp-40: 40px;
+
+  --radius-xs: 2px;
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --radius-pill: 999px;
+
+  --row-comfortable: 40px;
+  --row-group: 28px;
+  --hairline-w: 1px;
+  --control-transition: 80ms linear;
+  --motion-fast: 120ms cubic-bezier(0.2, 0, 0, 1);
+  --motion-standard: 160ms cubic-bezier(0.2, 0, 0, 1);
+  --search-input-min: 96px;
+  --filter-name-max: 120px;
+  --filter-name-medium: 88px;
+  --filter-name-tight: 56px;
+  --bar-search: 44px;
+  --bar-filter: 36px;
+  --bar-action: 36px;
+  --bar-footer: 36px;
+  --control-sm: 24px;
+  --control-md: 28px;
+  --control-lg: 32px;
+  --hit-min: 24px;
+  --icon-xs: 12px;
+  --icon-sm: 14px;
+  --icon-md: 16px;
+  --icon-xl: 32px;
+  --thumb-comfortable: 32px;
+  --thumb-w: 48px;
+  --thumb-w-tight: 32px;
+  --segment-mark-h: 2px;
+  --dot-sm: 6px;
+  --dot-md: 8px;
+  --indicator-w: 3px;
+  --indicator-h: 16px;
+  --focus-w: 2px;
+  --pill-h: 28px;
+  --pill-max-w: 204px;
+  --switch-w: 40px;
+  --switch-h: 20px;
+  --kbd-h: 20px;
+  --tags-max-h: 76px;
+  --trail-slot: 48px;
+  --dialog-w: 320px;
+  --menu-min-w: 200px;
+  --sidebar-w: 148px;
+  --settings-content-max: 640px;
+  --settings-exclusion-min: 128px;
+  --settings-exclusion-chooser-w: 192px;
+
+  /* Reference widths at 13px. CSS media conditions cannot use var(). */
+  --bp-wide: 640px;
+
+  --z-overlay: 50;
+  --z-menu: 100;
+  --z-context: 200;
+  --z-dialog: 250;
+  --z-onboarding: 300;
+  --z-toast: 400;
+
+  --bg-app-alpha: 1;
+  --backdrop-blur: 0px;
+
+  /* All dark themes share the same shadows. */
+  --shadow-rgb: 0, 0, 0;
+  --shadow-sm: 0 1px 2px rgba(var(--shadow-rgb), 0.4);
+  --shadow-md: 0 4px 14px rgba(var(--shadow-rgb), 0.45);
+  --shadow-lg: 0 12px 32px rgba(var(--shadow-rgb), 0.55);
+}
+
+:root[data-scheme="light"] {
+  --shadow-sm: 0 1px 2px rgba(var(--shadow-rgb), 0.08);
+  --shadow-md: 0 4px 14px rgba(var(--shadow-rgb), 0.12);
+  --shadow-lg: 0 12px 32px rgba(var(--shadow-rgb), 0.18);
+}
+
+/* Compatibility names for components awaiting migration. */
+:root {
+  --bg-app: var(--surface-window);
+  --bg-panel: var(--surface-chrome);
+  --text-primary: var(--ink);
+  --text-muted: var(--ink-muted);
+  --text-disabled: var(--ink-disabled);
+  --accent-main: var(--accent);
+  --text-on-accent: var(--on-accent);
+  --border-base: var(--hairline);
+  --state-danger: var(--danger);
+  --overlay-bg: var(--scrim);
+
+  --text-caption: var(--text-caption-size);
+  --text-sm: var(--text-label-size);
+  --text-md: var(--text-title-size);
+  --text-lg: var(--text-title-size);
+  --space-1: var(--sp-6);
+  --space-2: var(--sp-8);
+  --space-3: var(--sp-12);
+  --space-4: var(--sp-20);
+  --space-5: var(--sp-24);
+  --space-6: var(--sp-40);
+  --z-shortcuts: var(--z-dialog);
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+code,
+pre,
+kbd,
+.text-code {
+  font-family: var(--font-code);
+  font-variant-ligatures: none;
+}

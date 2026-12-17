@@ -97,6 +97,9 @@ pub use images::*;
 mod paste;
 pub use paste::*;
 
+mod known_apps;
+pub use known_apps::*;
+
 mod source_app;
 pub use source_app::*;
 

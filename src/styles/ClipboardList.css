@@ -1,33 +1,84 @@
-/* Clipboard list */
-.clip-list {
+.clipboard-list {
+  container: clips / inline-size;
+  display: flex;
+  flex-direction: column;
   flex: 1;
-  overflow-y: auto;
+  min-block-size: 0;
+  --clip-height: max(
+    var(--row-comfortable),
+    var(--text-body-line-height) + var(--text-caption-line-height) + var(--sp-4)
+  );
+  --clip-group-height: max(var(--row-group), var(--text-caption-line-height) + var(--sp-12));
+}
+
+.clip-list__measure {
+  position: absolute;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.clip-list__measure > :first-child {
+  block-size: var(--clip-height);
+}
+
+.clip-list__measure > :last-child {
+  block-size: var(--clip-group-height);
+}
+
+.clip-list {
+  --clip-gutter: var(--sp-16);
+  min-block-size: 0;
+  padding-block-end: var(--sp-4);
   overflow-x: hidden;
-  scrollbar-width: thin;
-  scrollbar-color: var(--text-disabled) transparent;
+  scrollbar-gutter: stable;
 }
 
-.clip-list::-webkit-scrollbar {
-  width: 6px;
+/* react-window estimates its spacer from the rows seen so far. A jump past
+   unseen date headers can otherwise be clamped before the target mounts. */
+.clip-list > [aria-hidden="true"] {
+  min-block-size: var(--list-height);
+  max-block-size: var(--list-height);
 }
 
-.clip-list::-webkit-scrollbar-track {
-  background: transparent;
+:root .clip-list:focus-visible {
+  outline: 0;
 }
 
-.clip-list::-webkit-scrollbar-thumb {
-  background: var(--text-disabled);
-  border-radius: var(--radius-xs);
+.clip-list:focus-visible .clip-item--selected {
+  outline: var(--focus-w) solid var(--focus-ring);
+  outline-offset: calc(-1 * var(--focus-w));
+}
+
+@media (forced-colors: active) {
+  .clip-list:focus-visible .clip-item--selected {
+    outline-color: HighlightText;
+  }
+}
+
+.clip-list__row {
+  padding-inline-start: var(--sp-4);
 }
 
 .clip-list__group-label {
-  padding: var(--space-3) var(--space-4) 0;
-  font-size: var(--text-xs);
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
-  color: var(--text-hint);
-  height: 28px;
-  display: flex;
-  align-items: center;
+  block-size: var(--clip-group-height);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  padding-inline: calc(var(--clip-gutter) - var(--sp-4));
+  padding-block: var(--sp-8) var(--sp-4);
+  font: var(--text-caption-strong-weight) var(--text-caption-strong-size) /
+    var(--text-caption-strong-line-height) var(--font-ui-small);
+  color: var(--ink-muted);
+}
+
+@container clips (width < calc(640em / 13)) {
+  .clip-list {
+    --clip-gutter: var(--sp-12);
+  }
+}
+
+@container clips (width < calc(400em / 13)) {
+  .clip-list {
+    --clip-gutter: var(--sp-8);
+  }
 }

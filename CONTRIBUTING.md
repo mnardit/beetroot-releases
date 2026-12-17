@@ -47,8 +47,6 @@ For an isolated release-mode test binary, run `npm run build:smoke`; do not inst
 
 CI enforces coverage through `npm run test:coverage`; `npm test` runs the same tests without coverage instrumentation. See [testing notes](docs/testing.md) for native test limitations.
 
-The [E2E directory](e2e/README.md) and `playwright.config.ts` are an inactive scaffold, not a runnable test suite or part of CI. Use the checks above; the E2E README explains its status and prerequisites.
-
 ## Where to Change Code
 
 - [Architecture](docs/architecture.md): ownership and data flow.

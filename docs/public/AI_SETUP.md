@@ -25,7 +25,7 @@ Saving a key is separate from saving provider and model settings. The disk icon 
 
 ### OpenAI
 
-**Models:** gpt-5.4-nano (fast, cheapest) or gpt-5.4-mini (smarter, for complex tasks)
+**Models:** gpt-6-luna (fast, cheapest) or gpt-6.1-terra (smarter, for complex tasks)
 
 1. Go to [platform.openai.com](https://platform.openai.com) and sign in or create an account.
 2. Navigate to API keys and create a new key. It starts with `sk-`.
@@ -34,14 +34,14 @@ Saving a key is separate from saving provider and model settings. The disk icon 
 5. Paste your API key.
 6. Click the disk icon (**Save key now**) and wait for **Key saved in Windows Credential Manager**.
 7. Click **Test** and wait for **API key is valid**.
-8. Choose a model -- gpt-5.4-nano is recommended to start (fast and cheap).
+8. Choose a model -- gpt-6-luna is recommended to start (fast and cheap).
 9. Click the bottom **Save** button to save your provider and model settings.
 
-> If you previously used gpt-5-nano or gpt-5-mini, Beetroot automatically migrates your setting to the updated model names (gpt-5.4-nano / gpt-5.4-mini). No action is needed.
+> If you used an older model, Beetroot switches the saved setting to its current replacement in the same tier. No action is needed.
 
 ### Google Gemini
 
-**Models:** gemini-2.5-flash-lite (fastest) or gemini-2.5-flash (better reasoning)
+**Models:** gemini-3.5-flash-lite (fastest) or gemini-3.8-flash (better reasoning)
 
 1. Go to [aistudio.google.com](https://aistudio.google.com) and sign in with your Google account.
 2. Click "Get API key" and create a key. It starts with `AIza`.
@@ -50,14 +50,14 @@ Saving a key is separate from saving provider and model settings. The disk icon 
 5. Paste your API key.
 6. Click the disk icon (**Save key now**) and wait for **Key saved in Windows Credential Manager**.
 7. Click **Test** and wait for **API key is valid**.
-8. Choose a model -- gemini-2.5-flash-lite is the fastest option.
+8. Choose a model -- gemini-3.5-flash-lite is the fastest option.
 9. Click the bottom **Save** button to save your provider and model settings.
 
 > Gemini offers a generous free tier, making it a great starting point if you want to try AI transforms without spending anything.
 
 ### Anthropic
 
-**Models:** claude-haiku-4-5 (fastest) or claude-sonnet-4-6 (best balance of speed and quality)
+**Models:** claude-haiku-5-5 (fastest) or claude-sonnet-5-5 (best balance of speed and quality)
 
 1. Go to [console.anthropic.com](https://console.anthropic.com) and sign in or create an account.
 2. Navigate to API keys and create one. It starts with `sk-ant-`.
@@ -66,12 +66,12 @@ Saving a key is separate from saving provider and model settings. The disk icon 
 5. Paste your API key.
 6. Click the disk icon (**Save key now**) and wait for **Key saved in Windows Credential Manager**.
 7. Click **Test** and wait for **API key is valid**.
-8. Choose a model -- claude-haiku-4-5 is recommended for quick transforms.
+8. Choose a model -- claude-haiku-5-5 is recommended for quick transforms.
 9. Click the bottom **Save** button to save your provider and model settings.
 
 ### DeepSeek
 
-**Models:** deepseek-chat (everyday tasks) or deepseek-reasoner (deep reasoning, chain-of-thought)
+**Models:** deepseek-flash (everyday tasks) or deepseek-flash-thinking (deep reasoning, chain-of-thought)
 
 1. Go to [platform.deepseek.com](https://platform.deepseek.com) and sign in or create an account.
 2. Create an API key in your dashboard.
@@ -80,10 +80,10 @@ Saving a key is separate from saving provider and model settings. The disk icon 
 5. Paste your API key.
 6. Click the disk icon (**Save key now**) and wait for **Key saved in Windows Credential Manager**.
 7. Click **Test** and wait for **API key is valid**.
-8. Choose a model -- deepseek-chat is good for most tasks; deepseek-reasoner is for complex analysis.
+8. Choose a model -- deepseek-flash is good for most tasks; deepseek-flash-thinking is for complex analysis.
 9. Click the bottom **Save** button to save your provider and model settings.
 
-> DeepSeek offers very competitive pricing. The deepseek-reasoner model shows its thinking process, which is automatically cleaned from the output.
+> DeepSeek offers very competitive pricing. Both options use the same model; deepseek-flash-thinking lets it reason before it answers, which is slower and uses more tokens.
 
 ---
 
@@ -98,7 +98,7 @@ Run a downloaded model on your computer without a cloud API key. Beetroot connec
 1. Download and install Ollama from [ollama.com](https://ollama.com).
 2. Open a terminal and pull a model:
    ```
-   ollama pull llama3.2
+   ollama pull qwen3:8b
    ```
 3. Ollama runs automatically in the background on port 11434.
 4. In Beetroot, open Settings > AI.
@@ -110,9 +110,8 @@ Run a downloaded model on your computer without a cloud API key. Beetroot connec
 
 **Recommended Ollama models:**
 
-- `llama3.2` -- Good general-purpose model, runs on most hardware
-- `mistral` -- Fast and capable
-- `gemma2` -- Google's open model, good for text tasks
+- `qwen3:8b` -- Good general-purpose model for 8 GB of VRAM
+- `gemma3:4b` -- Smaller and faster, also reads images
 
 ### Option 2: LM Studio
 
@@ -133,7 +132,7 @@ Any server that speaks the OpenAI-compatible API format works with Beetroot.
 
 1. Start your model server.
 2. In Beetroot Settings > AI, select **Local LLM**.
-3. Choose **Custom** and enter your endpoint URL (e.g., `http://127.0.0.1:8080/v1/chat/completions`).
+3. Choose **Custom** and enter the server base URL, without `/v1/...` (e.g., `http://127.0.0.1:8080`).
 4. Enter the model name.
 5. Click **Test** and **Save**.
 
@@ -141,14 +140,14 @@ Any server that speaks the OpenAI-compatible API format works with Beetroot.
 
 ## Model Recommendations
 
-| Goal                  | Provider      | Model                 | Why                                 |
-| --------------------- | ------------- | --------------------- | ----------------------------------- |
-| Cheapest cloud option | Google Gemini | gemini-2.5-flash-lite | Generous free tier                  |
-| Best quality          | Anthropic     | claude-sonnet-4-6     | Excellent rewrites and translations |
-| Fastest               | OpenAI        | gpt-5.4-nano          | Lowest latency                      |
-| Deep analysis         | DeepSeek      | deepseek-reasoner     | Chain-of-thought reasoning          |
-| Full privacy          | Local LLM     | llama3.2 (Ollama)     | Nothing leaves your machine         |
-| Offline use           | Local LLM     | Any Ollama model      | Works without internet              |
+| Goal                  | Provider      | Model                   | Why                                 |
+| --------------------- | ------------- | ----------------------- | ----------------------------------- |
+| Cheapest cloud option | Google Gemini | gemini-3.5-flash-lite   | Generous free tier                  |
+| Best quality          | Anthropic     | claude-sonnet-5-5       | Excellent rewrites and translations |
+| Fastest               | OpenAI        | gpt-6-luna              | Lowest latency                      |
+| Deep analysis         | DeepSeek      | deepseek-flash-thinking | Chain-of-thought reasoning          |
+| Full privacy          | Local LLM     | qwen3:8b (Ollama)       | Nothing leaves your machine         |
+| Offline use           | Local LLM     | Any Ollama model        | Works without internet              |
 
 ---
 
@@ -201,7 +200,7 @@ You can also create your own custom prompts (up to 20 total, including built-ins
 | -------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
 | "Set API key in Settings"        | In Settings > AI, paste the selected provider's key, click **Save key now**, then **Test**, then **Save** for provider/model settings. |
 | "API key is invalid"             | Double-check your key. Make sure it matches the selected provider.                                                                     |
-| "Request timed out (30s)"        | The provider took too long. Try again or switch to a faster model.                                                                     |
+| "Request timed out"              | The provider took too long. Try again or switch to a faster model.                                                                     |
 | "Empty response"                 | The AI returned nothing. Try a different prompt or model.                                                                              |
 | "Text too long for AI transform" | The request exceeds the AI input limit. Select a shorter section; encoded size matters as well as character count.                     |
 | Local LLM "Failed"               | Make sure your model server (Ollama or LM Studio) is running and the endpoint is correct.                                              |

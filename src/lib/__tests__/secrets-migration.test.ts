@@ -201,7 +201,7 @@ describe("credential IPC contract", () => {
   it("submits jobs without a key and propagates vault failures", async () => {
     await submitJob({
       provider: "openai",
-      model: "gpt-5.4-nano",
+      model: "gpt-6-luna",
       prompt: "Summarize",
       inputText: "Text",
       promptName: "Summarize",

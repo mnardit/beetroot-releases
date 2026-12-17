@@ -127,7 +127,7 @@ choco install beetroot
 
 - **5 prompts de visión integrados** — Leer Texto, Describir Imagen, Extraer Datos, Resumir Imagen, Traducir Texto de Imagen
 - **Funciona con cualquier imagen del historial** — capturas de pantalla, fotos, escaneos, notas manuscritas
-- **Cloud + local** — GPT-5.4, Claude, Gemini o modelos locales (Ollama llava/bakllava/moondream, LM Studio)
+- **Cloud + local** — GPT-6, Claude, Gemini o modelos locales (Ollama llava/bakllava/moondream, LM Studio)
 - **Prompts de visión personalizados** — cree los suyos en Configuración → IA → tipo "Imagen"
 - **Casos de uso:** leer recetas manuscritas, extraer datos de recibos, OCR de capturas en otros idiomas, describir gráficos y diagramas
 
@@ -206,7 +206,7 @@ Sí. Gratis para uso personal y comercial — sin anuncios, sin pruebas, sin lim
 El historial se almacena localmente. La IA en la nube recibe solo el contenido seleccionado y el prompt cuando solicita una transformación. La IA local usa un servidor de loopback; sus registros y conexiones dependen de su configuración. Las actualizaciones y las pruebas de claves también realizan solicitudes. Consulte [PRIVACY.md](PRIVACY.md).
 
 **¿Puede Beetroot leer texto en imágenes?**
-Sí. Haga clic derecho en cualquier imagen del historial → IA → Leer Texto. Funciona con proveedores en la nube (GPT-5.4, Claude, Gemini) y modelos de visión locales (Ollama llava, LM Studio). Para OCR simple sin IA, use la función de OCR integrada (motor nativo de Windows, completamente offline).
+Sí. Haga clic derecho en cualquier imagen del historial → IA → Leer Texto. Funciona con proveedores en la nube (GPT-6, Claude, Gemini) y modelos de visión locales (Ollama llava, LM Studio). Para OCR simple sin IA, use la función de OCR integrada (motor nativo de Windows, completamente offline).
 
 **¿AI Vision funciona sin conexión?**
 Sí, con un modelo descargado en un servidor local. Beetroot se conecta mediante loopback; revise la configuración del servidor para trabajar sin internet.

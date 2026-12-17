@@ -1,7 +1,7 @@
 {
   "name": "beetroot",
   "private": true,
-  "version": "1.6.7",
+  "version": "1.6.8",
   "license": "Apache-2.0",
   "type": "module",
   "scripts": {
@@ -27,11 +27,7 @@
   "dependencies": {
     "@tabler/icons-react": "^3.38.0",
     "@tauri-apps/api": "^2.0.0",
-    "@tauri-apps/plugin-autostart": "^2.0.0",
-    "@tauri-apps/plugin-dialog": "^2.6.0",
-    "@tauri-apps/plugin-notification": "^2.3.3",
     "@tauri-apps/plugin-opener": "^2.5.3",
-    "@tauri-apps/plugin-positioner": "^2.0.0",
     "@tauri-apps/plugin-process": "^2.3.1",
     "@tauri-apps/plugin-updater": "^2.10.0",
     "@vscode/vscode-languagedetection": "^1.0.23",
@@ -49,7 +45,6 @@
     "@testing-library/user-event": "^14.6.1",
     "@types/react": "^19.2.11",
     "@types/react-dom": "^19.0.0",
-    "@types/react-window": "^2.0.0",
     "@vitejs/plugin-react": "^5.1.3",
     "@vitest/coverage-v8": "^4.1.11",
     "eslint": "^9.39.2",

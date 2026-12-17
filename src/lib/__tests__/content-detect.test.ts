@@ -162,3 +162,18 @@ describe("extractUrls", () => {
     expect(extractUrls(text)).toEqual(["https://a.com"]);
   });
 });
+
+describe("object literal detection", () => {
+  it("accepts a literal with two pairs and rejects one pair or prose", () => {
+    expect(detectContentType("{ host: a, port: 80 }")).toBe("code");
+    expect(detectContentType("{ host: a }")).toBe("plain");
+    expect(detectContentType("{ just some words }")).toBe("plain");
+  });
+
+  it("stays fast on a truncated config", () => {
+    const pairs = Array.from({ length: 2000 }, (_, i) => `key${i}: value${i}`).join(", ");
+    const start = performance.now();
+    expect(detectContentType(`{ ${pairs}`)).toBe("plain");
+    expect(performance.now() - start).toBeLessThan(500);
+  });
+});

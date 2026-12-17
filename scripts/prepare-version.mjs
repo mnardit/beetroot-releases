@@ -9,7 +9,7 @@ export function prepareVersion(root, version) {
 
   const read = (path) => readFileSync(resolve(root, path), "utf8");
   const updates = new Map();
-  for (const path of ["package.json", "package-lock.json", "src-tauri/tauri.conf.json"]) {
+  for (const path of ["package.json", "package-lock.json"]) {
     const data = JSON.parse(read(path));
     data.version = version;
     if (path === "package-lock.json") {
@@ -18,6 +18,17 @@ export function prepareVersion(root, version) {
     }
     updates.set(path, `${JSON.stringify(data, null, 2)}\n`);
   }
+
+  // Replace only the version text: re-serializing would reformat arrays and fail the format check.
+  const tauriConfig = read("src-tauri/tauri.conf.json");
+  const tauriVersion = /^(\s*"version"\s*:\s*")[^"]+(")/m;
+  if (JSON.parse(tauriConfig).version === undefined || !tauriVersion.test(tauriConfig)) {
+    throw new Error("Missing version in tauri.conf.json");
+  }
+  updates.set(
+    "src-tauri/tauri.conf.json",
+    tauriConfig.replace(tauriVersion, (_match, prefix, suffix) => `${prefix}${version}${suffix}`),
+  );
 
   const cargo = read("src-tauri/Cargo.toml");
   const packageSection = /(^\[package\]\r?\n[\s\S]*?^version\s*=\s*")[^"]+("[^\r\n]*$)/m;

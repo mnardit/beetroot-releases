@@ -17,16 +17,46 @@ const WRAPPER_RUNTIMES: &[&str] = &[
     "python.exe",
     "python3.exe",
     "electron.exe",
-    "msedgewebview2.exe",
-    "cefsharp.browsersubprocess.exe",
 ];
 
-#[derive(Debug, Serialize)]
+#[derive(Debug, Default, Serialize)]
 pub struct SourceInfo {
+    /// True when the resolved source came from GetClipboardOwner.
+    pub has_owner: bool,
     pub app: String,
     pub title: String,
+    /// Clip source key: the program file name, or a display name for apps inside a runtime.
     pub exe_name: String,
     pub exe_path: String,
+    /// Program file name used for exclusion, after resolving shared browser and UWP hosts.
+    pub exe_file: String,
+    pub wrapper: Option<WrapperSource>,
+}
+
+#[derive(Debug, Serialize, serde::Deserialize)]
+pub struct WrapperSource {
+    display_name: String,
+    exe_file: String,
+    icon_base64: Option<String>,
+    exe_path: String,
+}
+
+/// Only called for a verified clip accepted by the monitor.
+#[tauri::command]
+pub async fn cache_wrapper_source(
+    app: tauri::AppHandle,
+    source: WrapperSource,
+) -> Result<(), AppError> {
+    super::with_db_async(app, move |conn| {
+        super::record_app_executable(conn, &source.display_name, &source.exe_file)?;
+        if let Some(icon) = source.icon_base64 {
+            conn.execute(
+                "INSERT OR REPLACE INTO app_icons (exe_name, display_name, icon_base64, exe_path, updated_at) VALUES (?1, ?1, ?2, ?3, datetime('now'))",
+                rusqlite::params![source.display_name, icon, source.exe_path],
+            )?;
+        }
+        Ok(())
+    }).await
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -36,10 +66,87 @@ pub struct AppIconInfo {
     pub icon_base64: Option<String>,
 }
 
+#[cfg(any(windows, test))]
+#[derive(Debug, PartialEq)]
+struct ProcessInfo {
+    pid: u32,
+    parent: Option<u32>,
+    name: String,
+    path: String,
+}
+
+#[cfg(any(windows, test))]
+fn process_info(
+    pid: u32,
+    entry: Option<(u32, String)>,
+    image: Option<(String, String)>,
+) -> ProcessInfo {
+    let (parent, fallback) = entry.unzip();
+    let (name, path) = image.unwrap_or_else(|| (fallback.unwrap_or_default(), String::new()));
+    ProcessInfo {
+        pid,
+        parent,
+        name,
+        path,
+    }
+}
+
+/// Only a foreground fallback on our own window may borrow the previous app.
+#[cfg(any(windows, test))]
+fn source_window(
+    window: isize,
+    has_owner: bool,
+    own_pid: u32,
+    previous: impl FnOnce() -> isize,
+    process: impl Fn(isize) -> Option<ProcessInfo>,
+) -> Option<(isize, ProcessInfo)> {
+    let is_ours = |p: &ProcessInfo| p.pid == own_pid || p.parent == Some(own_pid);
+    let owner = process(window)?;
+    if !is_ours(&owner) {
+        return (owner.pid != 0).then_some((window, owner));
+    }
+    if has_owner {
+        return None;
+    }
+    let saved = previous();
+    if saved == 0 {
+        return None;
+    }
+    let owner = process(saved)?;
+    (owner.pid != 0 && !is_ours(&owner)).then_some((saved, owner))
+}
+
+/// Shared helpers are never an app identity. Stop at the first real host, even
+/// if an intermediate browser process has a usable window icon of its own.
+#[cfg(any(windows, test))]
+fn resolve_host(
+    mut owner: ProcessInfo,
+    frame_child: impl FnOnce() -> Option<u32>,
+    lookup: impl Fn(u32) -> ProcessInfo,
+) -> Option<ProcessInfo> {
+    const FRAME: &str = "ApplicationFrameHost.exe";
+    if owner.name.eq_ignore_ascii_case(FRAME) {
+        owner = lookup(frame_child()?);
+    }
+    for _ in 0..4 {
+        if !is_browser_helper(&owner.name) {
+            break;
+        }
+        owner = lookup(owner.parent.filter(|&pid| pid != 0 && pid != owner.pid)?);
+    }
+    (!is_browser_helper(&owner.name) && !owner.name.eq_ignore_ascii_case(FRAME)).then_some(owner)
+}
+
+#[cfg(any(windows, test))]
+fn is_browser_helper(name: &str) -> bool {
+    name.eq_ignore_ascii_case("msedgewebview2.exe")
+        || name.eq_ignore_ascii_case("cefsharp.browsersubprocess.exe")
+}
+
 /// Get the source app of the current clipboard content.
 /// Uses GetClipboardOwner or GetForegroundWindow fallback to identify the app.
 /// For wrapper processes (javaw.exe, python.exe, etc.), extracts the real window
-/// icon via WM_GETICON and persists it in the app_icons DB cache.
+/// icon via WM_GETICON without persisting any data.
 #[tauri::command]
 pub async fn get_clipboard_source(app: tauri::AppHandle) -> Result<SourceInfo, AppError> {
     tauri::async_runtime::spawn_blocking(move || get_clipboard_source_inner(app))
@@ -70,7 +177,8 @@ fn get_clipboard_source_inner(app: tauri::AppHandle) -> Result<SourceInfo, AppEr
             // where GetForegroundWindow() returns a different window by the time
             // this async IPC call resolves (50-200ms later).
             let hwnd = GetClipboardOwner().unwrap_or_default();
-            let hwnd = if hwnd == HWND::default() {
+            let has_owner = hwnd != HWND::default();
+            let hwnd = if !has_owner {
                 let cached = crate::hotkey::last_clipboard_foreground();
                 if cached != 0 {
                     HWND(cached as *mut _)
@@ -80,72 +188,45 @@ fn get_clipboard_source_inner(app: tauri::AppHandle) -> Result<SourceInfo, AppEr
             } else {
                 hwnd
             };
-            if hwnd == HWND::default() {
-                return Ok(SourceInfo {
-                    app: "Unknown".to_string(),
-                    title: String::new(),
-                    exe_name: String::new(),
-                    exe_path: String::new(),
-                });
-            }
+            use tauri::Manager;
+            let Some((window, owner)) = source_window(
+                hwnd.0 as isize,
+                has_owner,
+                std::process::id(),
+                || {
+                    app.state::<crate::PreviousForegroundWindow>()
+                        .0
+                        .lock()
+                        .window
+                },
+                |window| {
+                    let hwnd = HWND(window as *mut _);
+                    let mut pid = 0;
+                    GetWindowThreadProcessId(hwnd, Some(&mut pid));
+                    // Resolve before checking ownership: Beetroot's own WebView2
+                    // renderer can be more than one process below Beetroot.
+                    resolve_host(
+                        lookup_process(pid),
+                        || frame_app_pid(hwnd, pid),
+                        lookup_process,
+                    )
+                },
+            ) else {
+                return Ok(SourceInfo::default());
+            };
+            let hwnd = HWND(window as *mut _);
 
-            // Get PID
-            let mut pid = 0u32;
-            GetWindowThreadProcessId(hwnd, Some(&mut pid));
-            if pid == 0 {
-                return Ok(SourceInfo {
-                    app: "Unknown".to_string(),
-                    title: String::new(),
-                    exe_name: String::new(),
-                    exe_path: String::new(),
-                });
-            }
-            // Compute parent PID once (used for self-detection and wrapper fallback)
-            let parent_pid = get_parent_pid(pid);
-
-            // Detect our own process or child (WebView2 subprocess)
-            let our_pid = std::process::id();
-            let is_self = pid == our_pid || (parent_pid == Some(our_pid));
-            if is_self {
-                let our_exe = std::env::current_exe().ok();
-                let our_exe_str = our_exe
-                    .as_ref()
-                    .map(|p| p.to_string_lossy().to_string())
-                    .unwrap_or_default();
-                let our_file = our_exe
-                    .as_ref()
-                    .and_then(|p| p.file_name())
-                    .map(|f| f.to_string_lossy().to_string())
-                    .unwrap_or_default();
-                let display = get_file_description(&our_exe_str).unwrap_or_else(|| {
-                    our_file
-                        .strip_suffix(".exe")
-                        .unwrap_or(&our_file)
-                        .to_string()
-                });
-                return Ok(SourceInfo {
-                    app: display.clone(),
-                    title: String::new(),
-                    exe_name: display,
-                    exe_path: our_exe_str,
-                });
-            }
-
-            // Get exe path from PID
-            let exe_path = get_exe_path_for_pid(pid)
-                .map(|(_name, path)| path)
-                .unwrap_or_default();
+            let ProcessInfo {
+                pid,
+                parent: parent_pid,
+                name: exe_name,
+                path: exe_path,
+            } = owner;
 
             // Get window title
             let mut title_buf = [0u16; 512];
             let title_len = GetWindowTextW(hwnd, &mut title_buf);
             let title = String::from_utf16_lossy(&title_buf[..title_len as usize]);
-
-            // Extract exe name and display name from path
-            let exe_name = std::path::Path::new(&exe_path)
-                .file_name()
-                .map(|f| f.to_string_lossy().to_string())
-                .unwrap_or_default();
 
             // Check if this is a known runtime/host process
             let is_wrapper = WRAPPER_RUNTIMES
@@ -153,9 +234,21 @@ fn get_clipboard_source_inner(app: tauri::AppHandle) -> Result<SourceInfo, AppEr
                 .any(|w| exe_name.eq_ignore_ascii_case(w));
 
             if is_wrapper {
-                // For wrappers, get the visible foreground window for icon and title
+                // For wrappers, the visible foreground window gives icon and title, but only
+                // when it belongs to the owner's process family. A background tool writing
+                // while another app is in front must not take that app's name.
                 let fg_hwnd = GetForegroundWindow();
-                let fg_title = if fg_hwnd != HWND::default() && fg_hwnd != hwnd {
+                let fg_related = fg_hwnd != HWND::default() && fg_hwnd != hwnd && {
+                    let mut fg_pid = 0u32;
+                    GetWindowThreadProcessId(fg_hwnd, Some(&mut fg_pid));
+                    super::foreground_is_owner_family(
+                        fg_pid,
+                        pid,
+                        parent_pid,
+                        parent_pid.and_then(get_process_entry).map(|(pid, _)| pid),
+                    )
+                };
+                let fg_title = if fg_related {
                     let mut buf = [0u16; 512];
                     let len = GetWindowTextW(fg_hwnd, &mut buf);
                     let t = String::from_utf16_lossy(&buf[..len as usize]);
@@ -179,7 +272,7 @@ fn get_clipboard_source_inner(app: tauri::AppHandle) -> Result<SourceInfo, AppEr
                 if window_icon.is_none() && icon_hwnd != hwnd {
                     window_icon = extract_window_icon(hwnd);
                 }
-                // Fallback: for cross-PID wrappers (WebView2, CEF), get parent exe icon
+                // Fallback: try the parent executable icon.
                 let mut parent_info = None;
                 if window_icon.is_none() {
                     if let Some((parent_name, parent_path)) =
@@ -218,27 +311,24 @@ fn get_clipboard_source_inner(app: tauri::AppHandle) -> Result<SourceInfo, AppEr
                     derived_name
                 };
 
-                // Persist the icon in app_icons cache under the display name
-                if window_icon.is_some() {
-                    let cache_exe_path = parent_info
-                        .as_ref()
-                        .map(|(_, p)| p.as_str())
-                        .unwrap_or(&exe_path);
-                    let _ = super::with_db(&app, |conn| {
-                        conn.execute(
-                            "INSERT OR REPLACE INTO app_icons (exe_name, display_name, icon_base64, exe_path, updated_at) VALUES (?1, ?2, ?3, ?4, datetime('now'))",
-                            rusqlite::params![display_name, display_name, window_icon, cache_exe_path],
-                        )?;
-                        Ok(())
-                    });
-                }
+                let wrapper = WrapperSource {
+                    display_name: display_name.clone(),
+                    exe_file: exe_name.clone(),
+                    icon_base64: window_icon,
+                    exe_path: parent_info
+                        .map(|(_, path)| path)
+                        .unwrap_or_else(|| exe_path.clone()),
+                };
 
                 // Return derived name as exe_name so frontend uses it as source_app key
                 Ok(SourceInfo {
+                    has_owner,
                     app: display_name.clone(),
                     title: icon_title,
                     exe_name: display_name,
                     exe_path,
+                    exe_file: exe_name,
+                    wrapper: Some(wrapper),
                 })
             } else {
                 // Regular process — use FileDescription
@@ -254,7 +344,9 @@ fn get_clipboard_source_inner(app: tauri::AppHandle) -> Result<SourceInfo, AppEr
                 // Fall back to the foreground window title.
                 let title = if title.is_empty() {
                     let fg = GetForegroundWindow();
-                    if fg != HWND::default() && fg != hwnd {
+                    let mut fg_pid = 0;
+                    GetWindowThreadProcessId(fg, Some(&mut fg_pid));
+                    if fg != hwnd && fg_pid == pid {
                         let mut buf = [0u16; 512];
                         let len = GetWindowTextW(fg, &mut buf);
                         String::from_utf16_lossy(&buf[..len as usize])
@@ -266,8 +358,11 @@ fn get_clipboard_source_inner(app: tauri::AppHandle) -> Result<SourceInfo, AppEr
                 };
 
                 Ok(SourceInfo {
+                    has_owner,
                     app: display_name,
                     title,
+                    exe_file: exe_name.clone(),
+                    wrapper: None,
                     exe_name,
                     exe_path,
                 })
@@ -279,10 +374,13 @@ fn get_clipboard_source_inner(app: tauri::AppHandle) -> Result<SourceInfo, AppEr
     {
         let _ = app; // suppress unused warning
         Ok(SourceInfo {
+            has_owner: false,
             app: "Unknown".to_string(),
             title: String::new(),
             exe_name: String::new(),
             exe_path: String::new(),
+            exe_file: String::new(),
+            wrapper: None,
         })
     }
 }
@@ -495,6 +593,12 @@ pub async fn get_all_app_icons(app: tauri::AppHandle) -> Result<Vec<AppIconInfo>
     tauri::async_runtime::spawn_blocking(move || get_all_app_icons_inner(app))
         .await
         .map_err(|e| AppError::Other(format!("task failed to join: {e}")))?
+}
+
+/// Sources from history and the icon cache with their program file names, without icons.
+#[tauri::command]
+pub async fn get_known_apps(app: tauri::AppHandle) -> Result<Vec<super::KnownApp>, AppError> {
+    super::with_db_async(app, super::list_known_apps).await
 }
 
 fn get_all_app_icons_inner(app: tauri::AppHandle) -> Result<Vec<AppIconInfo>, AppError> {
@@ -830,9 +934,52 @@ unsafe fn extract_window_icon(hwnd: windows::Win32::Foundation::HWND) -> Option<
     hicon_to_base64(hicon, false)
 }
 
-/// Get parent PID via Toolhelp32 snapshot.
+#[cfg(windows)]
+fn frame_app_pid(hwnd: windows::Win32::Foundation::HWND, frame: u32) -> Option<u32> {
+    use windows::Win32::Foundation::{BOOL, HWND, LPARAM};
+    use windows::Win32::UI::WindowsAndMessaging::{
+        EnumChildWindows, GetClassNameW, GetWindowThreadProcessId,
+    };
+    unsafe extern "system" fn child(hwnd: HWND, param: LPARAM) -> BOOL {
+        // SAFETY: synchronous enumeration borrows the caller's tuple.
+        let (frame, candidate) = unsafe { &mut *(param.0 as *mut (u32, Option<u32>)) };
+        let mut pid = 0;
+        // SAFETY: OS-provided child handle and writable local storage.
+        unsafe {
+            GetWindowThreadProcessId(hwnd, Some(&mut pid));
+        }
+        if pid != 0 && pid != *frame {
+            candidate.get_or_insert(pid);
+            let mut class = [0u16; 128];
+            // SAFETY: GetClassNameW receives the buffer length through its slice.
+            let len = unsafe { GetClassNameW(hwnd, &mut class) };
+            if class[..len as usize]
+                .iter()
+                .copied()
+                .eq("Windows.UI.Core.CoreWindow".encode_utf16())
+            {
+                *candidate = Some(pid);
+                return BOOL(0);
+            }
+        }
+        BOOL(1)
+    }
+    let mut state: (u32, Option<u32>) = (frame, None);
+    // SAFETY: state stays alive until enumeration and all callbacks return.
+    unsafe {
+        let _ = EnumChildWindows(hwnd, Some(child), LPARAM(&mut state as *mut _ as isize));
+    }
+    state.1
+}
+
+#[cfg(windows)]
+fn lookup_process(pid: u32) -> ProcessInfo {
+    process_info(pid, get_process_entry(pid), get_exe_path_for_pid(pid))
+}
+
+/// Toolhelp supplies the file name even if opening the process is denied.
 #[cfg(target_os = "windows")]
-fn get_parent_pid(pid: u32) -> Option<u32> {
+fn get_process_entry(pid: u32) -> Option<(u32, String)> {
     use windows::Win32::System::Diagnostics::ToolHelp::{
         CreateToolhelp32Snapshot, Process32FirstW, Process32NextW, PROCESSENTRY32W,
         TH32CS_SNAPPROCESS,
@@ -849,11 +996,19 @@ fn get_parent_pid(pid: u32) -> Option<u32> {
             ..Default::default()
         };
 
-        let mut parent_pid = None;
+        let mut result = None;
         if Process32FirstW(snap, &mut entry).is_ok() {
             loop {
                 if entry.th32ProcessID == pid {
-                    parent_pid = Some(entry.th32ParentProcessID);
+                    let end = entry
+                        .szExeFile
+                        .iter()
+                        .position(|&c| c == 0)
+                        .unwrap_or(entry.szExeFile.len());
+                    result = Some((
+                        entry.th32ParentProcessID,
+                        String::from_utf16_lossy(&entry.szExeFile[..end]),
+                    ));
                     break;
                 }
                 if Process32NextW(snap, &mut entry).is_err() {
@@ -862,38 +1017,42 @@ fn get_parent_pid(pid: u32) -> Option<u32> {
             }
         }
         let _ = windows::Win32::Foundation::CloseHandle(snap);
-        parent_pid
+        result
     }
 }
 
 /// Get exe path for a given PID. Returns (exe_name, exe_path) or None.
 #[cfg(target_os = "windows")]
 fn get_exe_path_for_pid(pid: u32) -> Option<(String, String)> {
-    use windows::Win32::Foundation::{CloseHandle, MAX_PATH};
+    use windows::Win32::Foundation::{CloseHandle, ERROR_INSUFFICIENT_BUFFER};
     use windows::Win32::System::Threading::{
         OpenProcess, QueryFullProcessImageNameW, PROCESS_NAME_FORMAT,
         PROCESS_QUERY_LIMITED_INFORMATION,
     };
 
     // SAFETY: OpenProcess returns a kernel handle (or Err). `buf` is a
-    // MAX_PATH-sized stack buffer; `size` is initialised to buf.len() and
+    // writable UTF-16 buffer; `size` is initialised to buf.len() and
     // QueryFullProcessImageNameW writes at most `size` wide chars into it.
     // CloseHandle releases the handle exactly once after the query.
     unsafe {
         let handle = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid).ok()?;
-        let mut buf = [0u16; MAX_PATH as usize];
-        let mut size = buf.len() as u32;
-        let path = if QueryFullProcessImageNameW(
-            handle,
-            PROCESS_NAME_FORMAT(0),
-            windows::core::PWSTR(buf.as_mut_ptr()),
-            &mut size,
-        )
-        .is_ok()
-        {
-            Some(String::from_utf16_lossy(&buf[..size as usize]))
-        } else {
-            None
+        let mut buf = vec![0u16; 1024];
+        let path = loop {
+            let mut size = buf.len() as u32;
+            match QueryFullProcessImageNameW(
+                handle,
+                PROCESS_NAME_FORMAT(0),
+                windows::core::PWSTR(buf.as_mut_ptr()),
+                &mut size,
+            ) {
+                Ok(()) => break Some(String::from_utf16_lossy(&buf[..size as usize])),
+                Err(e)
+                    if e.code() == ERROR_INSUFFICIENT_BUFFER.to_hresult() && buf.len() < 32768 =>
+                {
+                    buf.resize(buf.len() * 2, 0);
+                }
+                Err(_) => break None,
+            }
         };
         let _ = CloseHandle(handle);
 
@@ -1331,6 +1490,78 @@ fn encode_png_base64(pixels: &[u8], width: u32, height: u32) -> Option<String> {
 
 #[cfg(test)]
 mod tests {
+    use super::{process_info, resolve_host, source_window};
+
+    #[test]
+    fn only_foreground_fallback_may_borrow_previous() {
+        let lookup = |pid| {
+            let (parent, name) = match pid {
+                1 => (0, "beetroot.exe"),
+                2 => (1, "child.exe"),
+                3 => (0, "External.exe"),
+                4 => (5, "msedgewebview2.exe"),
+                5 => (1, "msedgewebview2.exe"),
+                _ => return process_info(0, None, None),
+            };
+            process_info(pid, Some((parent, name.into())), None)
+        };
+        let process = |w| resolve_host(lookup(w as u32), || panic!(), lookup);
+        for own in [1, 2, 4] {
+            assert_eq!(source_window(own, true, 1, || panic!(), process), None);
+            assert_eq!(
+                source_window(own, false, 1, || 3, process),
+                Some((3, lookup(3)))
+            );
+            for invalid in [0, 1, 2, 4, 99] {
+                assert_eq!(source_window(own, false, 1, || invalid, process), None);
+            }
+        }
+        assert_eq!(
+            source_window(3, true, 1, || panic!(), process),
+            Some((3, lookup(3)))
+        );
+    }
+
+    #[test]
+    fn browser_helpers_walk_to_the_app_or_leave_the_source_unknown() {
+        for helper in ["MSEdgeWebView2.exe", "CefSharp.BrowserSubprocess.exe"] {
+            let lookup = |pid| {
+                process_info(
+                    pid,
+                    Some((pid + 1, if pid == 3 { "Real.exe" } else { helper }.into())),
+                    None,
+                )
+            };
+            assert_eq!(
+                resolve_host(lookup(1), || panic!(), lookup),
+                Some(lookup(3))
+            );
+            assert!(resolve_host(lookup(4), || None, lookup).is_none());
+            let orphan = process_info(7, None, Some((helper.into(), String::new())));
+            assert!(resolve_host(orphan, || panic!(), lookup).is_none());
+        }
+    }
+
+    #[test]
+    fn uwp_frame_uses_the_child_identity_only() {
+        let frame = || process_info(1, Some((0, "ApplicationFrameHost.exe".into())), None);
+        let app = |pid| process_info(pid, None, Some(("StoreApp.exe".into(), "app path".into())));
+        assert_eq!(resolve_host(frame(), || Some(2), app), Some(app(2)));
+        assert!(resolve_host(frame(), || None, app).is_none());
+    }
+
+    #[test]
+    fn toolhelp_supplies_an_exclusion_name_when_the_image_is_inaccessible() {
+        let entry = || Some((10, "Private.exe".to_string()));
+        let denied = process_info(11, entry(), None);
+        assert_eq!(denied.name, "Private.exe");
+        assert!(denied.path.is_empty());
+        let path = format!("C:{}\\Private.exe", "\\directory".repeat(150));
+        let accessible = process_info(11, entry(), Some(("Private.exe".into(), path.clone())));
+        assert_eq!(accessible.path, path);
+        assert_eq!(accessible.parent, Some(10));
+    }
+
     #[test]
     fn encode_png_base64_produces_valid_png() {
         use base64::Engine;

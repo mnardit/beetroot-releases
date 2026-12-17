@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from "vitest";
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { loadSettings, saveSettings, DEFAULT_AI_PROMPTS, type AppSettings } from "../settings";
 
 beforeEach(() => {
@@ -6,6 +6,48 @@ beforeEach(() => {
 });
 
 describe("loadSettings", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("rejects unreloadable AI fields without replacing the last valid settings", () => {
+    const prompt = { id: "custom", name: "Kept", prompt: "Important body" };
+    const saved = { ...loadSettings(), customAIPrompts: [prompt] };
+    expect(saveSettings(saved)).toBe(true);
+    const original = localStorage.getItem("beetroot_settings");
+    for (const invalid of [
+      { localModel: "x".repeat(101) },
+      { customAIPrompts: [{ ...prompt, name: " " }] },
+      { customAIPrompts: [{ ...prompt, prompt: "" }] },
+      {
+        customAIPrompts: Array.from({ length: 6 }, (_, i) => ({
+          ...prompt,
+          id: String(i),
+          quickAccess: true,
+        })),
+      },
+    ]) {
+      expect(saveSettings({ ...saved, ...invalid })).toBe(false);
+      expect(localStorage.getItem("beetroot_settings")).toBe(original);
+    }
+  });
+
+  it("caps quick access after merging missing builtins", () => {
+    const customAIPrompts = Array.from({ length: 5 }, (_, i) => ({
+      name: "My prompt",
+      prompt: "Body",
+      id: String(i),
+      quickAccess: true,
+    }));
+    expect(saveSettings({ ...loadSettings(), customAIPrompts })).toBe(true);
+    const loaded = loadSettings();
+    expect(loaded.customAIPrompts.filter((p) => p.quickAccess && p.type !== "image")).toHaveLength(
+      5,
+    );
+    expect(saveSettings(loaded)).toBe(true);
+    expect(loadSettings().customAIPrompts).toEqual(loaded.customAIPrompts);
+  });
+
   it("returns defaults when no saved settings", () => {
     const s = loadSettings();
     expect(s.maxHistorySize).toBe(500);
@@ -43,6 +85,18 @@ describe("loadSettings", () => {
     expect(s.theme).toBe("auto");
   });
 
+  it("defaults excluded apps to an empty list and cleans saved ones", () => {
+    localStorage.setItem("beetroot_settings", JSON.stringify({ autostart: true }));
+    expect(loadSettings().excludedApps).toEqual([]);
+    localStorage.setItem(
+      "beetroot_settings",
+      JSON.stringify({ excludedApps: ["Typeless", "typeless.exe", 5, "bad|name"] }),
+    );
+    expect(loadSettings().excludedApps).toEqual(["Typeless.exe"]);
+    localStorage.setItem("beetroot_settings", JSON.stringify({ excludedApps: "typeless.exe" }));
+    expect(loadSettings().excludedApps).toEqual([]);
+  });
+
   it("migrates old theme ids to new ones", () => {
     localStorage.setItem("beetroot_settings", JSON.stringify({ theme: "mocha" }));
     expect(loadSettings().theme).toBe("tokyo-storm");
@@ -69,6 +123,38 @@ describe("loadSettings", () => {
     const s = loadSettings();
     expect(s.accentColor).toBe("#ff5500");
   });
+
+  it.each([
+    { theme: "beetroot-dark", accentColor: "#888888" },
+    { theme: "beetroot-light", accentColor: "#ffd700" },
+    { theme: "latte", customColors: { "--accent-main": "#ffd700" } },
+    { theme: "beetroot-dark", customColors: { "--accent": "#888888" } },
+  ])("drops refused accents after theme and color migration: %j", (settings) => {
+    localStorage.setItem("beetroot_settings", JSON.stringify(settings));
+    expect(loadSettings().accentColor).toBe("");
+  });
+
+  it("rechecks auto accents on load and save as the system scheme changes", () => {
+    const media = { matches: true };
+    vi.stubGlobal("matchMedia", () => media);
+    localStorage.setItem("beetroot_settings", JSON.stringify({ accentColor: "#ffd700" }));
+    const dark = loadSettings();
+    expect(dark.accentColor).toBe("#ffd700");
+    media.matches = false;
+    expect(loadSettings().accentColor).toBe("");
+    expect(saveSettings(dark)).toBe(true);
+    expect(JSON.parse(localStorage.getItem("beetroot_settings")!).accentColor).toBe("");
+    expect(dark.accentColor).toBe("#ffd700");
+  });
+
+  it("preserves other settings when auto has no matchMedia", () => {
+    vi.stubGlobal("matchMedia", undefined);
+    localStorage.setItem(
+      "beetroot_settings",
+      JSON.stringify({ maxHistorySize: 250, accentColor: "#888888" }),
+    );
+    expect(loadSettings()).toMatchObject({ maxHistorySize: 250, accentColor: "" });
+  });
 });
 
 describe("saveSettings", () => {
@@ -92,13 +178,13 @@ describe("saveSettings", () => {
       windowEffect: "mica",
       aiProvider: "openai",
 
-      openaiModel: "gpt-5.4-nano",
+      openaiModel: "gpt-6-luna",
 
-      geminiModel: "gemini-2.5-flash-lite",
+      geminiModel: "gemini-3.5-flash-lite",
 
-      anthropicModel: "claude-haiku-4-5",
+      anthropicModel: "claude-haiku-5-5",
 
-      deepseekModel: "deepseek-chat",
+      deepseekModel: "deepseek-flash",
       localEndpoint: "http://127.0.0.1:1234",
       localModel: "",
       customAIPrompts: [],
@@ -112,6 +198,7 @@ describe("saveSettings", () => {
       overlayPosition: "cursor",
       overlayDuration: "comfortable",
       overlayAnimation: "fade-down",
+      excludedApps: [],
     };
     saveSettings(settings);
     const raw = localStorage.getItem("beetroot_settings");
@@ -143,13 +230,13 @@ describe("saveSettings", () => {
       windowEffect: "mica",
       aiProvider: "openai",
 
-      openaiModel: "gpt-5.4-mini",
+      openaiModel: "gpt-6.1-terra",
 
-      geminiModel: "gemini-2.5-flash-lite",
+      geminiModel: "gemini-3.5-flash-lite",
 
-      anthropicModel: "claude-haiku-4-5",
+      anthropicModel: "claude-haiku-5-5",
 
-      deepseekModel: "deepseek-chat",
+      deepseekModel: "deepseek-flash",
       localEndpoint: "http://127.0.0.1:1234",
       localModel: "",
       customAIPrompts: [{ id: "abc", name: "My custom prompt", prompt: "Do something custom" }],
@@ -163,11 +250,12 @@ describe("saveSettings", () => {
       overlayPosition: "cursor",
       overlayDuration: "comfortable",
       overlayAnimation: "fade-down",
+      excludedApps: [],
     };
     saveSettings(settings);
     const loaded = loadSettings();
     expect(loaded).not.toHaveProperty("openaiKey");
-    expect(loaded.openaiModel).toBe("gpt-5.4-mini");
+    expect(loaded.openaiModel).toBe("gpt-6.1-terra");
     // 1 user prompt + 10 merged builtins
     expect(loaded.customAIPrompts).toHaveLength(1 + DEFAULT_AI_PROMPTS.length);
     expect(loaded.customAIPrompts[0].name).toBe("My custom prompt");
@@ -193,13 +281,13 @@ describe("saveSettings", () => {
       windowEffect: "mica",
       aiProvider: "openai",
 
-      openaiModel: "gpt-5.4-nano",
+      openaiModel: "gpt-6-luna",
 
-      geminiModel: "gemini-2.5-flash-lite",
+      geminiModel: "gemini-3.5-flash-lite",
 
-      anthropicModel: "claude-haiku-4-5",
+      anthropicModel: "claude-haiku-5-5",
 
-      deepseekModel: "deepseek-chat",
+      deepseekModel: "deepseek-flash",
       localEndpoint: "http://127.0.0.1:1234",
       localModel: "",
       customAIPrompts: [],
@@ -213,6 +301,7 @@ describe("saveSettings", () => {
       overlayPosition: "cursor",
       overlayDuration: "comfortable",
       overlayAnimation: "fade-down",
+      excludedApps: [],
     });
     saveSettings({
       maxHistorySize: 1000,
@@ -233,13 +322,13 @@ describe("saveSettings", () => {
       windowEffect: "mica",
       aiProvider: "openai",
 
-      openaiModel: "gpt-5.4-nano",
+      openaiModel: "gpt-6-luna",
 
-      geminiModel: "gemini-2.5-flash-lite",
+      geminiModel: "gemini-3.5-flash-lite",
 
-      anthropicModel: "claude-haiku-4-5",
+      anthropicModel: "claude-haiku-5-5",
 
-      deepseekModel: "deepseek-chat",
+      deepseekModel: "deepseek-flash",
       localEndpoint: "http://127.0.0.1:1234",
       localModel: "",
       customAIPrompts: [],
@@ -253,6 +342,7 @@ describe("saveSettings", () => {
       overlayPosition: "cursor",
       overlayDuration: "comfortable",
       overlayAnimation: "fade-down",
+      excludedApps: [],
     });
     const s = loadSettings();
     expect(s.maxHistorySize).toBe(1000);
@@ -283,25 +373,29 @@ describe("AI settings sanitization", () => {
   it("rejects invalid openaiModel", () => {
     localStorage.setItem("beetroot_settings", JSON.stringify({ openaiModel: "gpt-4-turbo" }));
     const s = loadSettings();
-    expect(s.openaiModel).toBe("gpt-5.4-nano");
+    expect(s.openaiModel).toBe("gpt-6-luna");
   });
 
   it("loads valid openaiModel", () => {
-    localStorage.setItem("beetroot_settings", JSON.stringify({ openaiModel: "gpt-5.4-mini" }));
+    localStorage.setItem("beetroot_settings", JSON.stringify({ openaiModel: "gpt-6.1-terra" }));
     const s = loadSettings();
-    expect(s.openaiModel).toBe("gpt-5.4-mini");
+    expect(s.openaiModel).toBe("gpt-6.1-terra");
   });
 
-  it("migrates legacy gpt-5-nano to gpt-5.4-nano", () => {
-    localStorage.setItem("beetroot_settings", JSON.stringify({ openaiModel: "gpt-5-nano" }));
-    const s = loadSettings();
-    expect(s.openaiModel).toBe("gpt-5.4-nano");
-  });
-
-  it("migrates legacy gpt-5-mini to gpt-5.4-mini", () => {
-    localStorage.setItem("beetroot_settings", JSON.stringify({ openaiModel: "gpt-5-mini" }));
-    const s = loadSettings();
-    expect(s.openaiModel).toBe("gpt-5.4-mini");
+  it.each([
+    ["openaiModel", "gpt-5-nano", "gpt-6-luna"],
+    ["openaiModel", "gpt-5-mini", "gpt-6.1-terra"],
+    ["openaiModel", "gpt-5.4-nano", "gpt-6-luna"],
+    ["openaiModel", "gpt-5.4-mini", "gpt-6.1-terra"],
+    ["geminiModel", "gemini-2.5-flash-lite", "gemini-3.5-flash-lite"],
+    ["geminiModel", "gemini-2.5-flash", "gemini-3.8-flash"],
+    ["anthropicModel", "claude-haiku-4-5", "claude-haiku-5-5"],
+    ["anthropicModel", "claude-sonnet-4-6", "claude-sonnet-5-5"],
+    ["deepseekModel", "deepseek-chat", "deepseek-flash"],
+    ["deepseekModel", "deepseek-reasoner", "deepseek-flash-thinking"],
+  ] as const)("moves a saved %s from %s to %s", (key, saved, current) => {
+    localStorage.setItem("beetroot_settings", JSON.stringify({ [key]: saved }));
+    expect(loadSettings()[key]).toBe(current);
   });
 
   it("sanitizes customAIPrompts — rejects invalid entries", () => {
@@ -413,7 +507,7 @@ describe("font sanitization", () => {
   });
 
   it("loads valid codeFont", () => {
-    for (const font of ["consolas", "cascadia", "jetbrains", "courier", "lucida"]) {
+    for (const font of ["system", "consolas", "cascadia", "jetbrains", "courier", "lucida"]) {
       localStorage.setItem("beetroot_settings", JSON.stringify({ codeFont: font }));
       expect(loadSettings().codeFont).toBe(font);
     }
@@ -421,11 +515,11 @@ describe("font sanitization", () => {
 
   it("rejects invalid codeFont", () => {
     localStorage.setItem("beetroot_settings", JSON.stringify({ codeFont: "papyrus" }));
-    expect(loadSettings().codeFont).toBe("consolas");
+    expect(loadSettings().codeFont).toBe("system");
   });
 
-  it("defaults codeFont to consolas when not set", () => {
-    expect(loadSettings().codeFont).toBe("consolas");
+  it("defaults codeFont to system when not set", () => {
+    expect(loadSettings().codeFont).toBe("system");
   });
 });
 

@@ -127,7 +127,7 @@ choco install beetroot
 
 - **5 built-in vision prompts** — Read Text, Describe Image, Extract Data, Summarize Image, Translate Image Text
 - **Works with any image in your history** — screenshots, photos, scans, handwritten notes
-- **Cloud + local** — GPT-5.4, Claude, Gemini, or local models (Ollama llava/bakllava/moondream, LM Studio)
+- **Cloud + local** — GPT-6, Claude, Gemini, or local models (Ollama llava/bakllava/moondream, LM Studio)
 - **Custom vision prompts** — create your own in Settings → AI → type "Image"
 - **Use cases:** read handwritten prescriptions, extract data from receipts, OCR foreign-language screenshots, describe charts and diagrams
 
@@ -206,7 +206,7 @@ Yes. Free for personal and commercial use — no ads, no trials, no feature gate
 Clipboard history is stored locally. Cloud AI sends only the selected content and prompt to your chosen provider when you request a transform. Local AI uses a loopback server; that server's own logging and network behavior depend on its configuration. Updates and key tests also make requests. See [PRIVACY.md](PRIVACY.md).
 
 **Can Beetroot read text from images?**
-Yes. Right-click any image in your clipboard history → AI → Read Text. Works with cloud providers (GPT-5.4, Claude, Gemini) and local vision models (Ollama llava, LM Studio). For simple OCR without AI, use the built-in OCR feature (native Windows engine, fully offline).
+Yes. Right-click any image in your clipboard history → AI → Read Text. Works with cloud providers (GPT-6, Claude, Gemini) and local vision models (Ollama llava, LM Studio). For simple OCR without AI, use the built-in OCR feature (native Windows engine, fully offline).
 
 **Does AI Vision work offline?**
 Yes, with a downloaded vision model running locally. Beetroot connects to that server over loopback; check the server's own settings for offline operation.

@@ -80,6 +80,8 @@ Press **Alt+T** to open the Transform menu. Choose one of 8 built-in text transf
 | **Space**            | Toggle preview for the selected clip |
 | **Escape**           | Hide Beetroot                        |
 | **Alt+S**            | Star / unstar the selected clip      |
+| **Alt+G**            | Edit tags of the selected clip       |
+| **Ctrl+G**           | Filter the list by tag               |
 | **Alt+T**            | Open the Transform menu              |
 | **Alt+Delete**       | Delete the selected clip             |
 | **Ctrl+C**           | Copy the selected clip to clipboard  |

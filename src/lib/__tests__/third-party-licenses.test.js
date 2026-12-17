@@ -277,7 +277,12 @@ describe("third-party attribution", () => {
     for (const path of [".github/workflows/ci.yml", ".github/workflows/release.yml"]) {
       const workflow = readFileSync(path, "utf8");
       expect(workflow).not.toContain("dtolnay/rust-toolchain@stable");
-      expect(workflow).toContain(`dtolnay/rust-toolchain@${manifest.native.rust}`);
+      expect(workflow).toContain(`toolchain: "${manifest.native.rust}"`);
+      // Release jobs receive signing secrets, so every external action runs a reviewed commit.
+      for (const [, action] of workflow.matchAll(/uses:\s*([^\s#]+)/g)) {
+        if (action.startsWith("./")) continue;
+        expect(action).toMatch(/@[0-9a-f]{40}$/);
+      }
     }
     expect(readFileSync(".github/workflows/release.yml", "utf8")).toContain(
       "tauriScript: node scripts/build-desktop.mjs",

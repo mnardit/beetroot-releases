@@ -250,7 +250,9 @@ async fn clipboard_image_file_accepts_under_cap() {
     let tmp = TempDir::new().unwrap();
     let small = tmp.path().join("small.png");
     // 5 MB < 7.5 MB cap
-    fs::write(&small, vec![0u8; 5 * 1024 * 1024]).unwrap();
+    let mut bytes = vec![0u8; 5 * 1024 * 1024];
+    bytes[..8].copy_from_slice(b"\x89PNG\r\n\x1a\n");
+    fs::write(&small, bytes).unwrap();
 
     let result = read_clipboard_image_file(small.to_string_lossy().to_string()).await;
     assert!(

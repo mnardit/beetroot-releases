@@ -58,7 +58,7 @@ function state(sequence = 10) {
     html: "<b>A</b>",
     bitmap: "image-A",
     files: ["C:/synthetic/A.png"],
-    file: "file-A",
+    file: { base64: "iVBORw0KGgo=", mime: "image/png" },
     source: { app: "Editor", exe_name: "editor.exe", exe_path: "", title: "A" },
   };
 }
@@ -109,7 +109,8 @@ beforeEach(() => {
     return result;
   };
   harness.read.mockImplementation(read);
-  vi.mocked(invoke).mockImplementation(async (command) => {
+  vi.mocked(invoke).mockImplementation(async (command, args) => {
+    if (command === "write_paste_clipboard") return harness.write((args as { text: string }).text);
     if (command === "register_plain_text_hotkey" || command === "unregister_plain_text_hotkey")
       return;
     const names: Record<string, string> = {
@@ -128,6 +129,7 @@ afterEach(() => {
     /* drain */
   }
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
 });
 
 function deferred<T>() {
@@ -158,12 +160,29 @@ describe("clipboard write intent ordering", () => {
     await app.update();
   }
 
+  it.each(["pause", "restart"])(
+    "does not suppress the first external copy after %s",
+    async (action) => {
+      const app = await mounted(action === "pause");
+      await copy("while unobserved");
+      if (action === "pause") app.rerender({ paused: false });
+      else {
+        vi.spyOn(document, "visibilityState", "get").mockReturnValue("visible");
+        document.dispatchEvent(new Event("visibilitychange"));
+        await act(settle);
+      }
+      clipboard = { ...state(clipboard.sequence + 1), text: "external" };
+      await harness.listeners.get("monitor")!({ payload: "clipboard update" });
+      expect(app.onText.mock.calls.map(([text]) => text)).toEqual(["external"]);
+    },
+  );
+
   it("a failed plain-text hotkey write cannot suppress the following genuine copy", async () => {
     const app = await mounted();
     renderHook(() => usePlainTextHotkey(defaultSettings({ plainTextHotkey: "Ctrl+Shift+V" })));
     await act(settle);
     harness.write.mockRejectedValueOnce(new Error("write failed"));
-    await harness.listeners.get("plain-text-paste")!({ payload: undefined });
+    await harness.listeners.get("plain-text-paste")!({ payload: { requestId: 1, sequence: 10 } });
     await genuine(app);
     expect(app.onText.mock.calls.map(([text]) => text)).toEqual(["genuine C"]);
     expect(
@@ -214,18 +233,21 @@ describe("clipboard write intent ordering", () => {
           return secondDone.promise;
         });
       const first = copy("self B");
+      await settle();
       const held = holdFinalSequence();
       const pending = app.signal({ payload: "clipboard update" });
       await act(settle);
       const second = copy("self C");
+      await settle();
+      expect(harness.write).toHaveBeenCalledTimes(1);
+      firstDone.resolve();
+      await first;
       secondDone.resolve();
       await second;
       if (newerFirst) await app.update();
       held.resolve(11);
       await pending;
       await app.update();
-      firstDone.resolve();
-      await first;
       await genuine(app, "genuine D");
       expect(app.onText.mock.calls.map(([text]) => text)).toEqual(["genuine D"]);
     },
@@ -236,9 +258,10 @@ describe("clipboard write intent ordering", () => {
     const failed = deferred<void>();
     harness.write.mockImplementationOnce(() => failed.promise);
     const first = copy("failed B").catch((error: Error) => error.message);
-    await copy("self C");
+    const second = copy("self C");
     failed.reject(new Error("write failed"));
     expect(await first).toBe("write failed");
+    await second;
     await app.update();
     await genuine(app, "genuine D");
     expect(app.onText.mock.calls.map(([text]) => text)).toEqual(["genuine D"]);
@@ -324,6 +347,7 @@ describe("coherent clipboard capture", () => {
   it.each(["text", "html", "bitmap", "files", "file", "source"])(
     "fully recaptures when the generation changes during %s",
     async (stage) => {
+      vi.stubGlobal("createImageBitmap", vi.fn().mockResolvedValue({ close: vi.fn() }));
       clipboard.hasHTML = stage === "html";
       clipboard.hasImage = stage === "bitmap";
       clipboard.hasFiles = stage === "files" || stage === "file";
@@ -348,6 +372,7 @@ describe("coherent clipboard capture", () => {
     "CF_CLIPBOARD_VIEWER_IGNORE",
     "Clipboard Viewer Ignore",
     "ExcludeClipboardContentFromMonitorProcessing",
+    "CanIncludeInClipboardHistory=0",
   ])("rejects every ingress carrying dedicated exclusion %s", async (marker) => {
     for (const kind of ["text", "bitmap", "file"]) {
       clipboard = {
@@ -373,6 +398,19 @@ describe("coherent clipboard capture", () => {
     await app.update();
     expect(app.onText).not.toHaveBeenCalled();
     expect(app.onImage).not.toHaveBeenCalled();
+  });
+
+  it("skips a rejected image file read and finishes verifying the clipboard", async () => {
+    clipboard.hasFiles = true;
+    duringRead = (name) => {
+      if (name === "file") throw new Error("File unavailable");
+    };
+    const app = await mounted();
+    await app.update();
+    expect(reads.slice(-3)).toEqual(["file", "source", "sequence"]);
+    expect(app.onImage).not.toHaveBeenCalled();
+    expect(app.onText).not.toHaveBeenCalled();
+    expect(app.onWarning).not.toHaveBeenCalled();
   });
 
   it("never treats zero as a valid sequence", async () => {

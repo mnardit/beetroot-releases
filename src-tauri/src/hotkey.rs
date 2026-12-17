@@ -5,12 +5,15 @@
 //!
 //! Runs a dedicated background thread with a Windows message loop (`GetMessageW`).
 
+mod layout;
+pub(crate) use layout::SearchKeys;
+
 use keyboard_types::Code;
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicIsize, Ordering};
 use std::sync::mpsc;
 use std::time::Instant;
-use tauri::{AppHandle, Emitter, Manager};
+use tauri::{AppHandle, Emitter, Listener, Manager};
 use tracing::{error, info, warn};
 
 /// Current keyboard layout HKL as detected by the timer thread.
@@ -36,11 +39,60 @@ pub const ID_MAIN_ALTGR: i32 = 2;
 pub const ID_PLAIN_PRIMARY: i32 = 3;
 pub const ID_PLAIN_ALTGR: i32 = 4;
 
+// Microsoft IME sends a mode-dependent VK for scan 0x29, even on a US keyboard
+// where MapVirtualKeyExW still reports VK_OEM_3. Keep the ordinary registration
+// too: Notepad's frame and focused editor can have different layouts.
+#[cfg(any(test, target_os = "windows"))]
+pub(crate) const ID_IME_OFF: i32 = 5;
+#[cfg(any(test, target_os = "windows"))]
+pub(crate) const ID_IME_ON: i32 = 6;
+
+#[cfg(any(test, target_os = "windows"))]
+fn ime_aliases(
+    id: i32,
+    modifiers: u32,
+    code: Code,
+    primary: u32,
+) -> impl Iterator<Item = (i32, u32)> {
+    use crate::keyboard_hook::vk;
+    let enabled = id == ID_MAIN_PRIMARY && modifiers == MOD_CONTROL && code == Code::Backquote;
+    [
+        (ID_IME_OFF, vk::DBE_SBCSCHAR),
+        (ID_IME_ON, vk::DBE_DBCSCHAR),
+    ]
+    .into_iter()
+    .filter(move |&(_, key)| enabled && key != primary)
+}
+
 /// Modifier flags for `RegisterHotKey` (Windows API constants).
 pub const MOD_ALT: u32 = 0x0001;
 pub const MOD_CONTROL: u32 = 0x0002;
 pub const MOD_SHIFT: u32 = 0x0004;
 pub const MOD_WIN: u32 = 0x0008;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Registration {
+    Assign,
+    Saved,
+}
+
+fn check_undo(
+    modifiers: u32,
+    vk: u32,
+    registration: Registration,
+    action: &str,
+) -> Result<(), String> {
+    if modifiers == MOD_CONTROL && vk == crate::keyboard_hook::vk::Z {
+        if registration == Registration::Assign {
+            return Err("Ctrl+Z is reserved for Undo".into());
+        }
+        warn!(
+            action,
+            "saved shortcut resolves to Ctrl+Z on this layout and takes priority over Undo"
+        );
+    }
+    Ok(())
+}
 
 /// Commands sent from the main thread to the hotkey thread.
 enum HotkeyCommand {
@@ -48,15 +100,13 @@ enum HotkeyCommand {
         id: i32,
         modifiers: u32,
         code: Code,
+        registration: Registration,
         result_tx: mpsc::Sender<Result<(), String>>,
     },
     Unregister {
         id: i32,
         result_tx: mpsc::Sender<()>,
     },
-    UnregisterAll,
-    RegisterNavKeys,
-    UnregisterNavKeys,
     Stop,
 }
 
@@ -75,8 +125,10 @@ const WM_LAYOUT_CHANGED: u32 = WM_USER + 1;
 /// Posted by keyboard_hook.rs when a navigation key is pressed in no-focus mode.
 /// wParam = VK code (e.g. VK_DOWN=0x28, VK_SPACE=0x20, VK_RETURN=0x0D, VK_ESCAPE=0x1B)
 pub(crate) const WM_NAV_KEY: u32 = WM_USER + 2;
-/// Click outside the no-focus window (posted by the mouse hook; x in WPARAM, y in LPARAM).
+/// Mouse hook messages carry signed screen coordinates in WPARAM and the
+/// popup generation in LPARAM. Only a left click toggles the tray icon.
 pub(crate) const WM_CLICK_OUTSIDE: u32 = WM_USER + 3;
+pub(crate) const WM_RIGHT_CLICK_OUTSIDE: u32 = WM_USER + 4;
 const WM_CLIPBOARDUPDATE: u32 = 0x031D;
 const WM_INPUTLANGCHANGE: u32 = 0x0051;
 const LAYOUT_SUBCLASS_ID: usize = 0xBEE7;
@@ -84,6 +136,21 @@ const LAYOUT_SUBCLASS_ID: usize = 0xBEE7;
 impl HotkeyManager {
     /// Spawn the hotkey background thread. Returns immediately.
     pub fn new(app_handle: AppHandle) -> Self {
+        // Resolve user settings outside the hook, including disabled bindings.
+        app_handle.listen("popup-shortcuts", |event| {
+            if let Ok(keys) = serde_json::from_str::<[Option<(String, u32)>; 2]>(event.payload()) {
+                for (slot, key) in crate::keyboard_hook::WINDOW_KEYS.iter().zip(keys) {
+                    let binding = key.and_then(|(code, mods)| {
+                        let scan = code_to_scancode(&code.parse().ok()?)?;
+                        (mods < 16 && mods & (MOD_ALT | MOD_CONTROL | MOD_WIN) != 0)
+                            .then_some(u32::from(scan) << 4 | mods)
+                    });
+                    slot.store(binding.unwrap_or(0), Ordering::Relaxed);
+                }
+                #[cfg(target_os = "windows")]
+                check_popup_undo(current_layout());
+            }
+        });
         let (cmd_tx, cmd_rx) = mpsc::channel::<HotkeyCommand>();
         let (tid_tx, tid_rx) = mpsc::channel::<u32>();
 
@@ -103,13 +170,25 @@ impl HotkeyManager {
     }
 
     /// Register a hotkey. Blocks until the hotkey thread processes the request.
-    pub fn register(&self, id: i32, modifiers: u32, code: Code) -> Result<(), String> {
+    pub(crate) fn register(
+        &self,
+        id: i32,
+        modifiers: u32,
+        code: Code,
+        registration: Registration,
+    ) -> Result<(), String> {
+        if code_to_scancode(&code)
+            .is_some_and(|scan| crate::keyboard_hook::reserved(modifiers, u32::from(scan)))
+        {
+            return Err("Shortcut reserved for the clipboard popup".into());
+        }
         let (result_tx, result_rx) = mpsc::channel();
         self.sender
             .send(HotkeyCommand::Register {
                 id,
                 modifiers,
                 code,
+                registration,
                 result_tx,
             })
             .map_err(|e| format!("failed to send register command: {}", e))?;
@@ -129,24 +208,6 @@ impl HotkeyManager {
         result_rx
             .recv()
             .map_err(|e| format!("failed to receive unregister result: {e}"))
-    }
-
-    /// Unregister all hotkeys. Fire-and-forget.
-    pub fn unregister_all(&self) {
-        let _ = self.sender.send(HotkeyCommand::UnregisterAll);
-        wake_thread(self.thread_id);
-    }
-
-    /// Register navigation hotkeys for no-focus mode. Fire-and-forget.
-    pub fn register_nav(&self) {
-        let _ = self.sender.send(HotkeyCommand::RegisterNavKeys);
-        wake_thread(self.thread_id);
-    }
-
-    /// Unregister navigation hotkeys. Fire-and-forget.
-    pub fn unregister_nav(&self) {
-        let _ = self.sender.send(HotkeyCommand::UnregisterNavKeys);
-        wake_thread(self.thread_id);
     }
 
     /// Get the background thread ID (for subclass → thread message posting).
@@ -213,7 +274,12 @@ fn hotkey_thread_main(
 
         // Track registered hotkeys (with Code) for layout-change re-registration
         let mut registered_hotkeys: Vec<RegHotkey> = Vec::new();
-        let mut last_layout: isize = 0;
+        // Prime AltGr and the labels before the first hotkey can open the
+        // popup. The first timer tick should only re-register on a change.
+        // SAFETY: query the current foreground thread's layout.
+        let mut last_layout = unsafe { get_active_keyboard_layout() }.0 as isize;
+        CURRENT_HKL.store(last_layout, Ordering::Relaxed);
+        crate::keyboard_hook::update_zoom_keys(last_layout);
 
         // Create a message-only window for receiving WM_CLIPBOARDUPDATE.
         // Captures GetForegroundWindow() at clipboard change time (race-free).
@@ -293,8 +359,23 @@ fn hotkey_thread_main(
 
             if msg.message == WM_HOTKEY {
                 let hotkey_id = msg.wParam.0 as i32;
-                handle_hotkey_press(&app_handle, hotkey_id);
+                handle_hotkey_press(
+                    &app_handle,
+                    match hotkey_id {
+                        ID_IME_OFF | ID_IME_ON => ID_MAIN_PRIMARY,
+                        other => other,
+                    },
+                );
             } else if msg.message == WM_TIMER {
+                crate::keyboard_hook::check_foreground();
+                // The callback already passes keys through on a foreground change.
+                // Also dismiss the unattended popup, even if no key was pressed.
+                if crate::NO_FOCUS_ACTIVE.load(Ordering::SeqCst)
+                    && crate::WINDOW_VISIBLE.load(Ordering::SeqCst)
+                    && crate::keyboard_hook::unattended()
+                {
+                    dismiss_unattended_popup(&app_handle);
+                }
                 // SAFETY: get_active_keyboard_layout is an `unsafe fn` that only
                 // calls Win32 APIs (GetForegroundWindow, GetWindowThreadProcessId,
                 // EnumChildWindows, GetKeyboardLayout) with OS-provided handles.
@@ -308,13 +389,19 @@ fn hotkey_thread_main(
                     "timer",
                 );
             } else if msg.message == WM_NAV_KEY {
-                // Posted by keyboard_hook.rs for modifier-less nav keys
+                // Posted by keyboard_hook.rs for popup keys
                 let vk = msg.wParam.0 as u32;
                 dispatch_nav_vk(&app_handle, vk, msg.lParam.0 as u64);
-            } else if msg.message == WM_CLICK_OUTSIDE {
+            } else if matches!(msg.message, WM_CLICK_OUTSIDE | WM_RIGHT_CLICK_OUTSIDE) {
                 let x = msg.wParam.0 as u32 as i32;
-                let y = msg.lParam.0 as i32;
-                handle_click_outside(&app_handle, x, y);
+                let y = (msg.wParam.0 as u64 >> 32) as i32;
+                handle_click_outside(
+                    &app_handle,
+                    x,
+                    y,
+                    msg.lParam.0 as u64,
+                    msg.message == WM_CLICK_OUTSIDE,
+                );
             } else if msg.message == WM_LAYOUT_CHANGED {
                 // Posted by layout_subclass_proc on WM_INPUTLANGCHANGE
                 let new_hkl = msg.wParam.0 as isize;
@@ -341,9 +428,13 @@ fn hotkey_thread_main(
                             id,
                             modifiers,
                             code,
+                            registration,
                             result_tx,
                         } => {
-                            let result = register_hotkey_win(id, modifiers, code);
+                            // SAFETY: the foreground thread supplies the HKL.
+                            let hkl = unsafe { get_active_keyboard_layout() }.0 as isize;
+                            let result =
+                                register_hotkey_win(id, modifiers, code, hkl, registration);
                             if result.is_ok() {
                                 registered_hotkeys.retain(|h| h.id != id);
                                 registered_hotkeys.push(RegHotkey {
@@ -359,20 +450,7 @@ fn hotkey_thread_main(
                             registered_hotkeys.retain(|h| h.id != id);
                             let _ = result_tx.send(());
                         }
-                        HotkeyCommand::UnregisterAll => {
-                            for hk in &registered_hotkeys {
-                                unregister_hotkey_win(hk.id);
-                            }
-                            registered_hotkeys.clear();
-                        }
-                        HotkeyCommand::RegisterNavKeys => {
-                            register_nav_hotkeys();
-                        }
-                        HotkeyCommand::UnregisterNavKeys => {
-                            unregister_nav_hotkeys();
-                        }
                         HotkeyCommand::Stop => {
-                            unregister_nav_hotkeys();
                             for hk in &registered_hotkeys {
                                 unregister_hotkey_win(hk.id);
                             }
@@ -440,67 +518,150 @@ fn handle_hotkey_press(app_handle: &AppHandle, hotkey_id: i32) {
     });
 
     if should_skip {
+        #[cfg(target_os = "windows")]
+        if matches!(hotkey_id, ID_MAIN_PRIMARY | ID_MAIN_ALTGR) {
+            crate::keyboard_hook::cancel_opening();
+        }
         return;
     }
 
     match hotkey_id {
         ID_MAIN_PRIMARY | ID_MAIN_ALTGR => {
-            // Capture before showing: Explorer's F2 Edit may close on activation.
+            // Capture at the gesture, before the UI thread can be delayed or Explorer's
+            // edit can close. Serialize target replacement with the paste handoff.
+            #[cfg(target_os = "windows")]
+            let target = window::capture_paste_target();
+            #[cfg(target_os = "windows")]
+            if crate::WINDOW_PINNED.load(Ordering::SeqCst)
+                && !crate::WINDOW_VISIBLE.load(Ordering::SeqCst)
+            {
+                crate::keyboard_hook::wait_for_pinned_input();
+            }
+            let app = app_handle.clone();
+            let _ = app_handle.run_on_main_thread(move || {
+                #[cfg(target_os = "windows")]
+                if let Some(state) = app.try_state::<crate::PreviousForegroundWindow>() {
+                    *state.0.lock() = target;
+                }
+                toggle_popup(&app);
+            });
+        }
+        ID_PLAIN_PRIMARY | ID_PLAIN_ALTGR => {
             #[cfg(target_os = "windows")]
             {
-                if let Some(state) = app_handle.try_state::<crate::PreviousForegroundWindow>() {
-                    *state.0.lock() = window::capture_paste_target();
-                }
-            }
-
-            if let Some(win) = app_handle.get_webview_window("main") {
-                // Use atomic state instead of win.is_visible() — more reliable
-                // when WS_EX_NOACTIVATE is set (no-focus mode).
-                if crate::WINDOW_VISIBLE.load(std::sync::atomic::Ordering::SeqCst) {
-                    window::hide_and_clear_state(&win);
-                } else if win.is_always_on_top().unwrap_or(false) {
-                    // Pinned — show in place with focus (user positioned it)
-                    // Clear stale WS_EX_NOACTIVATE from previous no-focus show
-                    crate::window::clear_no_activate(&win);
-                    let _ = win.show();
-                    let _ = win.set_focus();
-                    crate::WINDOW_VISIBLE.store(true, std::sync::atomic::Ordering::SeqCst);
-                    crate::NO_FOCUS_ACTIVE.store(false, std::sync::atomic::Ordering::SeqCst);
-                    let _ = app_handle.emit("no-focus-changed", false);
-                } else {
-                    let mode = app_handle
-                        .try_state::<crate::CurrentWindowMode>()
-                        .map(|s| *s.0.lock());
-                    match mode {
-                        Some(crate::WindowMode::FollowCursor) => {
-                            window::show_near_cursor(&win, false);
-                        }
-                        _ => {
-                            window::show_on_active_monitor(&win, false);
-                        }
+                let target = window::capture_paste_target();
+                let sequence = crate::commands::get_clipboard_sequence().unwrap_or(0);
+                let id = PLAIN_TARGET
+                    .lock()
+                    .begin(crate::NOFOCUS_GENERATION.load(Ordering::SeqCst), target);
+                if sequence != 0 {
+                    let payload = serde_json::json!({ "requestId": id, "sequence": sequence });
+                    if let Err(e) = app_handle.emit("plain-text-paste", payload) {
+                        error!(error = %e, "failed to emit plain-text-paste event");
                     }
                 }
             }
         }
-        ID_PLAIN_PRIMARY | ID_PLAIN_ALTGR => {
-            // Capture the target window before emitting the paste event so
-            // paste_selected_item's is_window_alive() check sees the real
-            // foreground app (not a stale HWND from a prior main-hotkey press).
-            #[cfg(target_os = "windows")]
-            {
-                if let Some(state) = app_handle.try_state::<crate::PreviousForegroundWindow>() {
-                    *state.0.lock() = window::capture_paste_target();
-                }
-            }
-            if let Err(e) = app_handle.emit("plain-text-paste", ()) {
-                error!(error = %e, "failed to emit plain-text-paste event");
-            }
-        }
-        id if (100..=128).contains(&id) => {
-            dispatch_nav_hotkey(app_handle, id);
-        }
         _ => {
             warn!(hotkey_id, "unknown hotkey ID fired");
+        }
+    }
+}
+
+// Keep the last ID after consumption so a newer gesture can still cancel
+// a worker waiting for focus or modifier release.
+#[derive(Default)]
+pub(crate) struct PlainTarget {
+    pub id: u64,
+    pending: Option<(u64, window::PasteTarget)>,
+}
+
+impl PlainTarget {
+    fn begin(&mut self, generation: u64, target: window::PasteTarget) -> u64 {
+        self.id += 1;
+        self.pending = Some((generation, target));
+        self.id
+    }
+
+    pub fn pending(&self, id: u64) -> bool {
+        self.id == id && self.pending.is_some()
+    }
+
+    pub fn take(&mut self, id: u64) -> Option<(u64, window::PasteTarget)> {
+        if self.id != id {
+            return None;
+        }
+        self.pending.take()
+    }
+}
+
+#[cfg(target_os = "windows")]
+pub(crate) static PLAIN_TARGET: parking_lot::Mutex<PlainTarget> =
+    parking_lot::Mutex::new(PlainTarget {
+        id: 0,
+        pending: None,
+    });
+
+#[test]
+fn stale_plain_paste_cannot_write_or_consume_the_next_target() {
+    let mut requests = PlainTarget::default();
+    let first = requests.begin(
+        7,
+        window::PasteTarget {
+            window: 11,
+            edit: 0,
+        },
+    );
+    let second = requests.begin(
+        7,
+        window::PasteTarget {
+            window: 22,
+            edit: 0,
+        },
+    );
+    assert!(!requests.pending(first));
+    assert!(requests.take(first).is_none());
+    assert!(requests.pending(second));
+    assert_eq!(requests.take(second).unwrap().1.window, 22);
+    assert!(!requests.pending(second));
+    assert!(requests.take(second).is_none());
+    assert_eq!(requests.id, second);
+    requests.begin(7, window::PasteTarget::default());
+    assert_ne!(requests.id, second);
+}
+
+fn toggle_popup(app_handle: &AppHandle) {
+    if let Some(win) = app_handle.get_webview_window("main") {
+        // Use atomic state instead of win.is_visible() — more reliable
+        // when WS_EX_NOACTIVATE is set (no-focus mode).
+        if crate::WINDOW_VISIBLE.load(std::sync::atomic::Ordering::SeqCst) {
+            // A focused window that another app covered (Settings open keeps it
+            // from hiding on blur) comes back to the front instead of hiding.
+            if !window::raise_if_covered(&win) {
+                window::hide_and_clear_state(&win);
+            }
+        } else if crate::WINDOW_PINNED.load(Ordering::SeqCst) {
+            window::advance_popup(&win);
+            // Pinned — show in place with focus (user positioned it)
+            // Clear stale WS_EX_NOACTIVATE from previous no-focus show
+            crate::window::clear_no_activate(&win);
+            let _ = win.show();
+            let _ = win.set_focus();
+            crate::WINDOW_VISIBLE.store(true, std::sync::atomic::Ordering::SeqCst);
+            crate::NO_FOCUS_ACTIVE.store(false, std::sync::atomic::Ordering::SeqCst);
+            let _ = app_handle.emit("no-focus-changed", false);
+        } else {
+            let mode = app_handle
+                .try_state::<crate::CurrentWindowMode>()
+                .map(|s| *s.0.lock());
+            match mode {
+                Some(crate::WindowMode::FollowCursor) => {
+                    window::show_near_cursor(&win, false);
+                }
+                _ => {
+                    window::show_on_active_monitor(&win, false);
+                }
+            }
         }
     }
 }
@@ -572,7 +733,9 @@ fn handle_layout_change(
     if new_hkl == *last_layout {
         return;
     }
-    if *last_layout != 0 && !registered_hotkeys.is_empty() {
+    crate::keyboard_hook::update_zoom_keys(new_hkl);
+    check_popup_undo(new_hkl);
+    if !registered_hotkeys.is_empty() {
         info!(
             old = format!("0x{:X}", *last_layout),
             new = format!("0x{:X}", new_hkl),
@@ -584,7 +747,9 @@ fn handle_layout_change(
             unregister_hotkey_win(hk.id);
         }
         for hk in registered_hotkeys {
-            if let Err(e) = register_hotkey_win(hk.id, hk.modifiers, hk.code) {
+            if let Err(e) =
+                register_hotkey_win(hk.id, hk.modifiers, hk.code, new_hkl, Registration::Saved)
+            {
                 warn!(
                     id = hk.id,
                     error = %e,
@@ -593,14 +758,8 @@ fn handle_layout_change(
             }
         }
     }
-    // Send cached labels with the event — frontend uses them
-    // directly, no extra IPC round-trip needed.
-    let labels = LABEL_CACHE
-        .lock()
-        .ok()
-        .and_then(|c| c.get(&new_hkl).cloned())
-        .unwrap_or_default();
-    if let Err(e) = app_handle.emit("keyboard-layout-changed", &labels) {
+    let keys = layout::get(new_hkl);
+    if let Err(e) = app_handle.emit("keyboard-layout-changed", &keys.labels) {
         warn!(error = %e, "failed to emit keyboard-layout-changed");
     }
     *last_layout = new_hkl;
@@ -694,25 +853,52 @@ unsafe extern "system" fn layout_subclass_proc(
     DefSubclassProc(hwnd, msg, wparam, lparam)
 }
 
-/// Register a single hotkey with the Windows API.
 #[cfg(target_os = "windows")]
-fn register_hotkey_win(id: i32, modifiers: u32, code: Code) -> Result<(), String> {
+fn layout_vk(scan: u32, hkl: isize) -> u32 {
     use windows::Win32::UI::Input::KeyboardAndMouse::{
-        MapVirtualKeyExW, RegisterHotKey, HOT_KEY_MODIFIERS, MAP_VIRTUAL_KEY_TYPE,
+        MapVirtualKeyExW, HKL, MAP_VIRTUAL_KEY_TYPE,
     };
+    // SAFETY: Set 1 scan, MAPVK_VSC_TO_VK_EX and the layout reported by Windows.
+    unsafe { MapVirtualKeyExW(scan, MAP_VIRTUAL_KEY_TYPE(3), HKL(hkl as *mut _)) }
+}
+
+#[cfg(target_os = "windows")]
+fn check_popup_undo(hkl: isize) {
+    for (key, action) in crate::keyboard_hook::WINDOW_KEYS
+        .iter()
+        .zip(["pin", "follow"])
+    {
+        let binding = key.load(Ordering::Relaxed);
+        if binding & 0xf == MOD_CONTROL {
+            let _ = check_undo(
+                MOD_CONTROL,
+                layout_vk(binding >> 4, hkl),
+                Registration::Saved,
+                action,
+            );
+        }
+    }
+}
+
+/// Register a single hotkey against the same HKL that triggered the update.
+#[cfg(target_os = "windows")]
+fn register_hotkey_win(
+    id: i32,
+    modifiers: u32,
+    code: Code,
+    hkl: isize,
+    registration: Registration,
+) -> Result<(), String> {
+    use windows::Win32::UI::Input::KeyboardAndMouse::{RegisterHotKey, HOT_KEY_MODIFIERS};
 
     let scan =
         code_to_scancode(&code).ok_or_else(|| format!("unsupported key code: {:?}", code))?;
-
-    // SAFETY: get_active_keyboard_layout is an `unsafe fn` that only calls
-    // Win32 APIs (GetForegroundWindow, etc.) with OS-provided handles.
-    let layout = unsafe { get_active_keyboard_layout() };
-    // SAFETY: MAPVK_VSC_TO_VK_EX (3) is a valid mapping type; `scan` is a
-    // legitimate IBM PC AT Set 1 scan code from code_to_scancode(); `layout`
-    // is a valid HKL returned by GetKeyboardLayout above. The function returns
-    // 0 on failure, which is checked immediately below.
-    let vk = unsafe { MapVirtualKeyExW(scan as u32, MAP_VIRTUAL_KEY_TYPE(3), layout) };
-
+    let vk = layout_vk(u32::from(scan), hkl);
+    let action = match id {
+        ID_MAIN_PRIMARY | ID_MAIN_ALTGR => "main",
+        _ => "plain-text",
+    };
+    check_undo(modifiers, vk, registration, action)?;
     if vk == 0 {
         return Err(format!(
             "MapVirtualKeyExW returned 0 for scan code 0x{:02X} (code={:?})",
@@ -741,19 +927,30 @@ fn register_hotkey_win(id: i32, modifiers: u32, code: Code) -> Result<(), String
             id, vk, err
         ))
     } else {
+        crate::keyboard_hook::track_popup_hotkey(id, vk, modifiers);
+        for (alias, key) in ime_aliases(id, modifiers, code, vk) {
+            if let Err(err) =
+                // SAFETY: same thread and modifiers as above, with distinct fixed IDs.
+                unsafe { RegisterHotKey(None, alias, HOT_KEY_MODIFIERS(modifiers), key) }
+            {
+                tracing::debug!(key, %err, "could not register Japanese IME hotkey");
+            } else {
+                crate::keyboard_hook::track_popup_hotkey(alias, key, modifiers);
+            }
+        }
         Ok(())
     }
-}
-
-#[cfg(not(target_os = "windows"))]
-fn register_hotkey_win(_id: i32, _modifiers: u32, _code: Code) -> Result<(), String> {
-    Ok(())
 }
 
 /// Unregister a single hotkey by ID.
 #[cfg(target_os = "windows")]
 fn unregister_hotkey_win(id: i32) {
     use windows::Win32::UI::Input::KeyboardAndMouse::UnregisterHotKey;
+    if id == ID_MAIN_PRIMARY {
+        unregister_hotkey_win(ID_IME_OFF);
+        unregister_hotkey_win(ID_IME_ON);
+    }
+    crate::keyboard_hook::track_popup_hotkey(id, 0, 0);
     // SAFETY: UnregisterHotKey with hwnd=None targets the thread-level hotkey
     // registered by RegisterHotKey; `id` is the same integer used at
     // registration. Failure (e.g. never registered) is silently ignored.
@@ -891,71 +1088,6 @@ const DISPLAY_CODES: &[(&str, Code)] = &[
     ("IntlBackslash", Code::IntlBackslash),
 ];
 
-/// Per-layout label cache.  `ToUnicodeEx` is expensive and modifies internal
-/// keyboard state — calling it 40+ times every 500ms during rapid layout
-/// switching corrupts the state and returns stale/mixed results.  We compute
-/// labels once per HKL and serve subsequent requests from the cache.
-/// The cache is pre-warmed at startup for all installed layouts.
-static LABEL_CACHE: std::sync::LazyLock<std::sync::Mutex<HashMap<isize, HashMap<String, String>>>> =
-    std::sync::LazyLock::new(|| std::sync::Mutex::new(HashMap::new()));
-
-/// Compute key labels for a specific keyboard layout handle.
-#[cfg(target_os = "windows")]
-fn compute_labels_for_layout(
-    layout: windows::Win32::UI::Input::KeyboardAndMouse::HKL,
-) -> HashMap<String, String> {
-    use windows::Win32::UI::Input::KeyboardAndMouse::{
-        MapVirtualKeyExW, ToUnicodeEx, MAP_VIRTUAL_KEY_TYPE,
-    };
-
-    let mut result = HashMap::new();
-    let key_state = [0u8; 256];
-
-    for &(name, code) in DISPLAY_CODES {
-        let Some(scan) = code_to_scancode(&code) else {
-            continue;
-        };
-        // SAFETY: MAPVK_VSC_TO_VK_EX (3) is valid; `scan` is a known IBM PC AT
-        // Set 1 code; `layout` is an HKL returned by GetKeyboardLayout/GetKeyboardLayoutList.
-        let vk = unsafe { MapVirtualKeyExW(scan as u32, MAP_VIRTUAL_KEY_TYPE(3), layout) };
-        if vk == 0 {
-            continue;
-        }
-
-        let mut buf = [0u16; 4];
-        // SAFETY: `vk` is a non-zero VK code from MapVirtualKeyExW; `scan` is
-        // the matching scan code; `key_state` is an all-zeros 256-byte array
-        // (no modifiers held); `buf` is a writable 4-element UTF-16 output buffer;
-        // `layout` is a valid HKL. ToUnicodeEx modifies internal keyboard state —
-        // the dead-key flush below restores it.
-        let ret = unsafe { ToUnicodeEx(vk, scan as u32, &key_state, &mut buf, 0, layout) };
-
-        if ret == -1 {
-            // Dead key — extract the combining character, then flush keyboard buffer
-            // (VS Code technique: press VK_DECIMAL to consume dead key state)
-            if buf[0] != 0 {
-                let ch = String::from_utf16_lossy(&buf[..1]);
-                result.insert(name.to_string(), ch);
-            }
-            let mut flush = [0u16; 4];
-            // SAFETY: VK_DECIMAL (0x6E) with scan 0x53 is used to consume the
-            // dead-key state left by the previous ToUnicodeEx call; `key_state`
-            // is all-zeros; `flush` is a valid output buffer. This is the
-            // standard VS Code technique for flushing dead-key state.
-            unsafe {
-                ToUnicodeEx(0x6E, 0x53, &key_state, &mut flush, 0, layout);
-            }
-        } else if ret > 0 {
-            let ch = String::from_utf16_lossy(&buf[..ret as usize]);
-            if !ch.is_empty() && ch.chars().next().is_some_and(|c| !c.is_control()) {
-                result.insert(name.to_string(), ch);
-            }
-        }
-    }
-
-    result
-}
-
 /// Pre-warm the label cache for ALL installed keyboard layouts at startup.
 /// Called once during app init so that runtime layout switching is instant.
 pub fn warm_label_cache() {
@@ -976,55 +1108,34 @@ pub fn warm_label_cache() {
             GetKeyboardLayoutList(Some(&mut layouts));
         }
 
-        let mut cache = LABEL_CACHE.lock().unwrap_or_else(|e| e.into_inner());
-        for layout in &layouts {
+        for layout in layouts {
             let hkl = layout.0 as isize;
-            if cache.contains_key(&hkl) {
-                continue;
-            }
-            let labels = compute_labels_for_layout(*layout);
+            let keys = layout::get(hkl);
             info!(
                 hkl = format!("0x{:08X}", hkl),
-                keys = labels.len(),
+                keys = keys.labels.len(),
                 "pre-cached key labels for layout"
             );
-            cache.insert(hkl, labels);
         }
     }
 }
 
-/// Returns display characters for all known key codes on the current keyboard layout.
-/// Reads `CURRENT_HKL` (set by the hotkey timer thread which polls the foreground
-/// window every 250ms) instead of calling `GetForegroundWindow()` directly — the
-/// command thread's query returns stale data when Beetroot itself is focused.
-/// Results are cached per HKL — safe to call frequently.
-pub fn get_layout_key_labels() -> HashMap<String, String> {
+fn current_layout() -> isize {
     let hkl = CURRENT_HKL.load(Ordering::Relaxed);
-    if hkl == 0 {
-        // Timer hasn't fired yet — return empty, first tick is <250ms away
-        return HashMap::new();
-    }
-
-    if let Ok(cache) = LABEL_CACHE.lock() {
-        if let Some(labels) = cache.get(&hkl) {
-            return labels.clone();
-        }
-    }
-
-    // HKL not in cache (layout added after startup) — compute via ToUnicodeEx
     #[cfg(target_os = "windows")]
-    {
-        use windows::Win32::UI::Input::KeyboardAndMouse::HKL;
-        let layout = HKL(hkl as *mut _);
-        let result = compute_labels_for_layout(layout);
-        if let Ok(mut cache) = LABEL_CACHE.lock() {
-            cache.insert(hkl, result.clone());
-        }
-        result
+    if hkl == 0 {
+        // SAFETY: focus can arrive before the first layout timer tick.
+        return unsafe { get_active_keyboard_layout() }.0 as isize;
     }
+    hkl
+}
 
-    #[cfg(not(target_os = "windows"))]
-    HashMap::new()
+pub fn get_layout_key_labels() -> HashMap<String, String> {
+    layout::get(current_layout()).labels.clone()
+}
+
+pub(crate) fn get_search_keys() -> SearchKeys {
+    layout::get(current_layout()).search.clone()
 }
 
 /// Parse modifier string flags into Windows API modifier bitmask.
@@ -1046,36 +1157,188 @@ pub fn parse_modifiers_to_win(modifiers: keyboard_types::Modifiers) -> u32 {
 }
 
 // ---------------------------------------------------------------------------
-// Dispatch modifier-less nav key from keyboard hook (WM_NAV_KEY)
+// Dispatch popup keys from keyboard hook (WM_NAV_KEY)
 // ---------------------------------------------------------------------------
 
 /// Queue intercepted navigation on the main thread with its no-focus generation.
 fn dispatch_nav_vk(app_handle: &AppHandle, vk: u32, generation: u64) {
-    dispatch_nav_attempt(app_handle, vk, generation, true);
+    dispatch_nav_attempt(app_handle, vk, generation, NavAttempt::First);
 }
 
-pub(crate) fn retry_no_focus_navigation(app: AppHandle, vk: u32, generation: u64) {
+enum NavAttempt {
+    First,
+    Retry(Option<String>),
+}
+
+pub(crate) fn retry_no_focus_navigation(
+    app: AppHandle,
+    vk: u32,
+    generation: u64,
+    text: Option<String>,
+) {
     tauri::async_runtime::spawn_blocking(move || {
         std::thread::sleep(std::time::Duration::from_millis(150));
-        dispatch_nav_attempt(&app, vk, generation, false);
+        dispatch_nav_attempt(&app, vk, generation, NavAttempt::Retry(text));
     });
 }
 
-fn dispatch_nav_attempt(app_handle: &AppHandle, vk: u32, generation: u64, allow_retry: bool) {
+fn cancel_action(vk: u32, generation: u64) {
+    if vk == crate::keyboard_hook::vk::RETURN {
+        crate::keyboard_hook::finish_enter(generation);
+    } else if crate::keyboard_hook::shortcut_action(vk) == Some("delete") {
+        crate::keyboard_hook::finish_delete(generation);
+    }
+}
+
+fn dispatch_nav_attempt(app_handle: &AppHandle, vk: u32, generation: u64, attempt: NavAttempt) {
     let app = app_handle.clone();
-    let _ = app_handle.run_on_main_thread(move || {
+    let queued = app_handle.run_on_main_thread(move || {
+        let active = crate::keyboard_hook::active();
+        if !active {
+            cancel_action(vk, generation);
+        }
         crate::keyboard_hook::dispatch_navigation_if_current(
             generation,
             crate::NOFOCUS_GENERATION.load(std::sync::atomic::Ordering::SeqCst),
-            crate::NO_FOCUS_ACTIVE.load(std::sync::atomic::Ordering::SeqCst),
-            || dispatch_current_nav_vk(&app, vk, generation, allow_retry),
+            active,
+            || {
+                dispatch_current_nav_vk(&app, vk, generation, attempt);
+            },
         );
     });
+    if queued.is_err() {
+        cancel_action(vk, generation);
+    }
 }
 
-fn dispatch_current_nav_vk(app_handle: &AppHandle, vk: u32, generation: u64, allow_retry: bool) {
+#[derive(Debug, PartialEq)]
+enum Navigation {
+    Action,
+    Search(String),
+    Consumed,
+}
+
+// Retries must never touch a subsequent key's pending accent, even for Space.
+fn resolve_navigation(
+    vk: u32,
+    attempt: NavAttempt,
+    first: impl FnOnce() -> Navigation,
+) -> Navigation {
+    use crate::keyboard_hook::{vk, SEARCH_KEY};
+    match attempt {
+        NavAttempt::First => first(),
+        NavAttempt::Retry(Some(text)) if vk & SEARCH_KEY != 0 || vk == vk::SPACE => {
+            Navigation::Search(text)
+        }
+        NavAttempt::Retry(_) => Navigation::Action,
+    }
+}
+
+// The UI thread resolves keys. Overlay IPC can also invalidate the pending
+// accent, including when the overlay closes without another keystroke.
+#[derive(Default)]
+struct SearchAccent {
+    pending: Option<(u64, isize, String)>,
+    blocked: Option<u64>,
+}
+
+static ACCENT: std::sync::LazyLock<parking_lot::Mutex<SearchAccent>> =
+    std::sync::LazyLock::new(Default::default);
+
+pub(crate) fn set_search_blocked(generation: Option<u64>, blocked: bool) {
+    let mut accent = ACCENT.lock();
+    let current = crate::NOFOCUS_GENERATION.load(Ordering::SeqCst);
+    if generation.is_none_or(|id| id == current) {
+        accent.block(current, blocked);
+    }
+}
+
+impl SearchAccent {
+    fn block(&mut self, generation: u64, blocked: bool) {
+        self.blocked = blocked.then_some(generation);
+        if blocked {
+            self.pending = None;
+        }
+    }
+
+    #[cfg(any(test, target_os = "windows"))]
+    fn resolve(
+        &mut self,
+        generation: u64,
+        hkl: isize,
+        code: u32,
+        translate: impl FnOnce() -> Option<(String, bool)>,
+        keys: impl FnOnce() -> std::sync::Arc<layout::Layout>,
+    ) -> Navigation {
+        use crate::keyboard_hook::{vk, SEARCH_KEY};
+        let pending = self
+            .pending
+            .take()
+            .filter(|(id, layout, _)| (*id, *layout) == (generation, hkl))
+            .map(|(_, _, accent)| accent);
+        let (text, dead) = if code == vk::SPACE && pending.is_some() {
+            (" ".into(), false)
+        } else if code & SEARCH_KEY == 0 {
+            return Navigation::Action;
+        } else if self.blocked == Some(generation) {
+            return Navigation::Consumed;
+        } else if let Some(key) = translate() {
+            key
+        } else {
+            return Navigation::Consumed;
+        };
+        if dead {
+            self.pending = Some((generation, hkl, text));
+            return pending.map_or(Navigation::Consumed, Navigation::Search);
+        }
+        let Some(accent) = pending else {
+            return Navigation::Search(text);
+        };
+        let composed = keys()
+            .search
+            .pairs
+            .get(&accent)
+            .and_then(|pairs| pairs.get(&text))
+            .cloned();
+        Navigation::Search(composed.unwrap_or_else(|| {
+            if text == " " {
+                accent
+            } else {
+                format!("{accent}{text}")
+            }
+        }))
+    }
+}
+
+#[cfg(target_os = "windows")]
+fn first_navigation(code: u32, generation: u64) -> Navigation {
+    use crate::keyboard_hook::{vk, SEARCH_KEY};
+    use windows::Win32::UI::Input::KeyboardAndMouse::{GetKeyState, VK_CAPITAL};
+    let hkl = if code & SEARCH_KEY != 0 || code == vk::SPACE {
+        // SAFETY: query the layout of the foreground thread.
+        unsafe { get_active_keyboard_layout() }.0 as isize
+    } else {
+        0
+    };
+    ACCENT.lock().resolve(
+        generation,
+        hkl,
+        code,
+        || {
+            // SAFETY: GetKeyState only reads the Caps Lock toggle.
+            let caps = unsafe { GetKeyState(VK_CAPITAL.0 as i32) } & 1 != 0;
+            layout::translate(hkl, code, caps, false)
+        },
+        || layout::get(hkl),
+    )
+}
+
+fn dispatch_current_nav_vk(app_handle: &AppHandle, vk: u32, generation: u64, attempt: NavAttempt) {
+    use crate::keyboard_hook::vk;
     const VK_UP: u32 = 0x26;
     const VK_DOWN: u32 = 0x28;
+    const VK_LEFT: u32 = 0x25;
+    const VK_RIGHT: u32 = 0x27;
     const VK_HOME: u32 = 0x24;
     const VK_END: u32 = 0x23;
     const VK_PRIOR: u32 = 0x21;
@@ -1085,49 +1348,143 @@ fn dispatch_current_nav_vk(app_handle: &AppHandle, vk: u32, generation: u64, all
     const VK_ESCAPE: u32 = 0x1B;
 
     let Some(win) = app_handle.get_webview_window("main") else {
+        cancel_action(vk, generation);
         return;
     };
 
-    match vk {
-        VK_ESCAPE => {
-            window::hide_and_clear_state(&win);
+    const VK_TAB: u32 = 0x09;
+    const VK_SHIFT_TAB: u32 = VK_TAB | crate::keyboard_hook::SHIFT_FLAG;
+
+    // eval() bypasses Tauri's event system which fails to deliver events
+    // to WebView without focus. Direct JS execution via eval() is reliable
+    // regardless of window focus state.
+    // Held state is transient. A retry could arrive after release.
+    if matches!(
+        vk,
+        crate::keyboard_hook::CTRL_ALONE | crate::keyboard_hook::CTRL_CANCEL
+    ) {
+        let held = vk == crate::keyboard_hook::CTRL_ALONE;
+        if let Err(e) = win.eval(format!(
+            "if (window.__beetrootPopup === {generation}) window.__beetrootCtrlHeld?.({held})"
+        )) {
+            warn!("eval failed: {e}");
         }
-        _ => {
-            // eval() bypasses Tauri's event system which fails to deliver events
-            // to WebView without focus. Direct JS execution via eval() is reliable
-            // regardless of window focus state.
-            let (handler, action) = match vk {
-                VK_DOWN => ("__beetrootNav", "down"),
-                VK_UP => ("__beetrootNav", "up"),
-                VK_HOME => ("__beetrootNav", "home"),
-                VK_END => ("__beetrootNav", "end"),
-                VK_PRIOR => ("__beetrootNav", "pageup"),
-                VK_NEXT => ("__beetrootNav", "pagedown"),
-                VK_SPACE => ("__beetrootAction", "space"),
-                VK_RETURN => ("__beetrootAction", "enter"),
-                _ => return,
-            };
-            let guarded_js = format!(
-                "{}\ndispatchNoFocusNavigation('{handler}', '{action}', {vk}, {generation}, {allow_retry});",
-                include_str!("navigation-dispatch.js")
-            );
-            if let Err(e) = win.eval(&guarded_js) {
-                warn!("eval failed: {e}");
+        return;
+    }
+    let allow_retry = matches!(attempt, NavAttempt::First);
+    let navigation = resolve_navigation(vk, attempt, || {
+        #[cfg(target_os = "windows")]
+        return first_navigation(vk, generation);
+        #[cfg(not(target_os = "windows"))]
+        Navigation::Action
+    });
+    let search;
+    let (handler, action) = match navigation {
+        Navigation::Consumed => return,
+        Navigation::Search(text) => {
+            search = format!("search:{text}");
+            ("__beetrootAction", search.as_str())
+        }
+        Navigation::Action => match vk {
+            vk::Z if !crate::keyboard_hook::can_undo() => return,
+            vk::Z => ("__beetrootAction", "undo"),
+            vk::F10 | vk::APPS => ("__beetrootNav", "context-menu"),
+            vk::ADD => ("__beetrootNav", "zoom-in"),
+            vk::SUBTRACT => ("__beetrootNav", "zoom-out"),
+            vk::NUMPAD0 => ("__beetrootNav", "zoom-fit"),
+            VK_DOWN => ("__beetrootNav", "down"),
+            VK_UP => ("__beetrootNav", "up"),
+            VK_LEFT => ("__beetrootNav", "left"),
+            VK_RIGHT => ("__beetrootNav", "right"),
+            VK_HOME => ("__beetrootNav", "home"),
+            VK_END => ("__beetrootNav", "end"),
+            VK_PRIOR => ("__beetrootNav", "pageup"),
+            VK_NEXT => ("__beetrootNav", "pagedown"),
+            VK_SPACE => ("__beetrootAction", "space"),
+            VK_RETURN => ("__beetrootAction", "enter"),
+            // The page closes its topmost layer (menu, dialog, preview, Settings) and hides
+            // the window only when nothing is open; the script falls back to hiding when the
+            // page cannot take the key.
+            VK_ESCAPE => ("__beetrootAction", "escape"),
+            // The page takes focus into the topmost layer.
+            VK_TAB => ("__beetrootAction", "tab"),
+            VK_SHIFT_TAB => ("__beetrootAction", "shift-tab"),
+            _ => {
+                let Some(action) = crate::keyboard_hook::shortcut_action(vk) else {
+                    return;
+                };
+                ("__beetrootAction", action)
             }
+        },
+    };
+    let escape = if vk == VK_ESCAPE {
+        crate::keyboard_hook::expect_escape(generation)
+    } else {
+        0
+    };
+    // A search character may itself be a quote or a backslash.
+    let action = serde_json::to_string(action).unwrap();
+    let guarded_js = format!(
+        "{}\ndispatchNoFocusNavigation('{handler}', {action}, {vk}, {generation}, {allow_retry}, {escape});",
+        include_str!("navigation-dispatch.js")
+    );
+    if let Err(e) = win.eval(&guarded_js) {
+        warn!("eval failed: {e}");
+        if vk == VK_ESCAPE {
+            window::hide_and_clear_state(&win);
+        } else {
+            cancel_action(vk, generation);
         }
     }
 }
 
-/// Hide the no-focus window when a click lands outside it. Runs on the hotkey
-/// thread — moved out of the mouse hook callback to keep the hook fast.
 #[cfg(target_os = "windows")]
-fn handle_click_outside(app: &tauri::AppHandle, x: i32, y: i32) {
+fn dismiss_unattended_popup(app: &AppHandle) {
+    let generation = crate::NOFOCUS_GENERATION.load(Ordering::SeqCst);
+    let handle = app.clone();
+    let _ = app.run_on_main_thread(move || {
+        if generation == crate::NOFOCUS_GENERATION.load(Ordering::SeqCst)
+            && crate::NO_FOCUS_ACTIVE.load(Ordering::SeqCst)
+            && crate::WINDOW_VISIBLE.load(Ordering::SeqCst)
+            && crate::keyboard_hook::unattended()
+        {
+            if let Some(win) = handle.get_webview_window("main") {
+                window::hide_and_clear_state(&win);
+            }
+        }
+    });
+}
+
+#[cfg(any(test, target_os = "windows"))]
+fn current_click(posted: u64, current: u64, active: bool, visible: bool) -> bool {
+    posted == current && active && visible
+}
+
+#[test]
+fn outside_click_requires_the_same_visible_popup() {
+    assert!(current_click(1, 1, true, true));
+    assert!(!current_click(1, 2, true, true));
+    assert!(!current_click(1, 1, false, true));
+    assert!(!current_click(1, 1, true, false));
+}
+
+#[cfg(target_os = "windows")]
+fn handle_click_outside(app: &AppHandle, x: i32, y: i32, generation: u64, left_click: bool) {
     use windows::Win32::Foundation::RECT;
     use windows::Win32::UI::WindowsAndMessaging::GetWindowRect;
-    if !crate::NO_FOCUS_ACTIVE.load(std::sync::atomic::Ordering::SeqCst) {
-        return; // state changed between post and handle
-    }
-    if let Some(win) = app.get_webview_window("main") {
+    let handle = app.clone();
+    let _ = app.run_on_main_thread(move || {
+        if !current_click(
+            generation,
+            crate::NOFOCUS_GENERATION.load(Ordering::SeqCst),
+            crate::NO_FOCUS_ACTIVE.load(Ordering::SeqCst),
+            crate::WINDOW_VISIBLE.load(Ordering::SeqCst),
+        ) {
+            return;
+        }
+        let Some(win) = handle.get_webview_window("main") else {
+            return;
+        };
         let inside = crate::window::get_hwnd(&win)
             .map(|hwnd| {
                 let mut rect = RECT::default();
@@ -1136,135 +1493,153 @@ fn handle_click_outside(app: &tauri::AppHandle, x: i32, y: i32) {
                 ok && x >= rect.left && x < rect.right && y >= rect.top && y < rect.bottom
             })
             .unwrap_or(false);
-        if !inside {
+        if inside {
+            return;
+        }
+        // The tray toggles on left-button release. Hiding on press would reopen it.
+        let tray_toggle = left_click
+            && handle
+                .tray_by_id("tray")
+                .and_then(|t| t.rect().ok().flatten())
+                .is_some_and(|rect| {
+                    let pos = rect.position.to_physical::<i32>(1.0);
+                    let size = rect.size.to_physical::<u32>(1.0);
+                    (x.wrapping_sub(pos.x) as u32) < size.width
+                        && (y.wrapping_sub(pos.y) as u32) < size.height
+                });
+        if !tray_toggle {
             crate::window::hide_and_clear_state(&win);
         }
-    }
-}
-
-// ---------------------------------------------------------------------------
-// Navigation hotkeys for no-focus mode (modifier combos via RegisterHotKey)
-// ---------------------------------------------------------------------------
-
-mod nav_id {
-    // IDs 100-108 removed: modifier-less keys (arrows, Space, Enter, Escape)
-    // are handled by WH_KEYBOARD_LL in keyboard_hook.rs, not RegisterHotKey.
-    pub const ALT_DELETE: i32 = 110;
-    pub const ALT_S: i32 = 111;
-    pub const ALT_P: i32 = 112;
-    pub const ALT_F: i32 = 113;
-    pub const ALT_T: i32 = 114;
-    pub const CTRL_C: i32 = 115;
-    pub const CTRL_1: i32 = 120; // 120-128 for Ctrl+1 through Ctrl+9
-}
-
-const MOD_NOREPEAT: u32 = 0x4000;
-
-/// Register a raw VK hotkey. Returns true on success.
-#[cfg(target_os = "windows")]
-fn register_raw_vk(id: i32, modifiers: u32, vk: u32, label: &str) -> bool {
-    use windows::Win32::UI::Input::KeyboardAndMouse::{RegisterHotKey, HOT_KEY_MODIFIERS};
-    // SAFETY: RegisterHotKey with hwnd=None registers a thread-level hotkey;
-    // `id`, `modifiers`, and `vk` are plain integers validated by the caller.
-    let ok = unsafe { RegisterHotKey(None, id, HOT_KEY_MODIFIERS(modifiers), vk) };
-    if ok.is_err() {
-        warn!("RegisterHotKey FAILED: {label} (id={id}, mod=0x{modifiers:04x}, vk=0x{vk:02x})");
-        false
-    } else {
-        info!("RegisterHotKey OK: {label} (id={id})");
-        true
-    }
-}
-
-/// Register all navigation hotkeys on the current (hotkey) thread.
-#[cfg(target_os = "windows")]
-fn register_nav_hotkeys() {
-    // Modifier-less keys (arrows, Space, Enter, Escape) are handled by
-    // WH_KEYBOARD_LL in keyboard_hook.rs — RegisterHotKey doesn't work
-    // without modifiers on Win11.
-
-    // Alt+key
-    register_raw_vk(nav_id::ALT_DELETE, MOD_ALT | MOD_NOREPEAT, 0x2E, "Alt+Del");
-    register_raw_vk(nav_id::ALT_S, MOD_ALT | MOD_NOREPEAT, 0x53, "Alt+S");
-    register_raw_vk(nav_id::ALT_P, MOD_ALT | MOD_NOREPEAT, 0x50, "Alt+P");
-    register_raw_vk(nav_id::ALT_F, MOD_ALT | MOD_NOREPEAT, 0x46, "Alt+F");
-    register_raw_vk(nav_id::ALT_T, MOD_ALT | MOD_NOREPEAT, 0x54, "Alt+T");
-    // Ctrl+C
-    register_raw_vk(nav_id::CTRL_C, MOD_CONTROL | MOD_NOREPEAT, 0x43, "Ctrl+C");
-    // Ctrl+1..9
-    for i in 0..9i32 {
-        register_raw_vk(
-            nav_id::CTRL_1 + i,
-            MOD_CONTROL | MOD_NOREPEAT,
-            0x31 + i as u32,
-            &format!("Ctrl+{}", i + 1),
-        );
-    }
-    info!("nav hotkeys registered");
-}
-
-/// Unregister all navigation hotkeys.
-#[cfg(target_os = "windows")]
-fn unregister_nav_hotkeys() {
-    for id in [
-        nav_id::ALT_DELETE,
-        nav_id::ALT_S,
-        nav_id::ALT_P,
-        nav_id::ALT_F,
-        nav_id::ALT_T,
-        nav_id::CTRL_C,
-    ] {
-        unregister_hotkey_win(id);
-    }
-    for i in 0..9i32 {
-        unregister_hotkey_win(nav_id::CTRL_1 + i);
-    }
-    info!("nav hotkeys unregistered");
-}
-
-#[cfg(not(target_os = "windows"))]
-fn register_nav_hotkeys() {}
-#[cfg(not(target_os = "windows"))]
-fn unregister_nav_hotkeys() {}
-
-/// Dispatch a navigation hotkey to the frontend via eval().
-/// Uses win.eval() instead of app_handle.emit() because Tauri's event system
-/// doesn't reliably deliver events to the WebView when the window has no focus.
-fn dispatch_nav_hotkey(app_handle: &AppHandle, id: i32) {
-    let Some(win) = app_handle.get_webview_window("main") else {
-        return;
-    };
-
-    match id {
-        nav_id::ALT_DELETE => eval_action(&win, "delete"),
-        nav_id::ALT_S => eval_action(&win, "star"),
-        nav_id::ALT_P => eval_action(&win, "pin"),
-        nav_id::ALT_F => eval_action(&win, "follow"),
-        nav_id::ALT_T => eval_action(&win, "transform"),
-        nav_id::CTRL_C => eval_action(&win, "copy"),
-        k if (nav_id::CTRL_1..=nav_id::CTRL_1 + 8).contains(&k) => {
-            let digit = k - nav_id::CTRL_1;
-            eval_action(&win, &format!("quick-select-{digit}"));
-        }
-        _ => {}
-    }
-}
-
-/// Call window.__beetrootAction(action) via eval.
-/// Wraps in try/catch with retry — on first show after startup,
-/// React useEffect may not have defined __beetrootAction yet.
-fn eval_action(win: &tauri::WebviewWindow, action: &str) {
-    let call = format!("window.__beetrootAction('{action}')");
-    if let Err(e) = win.eval(format!(
-        "try {{ {call} }} catch(_) {{ setTimeout(() => {{ try {{ {call} }} catch(_) {{}} }}, 150) }}"
-    )) {
-        warn!("eval_action failed: {e}");
-    }
+    });
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn search_uses_only_layout_pairs_and_never_crosses_shows_or_layouts() {
+        use crate::keyboard_hook::{vk, SEARCH_KEY};
+        use Navigation::{Action, Consumed, Search};
+        let mut accent = SearchAccent::default();
+        let mut keys = layout::Layout::default();
+        for (dead, letter, result) in [
+            ("^", "e", "ê"),
+            ("´", "e", "é"),
+            ("`", "a", "à"),
+            ("¨", "e", "ë"),
+            ("~", "a", "ą"),
+            ("~", "l", "ł"),
+            ("~", "n", "ń"),
+            ("'", "c", "ç"),
+            ("\"", "u", "ü"),
+        ] {
+            keys.search
+                .pairs
+                .entry(dead.into())
+                .or_default()
+                .insert(letter.into(), result.into());
+        }
+        let keys = std::sync::Arc::new(keys);
+        let mut type_key = |id, hkl, text: &str, dead| {
+            accent.resolve(
+                id,
+                hkl,
+                if text == " " { vk::SPACE } else { SEARCH_KEY },
+                || Some((text.into(), dead)),
+                || keys.clone(),
+            )
+        };
+        for (dead, pairs) in &keys.search.pairs {
+            for (letter, result) in pairs {
+                assert_eq!(type_key(1, 1, dead, true), Consumed);
+                assert_eq!(type_key(1, 1, letter, false), Search(result.clone()));
+                assert_eq!(type_key(1, 1, letter, false), Search(letter.clone()));
+                assert_eq!(type_key(1, 1, dead, true), Consumed);
+                assert_eq!(type_key(1, 1, " ", false), Search(dead.clone()));
+            }
+        }
+        assert_eq!(type_key(1, 1, "^", true), Consumed);
+        assert_eq!(type_key(1, 1, "s", false), Search("^s".into()));
+        assert_eq!(type_key(1, 1, "^", true), Consumed);
+        assert_eq!(type_key(2, 1, "e", false), Search("e".into()));
+        assert_eq!(type_key(2, 1, "^", true), Consumed);
+        assert_eq!(type_key(2, 2, " ", false), Action);
+    }
+
+    #[test]
+    fn non_text_keys_and_blocked_search_cancel_the_accent() {
+        use crate::keyboard_hook::{vk, CLEAR_ACCENT, SEARCH_KEY};
+        use Navigation::{Action, Consumed, Search};
+        let mut accent = SearchAccent::default();
+        let press = |state: &mut SearchAccent, code, text: &str| {
+            state.resolve(7, 1, code, || Some((text.into(), text == "^")), || panic!())
+        };
+        for action in [
+            vk::LEFT,
+            vk::DOWN,
+            vk::ESCAPE,
+            vk::RETURN,
+            vk::TAB,
+            0x2e,
+            CLEAR_ACCENT,
+        ] {
+            assert_eq!(press(&mut accent, SEARCH_KEY, "^"), Consumed);
+            assert_eq!(press(&mut accent, action, ""), Action);
+            assert_eq!(press(&mut accent, vk::SPACE, ""), Action);
+            assert_eq!(press(&mut accent, SEARCH_KEY, "e"), Search("e".into()));
+        }
+        assert_eq!(press(&mut accent, SEARCH_KEY, "^"), Consumed);
+        accent.block(7, true);
+        assert_eq!(press(&mut accent, vk::SPACE, ""), Action);
+        assert_eq!(press(&mut accent, SEARCH_KEY, "^"), Consumed);
+        accent.block(7, false);
+        assert_eq!(press(&mut accent, SEARCH_KEY, "e"), Search("e".into()));
+    }
+
+    #[test]
+    fn retry_reuses_composed_text_without_reading_the_keyboard() {
+        use crate::keyboard_hook::{vk, SEARCH_KEY};
+        for (code, text) in [(SEARCH_KEY | 0x45, "ê"), (vk::SPACE, "^")] {
+            let result =
+                resolve_navigation(code, NavAttempt::Retry(Some(text.into())), || panic!());
+            assert_eq!(result, Navigation::Search(text.into()));
+        }
+        assert_eq!(
+            resolve_navigation(vk::SPACE, NavAttempt::Retry(None), || panic!()),
+            Navigation::Action
+        );
+    }
+
+    #[test]
+    fn layout_switch_preserves_saved_undo_conflicts_but_rejects_new_assignments() {
+        // Same physical KeyZ on German (Y), then US (Z), then German again.
+        for vk in [0x59, 0x5a, 0x59] {
+            assert_eq!(
+                check_undo(MOD_CONTROL, vk, Registration::Assign, "main").is_ok(),
+                vk != 0x5a
+            );
+            assert!(check_undo(MOD_CONTROL, vk, Registration::Saved, "main").is_ok());
+            assert!(check_undo(MOD_CONTROL | MOD_SHIFT, vk, Registration::Assign, "main").is_ok());
+        }
+    }
+
+    #[test]
+    fn japanese_mode_keys_follow_only_the_default_main_chord() {
+        let aliases = |primary| {
+            ime_aliases(ID_MAIN_PRIMARY, MOD_CONTROL, Code::Backquote, primary).collect::<Vec<_>>()
+        };
+        assert_eq!(aliases(0xc0), [(ID_IME_OFF, 0xf3), (ID_IME_ON, 0xf4)]);
+        assert_eq!(aliases(0xf3), [(ID_IME_ON, 0xf4)]);
+        assert_eq!(aliases(0xf4), [(ID_IME_OFF, 0xf3)]);
+        for (id, mods, code) in [
+            (ID_MAIN_PRIMARY, MOD_ALT, Code::Backquote),
+            (ID_MAIN_PRIMARY, MOD_CONTROL, Code::KeyA),
+            (ID_PLAIN_PRIMARY, MOD_CONTROL, Code::Backquote),
+        ] {
+            assert_eq!(ime_aliases(id, mods, code, 0xc0).next(), None);
+        }
+    }
 
     #[test]
     fn scancode_letters() {

@@ -10,7 +10,9 @@
 use crate::commands::ClipboardItem;
 use serde::Serialize;
 use std::collections::HashMap;
-use unicode_normalization::char::{canonical_combining_class, decompose_canonical};
+use unicode_normalization::char::{
+    canonical_combining_class, decompose_canonical, decompose_compatible,
+};
 use unicode_normalization::UnicodeNormalization;
 
 // ---------------------------------------------------------------------------
@@ -24,6 +26,7 @@ pub struct SearchResponse {
     pub filter_counts: FilterCounts,
     pub app_counts: HashMap<String, i64>,
     pub app_last_used: HashMap<String, String>,
+    pub tag_counts: HashMap<String, i64>,
     pub regex_error: bool,
 }
 
@@ -31,6 +34,10 @@ pub struct SearchResponse {
 pub struct SearchResultItem {
     #[serde(flatten)]
     pub item: ClipboardItem,
+    /// Only the remainder of the bounded search projection. The renderer
+    /// checks credentials across the display cutoff before discarding this.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub mask_context: Option<String>,
     pub matches: Vec<FieldMatch>,
 }
 
@@ -38,6 +45,17 @@ pub struct SearchResultItem {
 pub struct FieldMatch {
     pub field: String,
     pub indices: Vec<[usize; 2]>,
+    /// A late match is relative to this window, never to the text used for actions.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub excerpt: Option<MatchExcerpt>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct MatchExcerpt {
+    pub text: String,
+    // Masking needs context at both edges. Neither guard is displayed.
+    pub before: String,
+    pub after: String,
 }
 
 #[derive(Debug, Serialize)]
@@ -62,7 +80,7 @@ struct ScoredHit {
 struct Field {
     key: &'static str,
     original_chars: Vec<char>,
-    /// Lowercase + accent-stripped + whitespace-normalized chars for comparison.
+    /// Lowercase, width-folded, accent-stripped and whitespace-normalized chars.
     normalized_chars: Vec<char>,
     /// Original inclusive character span for each normalized character.
     positions: Vec<[usize; 2]>,
@@ -89,11 +107,14 @@ impl Field {
 // Unicode helpers — all work with char indices (not byte offsets)
 // ---------------------------------------------------------------------------
 
-/// Strip diacritical marks via NFD decomposition.
-/// "café" → "cafe", "über" → "uber", "niño" → "nino".
-/// Decomposition can expand or remove characters; callers must map offsets.
-fn strip_diacritics(s: &str) -> String {
-    s.nfd().filter(|c| !is_search_diacritic(*c)).collect()
+/// Full-width ASCII and half-width katakana each map to one scalar, including
+/// ﾞ and ﾟ which become combining marks. NFD then makes ガ and ｶﾞ comparable
+/// while preserving the original positions of both parts of ｶﾞ.
+fn fold_width(mut c: char) -> char {
+    if matches!(c, '\u{ff01}'..='\u{ff5e}' | '\u{ff61}'..='\u{ff9f}') {
+        decompose_compatible(c, |d| c = d);
+    }
+    c
 }
 
 fn is_search_diacritic(c: char) -> bool {
@@ -106,13 +127,13 @@ fn is_search_diacritic(c: char) -> bool {
     )
 }
 
-/// Normalize text for search: lowercase + strip diacritics + normalize whitespace.
+/// Keep query normalization in sync with the position-preserving field path.
 fn normalize_for_search(s: &str) -> String {
-    let lower = s.to_lowercase();
-    let stripped = strip_diacritics(&lower);
-    // Normalize all Unicode whitespace to regular space
-    stripped
+    s.to_lowercase()
         .chars()
+        .map(fold_width)
+        .nfd()
+        .filter(|c| !is_search_diacritic(*c))
         .map(|c| if c.is_whitespace() { ' ' } else { c })
         .collect()
 }
@@ -125,7 +146,7 @@ fn normalized_with_positions(s: &str) -> (Vec<char>, Vec<[usize; 2]>, Vec<bool>)
     for (idx, original) in s.chars().enumerate() {
         let previous_retained = last_retained;
         for c in lower_chars.by_ref().take(original.to_lowercase().count()) {
-            decompose_canonical(c, |d| {
+            decompose_canonical(fold_width(c), |d| {
                 let first_output = last_retained == previous_retained;
                 if !is_search_diacritic(d) {
                     last_retained = Some(decomposed.len());
@@ -269,7 +290,7 @@ fn collect_fields(item: &ClipboardItem, keys: &[&'static str]) -> Vec<Field> {
     let mut fields = Vec::new();
     for &key in keys {
         let value = match key {
-            "content" => Some(item.content.as_str()),
+            "content" => searchable_content(item),
             "note" => item.note.as_deref(),
             "source_app" => item.source_app.as_deref(),
             "source_title" => item.source_title.as_deref(),
@@ -293,6 +314,34 @@ fn collect_fields(item: &ClipboardItem, keys: &[&'static str]) -> Vec<Field> {
     fields
 }
 
+/// Image rows keep their hash in `content`; matching it would list images for "cafe".
+fn searchable_content(item: &ClipboardItem) -> Option<&str> {
+    (item.content_type != "image").then_some(item.content.as_str())
+}
+
+/// Byte to char offsets for ascending positions, counting each char only once.
+struct CharOffset<'a> {
+    text: &'a str,
+    byte: usize,
+    char: usize,
+}
+
+impl<'a> CharOffset<'a> {
+    fn new(text: &'a str) -> Self {
+        Self {
+            text,
+            byte: 0,
+            char: 0,
+        }
+    }
+
+    fn at(&mut self, byte: usize) -> usize {
+        self.char += self.text[self.byte..byte].chars().count();
+        self.byte = byte;
+        self.char
+    }
+}
+
 // ---------------------------------------------------------------------------
 // Phase 1: Contiguous substring
 // ---------------------------------------------------------------------------
@@ -307,13 +356,14 @@ fn contiguous_search(
         let fields = collect_fields(item, keys);
         let mut item_matches = Vec::new();
         for field in &fields {
-            // Search in normalized text (accent-folded, whitespace-normalized)
+            // Search in normalized text and map the result back to original characters.
             let indices = field.original_ranges(find_all_substring_chars(
                 &field.normalized_chars,
                 query_normalized_chars,
             ));
             if !indices.is_empty() {
                 item_matches.push(FieldMatch {
+                    excerpt: None,
                     field: field.key.to_string(),
                     indices,
                 });
@@ -383,6 +433,7 @@ fn word_start_token_search(
                 field_indices.sort_by_key(|p| p[0]);
                 merge_ranges(&mut field_indices);
                 item_matches.push(FieldMatch {
+                    excerpt: None,
                     field: field.key.to_string(),
                     indices: field_indices,
                 });
@@ -447,7 +498,7 @@ fn fuzzy_search(items: &[ClipboardItem], query: &str) -> Vec<ScoredHit> {
 
     for (idx, item) in items.iter().enumerate() {
         let fields: &[(&'static str, Option<&str>)] = &[
-            ("content", Some(item.content.as_str())),
+            ("content", searchable_content(item)),
             ("note", item.note.as_deref()),
             ("source_app", item.source_app.as_deref()),
             ("source_title", item.source_title.as_deref()),
@@ -457,9 +508,9 @@ fn fuzzy_search(items: &[ClipboardItem], query: &str) -> Vec<ScoredHit> {
                 Some(v) if !v.is_empty() => v,
                 _ => continue,
             };
+            let mut chars = CharOffset::new(text);
             for word in text.split_whitespace() {
-                let byte_start = word.as_ptr() as usize - text.as_ptr() as usize;
-                let word_char_start = text[..byte_start].chars().count();
+                let word_char_start = chars.at(word.as_ptr() as usize - text.as_ptr() as usize);
                 let clean = strip_word_punctuation(word);
                 if clean.is_empty() {
                     continue;
@@ -588,6 +639,7 @@ fn fuzzy_search(items: &[ClipboardItem], query: &str) -> Vec<ScoredHit> {
             merge_ranges(&mut all_indices);
 
             let field_match = FieldMatch {
+                excerpt: None,
                 field: field.to_string(),
                 indices: all_indices,
             };
@@ -622,12 +674,7 @@ fn fuzzy_search(items: &[ClipboardItem], query: &str) -> Vec<ScoredHit> {
 // Regex search
 // ---------------------------------------------------------------------------
 
-fn regex_search(items: &[ClipboardItem], pattern: &str) -> Option<Vec<ScoredHit>> {
-    let re = match regex::Regex::new(&format!("(?i){}", pattern)) {
-        Ok(r) => r,
-        Err(_) => return None,
-    };
-
+fn regex_search(items: &[ClipboardItem], re: &regex::Regex) -> Vec<ScoredHit> {
     let mut results = Vec::new();
     let all_fields: &[&str] = &["content", "note", "source_app", "source_title"];
 
@@ -636,12 +683,7 @@ fn regex_search(items: &[ClipboardItem], pattern: &str) -> Option<Vec<ScoredHit>
 
         for &field_name in all_fields {
             let value = match field_name {
-                "content" => {
-                    if item.content_type == "image" {
-                        continue;
-                    }
-                    Some(item.content.as_str())
-                }
+                "content" => searchable_content(item),
                 "note" => item.note.as_deref(),
                 "source_app" => item.source_app.as_deref(),
                 "source_title" => item.source_title.as_deref(),
@@ -653,8 +695,9 @@ fn regex_search(items: &[ClipboardItem], pattern: &str) -> Option<Vec<ScoredHit>
             };
 
             let mut field_indices: Vec<[usize; 2]> = Vec::new();
+            let mut chars = CharOffset::new(value);
             for m in re.find_iter(value) {
-                let char_start = value[..m.start()].chars().count();
+                let char_start = chars.at(m.start());
                 let match_len = m.as_str().chars().count();
                 if match_len == 0 {
                     continue; // skip zero-length matches (^, a*, b?)
@@ -664,6 +707,7 @@ fn regex_search(items: &[ClipboardItem], pattern: &str) -> Option<Vec<ScoredHit>
             }
             if !field_indices.is_empty() {
                 item_matches.push(FieldMatch {
+                    excerpt: None,
                     field: field_name.to_string(),
                     indices: field_indices,
                 });
@@ -679,7 +723,7 @@ fn regex_search(items: &[ClipboardItem], pattern: &str) -> Option<Vec<ScoredHit>
         }
     }
 
-    Some(results)
+    results
 }
 
 // ---------------------------------------------------------------------------
@@ -689,43 +733,115 @@ fn regex_search(items: &[ClipboardItem], pattern: &str) -> Option<Vec<ScoredHit>
 const PRIMARY_KEYS: &[&str] = &["content", "note"];
 const SECONDARY_KEYS: &[&str] = &["source_app", "source_title"];
 
-/// Run the 5-phase search engine on a slice of items.
-/// Returns (scored results, is_regex_error).
-pub fn run_search(
+const PREVIEW_CHARS: usize = 500;
+const MASK_CONTEXT: usize = 301;
+
+// Capture a bounded window while the matching phase still has the full clip.
+// Keep the prefix for type detection and the independent credential check.
+fn match_excerpt(text: &str, first: usize) -> (usize, MatchExcerpt) {
+    let start = (first - PREVIEW_CHARS / 3).min(text.chars().count().saturating_sub(PREVIEW_CHARS));
+    let before = start.min(MASK_CONTEXT);
+    let mut chars = text.chars().skip(start - before);
+    let excerpt = MatchExcerpt {
+        before: chars.by_ref().take(before).collect(),
+        text: chars.by_ref().take(PREVIEW_CHARS).collect(),
+        after: chars.take(MASK_CONTEXT).collect(),
+    };
+    (start, excerpt)
+}
+
+fn long_field(text: &str) -> bool {
+    text.len() > PREVIEW_CHARS && text.chars().nth(PREVIEW_CHARS).is_some()
+}
+
+// Run each primary phase against one full clip at a time. Retain only highlights
+// visible in its preview, even for regexes matching every character of a large clip.
+fn scan<E>(
     items: &[ClipboardItem],
+    load: &mut impl FnMut(&ClipboardItem) -> Result<Option<ClipboardItem>, E>,
+    phase: impl Fn(&[ClipboardItem]) -> Vec<ScoredHit>,
+) -> Result<Vec<ScoredHit>, E> {
+    let mut hits = Vec::new();
+    for (index, preview) in items.iter().enumerate() {
+        let long_content = long_field(&preview.content);
+        let long_note = preview.note.as_deref().is_some_and(long_field);
+        let full;
+        let item = if long_content || long_note {
+            let Some(row) = load(preview)? else { continue };
+            full = row;
+            &full
+        } else {
+            preview
+        };
+        for mut hit in phase(std::slice::from_ref(item)) {
+            hit.index = index;
+            for m in &mut hit.matches {
+                if (long_content && m.field == "content") || (long_note && m.field == "note") {
+                    let first = m.indices.first().map_or(0, |pair| pair[0]);
+                    let mut offset = 0;
+                    if m.field == "content" && first >= PREVIEW_CHARS * 2 / 3 {
+                        let (start, excerpt) = match_excerpt(&item.content, first);
+                        offset = start;
+                        m.excerpt = Some(excerpt);
+                    }
+                    m.indices.retain(|pair| pair[0] < offset + PREVIEW_CHARS);
+                    m.indices.shrink_to_fit();
+                    for pair in &mut m.indices {
+                        pair[0] -= offset;
+                        pair[1] = (pair[1] - offset).min(PREVIEW_CHARS - 1);
+                    }
+                }
+            }
+            hits.push(hit);
+        }
+    }
+    Ok(hits)
+}
+
+fn preview(mut item: ClipboardItem, matches: Vec<FieldMatch>) -> SearchResultItem {
+    let mask_context = (item.content_type == "text" && long_field(&item.content)).then(|| {
+        item.content
+            .chars()
+            .skip(PREVIEW_CHARS)
+            .take(MASK_CONTEXT)
+            .collect()
+    });
+    for field in std::iter::once(&mut item.content).chain(item.note.iter_mut()) {
+        if long_field(field) {
+            *field = field.chars().take(PREVIEW_CHARS).collect();
+        }
+    }
+    SearchResultItem {
+        item,
+        matches,
+        mask_context,
+    }
+}
+
+/// Search bounded rows, fetching full text only when needed by a matching phase.
+pub fn run_search<E>(
+    items: Vec<ClipboardItem>,
     query: &str,
     search_mode: &str,
-) -> (Vec<SearchResultItem>, bool) {
+    mut load: impl FnMut(&ClipboardItem) -> Result<Option<ClipboardItem>, E>,
+) -> Result<(Vec<SearchResultItem>, bool), E> {
     let trimmed = query.trim();
     if trimmed.is_empty() {
-        // Empty query → return all items with no matches
-        let results = items
-            .iter()
-            .map(|item| SearchResultItem {
-                item: item.clone(),
-                matches: Vec::new(),
-            })
-            .collect();
-        return (results, false);
+        return Ok((
+            items
+                .into_iter()
+                .map(|item| preview(item, Vec::new()))
+                .collect(),
+            false,
+        ));
     }
 
     if search_mode == "regex" {
-        match regex_search(items, trimmed) {
-            Some(hits) => {
-                let results = hits
-                    .into_iter()
-                    .map(|h| SearchResultItem {
-                        item: items[h.index].clone(),
-                        matches: h.matches,
-                    })
-                    .collect();
-                return (results, false);
-            }
-            None => {
-                // Invalid regex
-                return (Vec::new(), true);
-            }
-        }
+        let Ok(re) = regex::Regex::new(&format!("(?i){trimmed}")) else {
+            return Ok((Vec::new(), true));
+        };
+        let hits = scan(&items, &mut load, |rows| regex_search(rows, &re))?;
+        return Ok((collect_results(items, hits), false));
     }
 
     // Fuzzy search mode — 5-phase cascading
@@ -734,14 +850,18 @@ pub fn run_search(
     let mut best: HashMap<usize, ScoredHit> = HashMap::new();
 
     // Phase 1: contiguous substring in primary fields
-    for mut hit in contiguous_search(items, &query_normalized_chars, PRIMARY_KEYS) {
+    for mut hit in scan(&items, &mut load, |rows| {
+        contiguous_search(rows, &query_normalized_chars, PRIMARY_KEYS)
+    })? {
         hit.score = 1.0;
         best.insert(hit.index, hit);
     }
 
     // Phase 2: word-start tokens in primary (only when Phase 1 found few)
     if best.len() < 5 {
-        for mut hit in word_start_token_search(items, &query_normalized, PRIMARY_KEYS) {
+        for mut hit in scan(&items, &mut load, |rows| {
+            word_start_token_search(rows, &query_normalized, PRIMARY_KEYS)
+        })? {
             hit.score = 0.75;
             let existing = best.get(&hit.index);
             if existing.is_none() || existing.unwrap().score < hit.score {
@@ -752,14 +872,14 @@ pub fn run_search(
 
     // Phase 3 & 4: secondary fields (only when few results so far)
     if best.len() < 5 {
-        for mut hit in contiguous_search(items, &query_normalized_chars, SECONDARY_KEYS) {
+        for mut hit in contiguous_search(&items, &query_normalized_chars, SECONDARY_KEYS) {
             hit.score = 0.5;
             let existing = best.get(&hit.index);
             if existing.is_none() || existing.unwrap().score < hit.score {
                 best.insert(hit.index, hit);
             }
         }
-        for mut hit in word_start_token_search(items, &query_normalized, SECONDARY_KEYS) {
+        for mut hit in word_start_token_search(&items, &query_normalized, SECONDARY_KEYS) {
             hit.score = 0.25;
             let existing = best.get(&hit.index);
             if existing.is_none() || existing.unwrap().score < hit.score {
@@ -770,7 +890,9 @@ pub fn run_search(
 
     // Phase 5: fuzzy (only when still few results)
     if best.len() < 5 {
-        for hit in fuzzy_search(items, trimmed) {
+        let mut fuzzy = scan(&items, &mut load, |rows| fuzzy_search(rows, trimmed))?;
+        fuzzy.sort_by(|a, b| b.score.total_cmp(&a.score));
+        for hit in fuzzy.into_iter().take(20) {
             best.entry(hit.index).or_insert(hit);
         }
     }
@@ -785,15 +907,66 @@ pub fn run_search(
             .then_with(|| items[b.index].last_used.cmp(&items[a.index].last_used))
     });
 
-    let results = sorted
-        .into_iter()
-        .map(|h| SearchResultItem {
-            item: items[h.index].clone(),
-            matches: h.matches,
-        })
-        .collect();
+    Ok((collect_results(items, sorted), false))
+}
 
-    (results, false)
+fn collect_results(items: Vec<ClipboardItem>, hits: Vec<ScoredHit>) -> Vec<SearchResultItem> {
+    let mut items: Vec<_> = items.into_iter().map(Some).collect();
+    hits.into_iter()
+        .filter_map(|h| items[h.index].take().map(|item| preview(item, h.matches)))
+        .collect()
+}
+
+/// Count clips per tag name.
+pub fn tag_counts(items: &[ClipboardItem]) -> HashMap<String, i64> {
+    let mut counts = HashMap::new();
+    for tag in items.iter().flat_map(|item| &item.tags) {
+        *counts.entry(tag.clone()).or_insert(0) += 1;
+    }
+    counts
+}
+
+/// Comparison key of a tag name: NFC, then Unicode lowercase. "Код" and "код", or "É" written
+/// with a combining accent and "é", get the same key. The database stores it in `tags.key`.
+pub fn tag_key(name: &str) -> String {
+    name.trim()
+        .nfc()
+        .collect::<String>()
+        .to_lowercase()
+        .nfc()
+        .collect()
+}
+
+/// Split `#name` tokens that name an existing tag out of a query.
+/// `known` holds tag keys (`tag_key`). Returns the rest of the query and the keys found.
+/// Unknown `#words` (for example `#include`) stay in the query as text.
+pub fn split_tag_tokens(
+    query: &str,
+    known: &std::collections::HashSet<String>,
+) -> (String, Vec<String>) {
+    let mut rest = Vec::new();
+    let mut tags = Vec::new();
+    for word in query.split_whitespace() {
+        match word.strip_prefix('#').map(tag_key) {
+            Some(name) if known.contains(&name) => {
+                if !tags.contains(&name) {
+                    tags.push(name);
+                }
+            }
+            _ => rest.push(word),
+        }
+    }
+    if tags.is_empty() {
+        return (query.to_string(), tags);
+    }
+    (rest.join(" "), tags)
+}
+
+/// True when the item carries every wanted tag. `wanted` holds tag keys.
+pub fn has_all_tags(item: &ClipboardItem, wanted: &[String]) -> bool {
+    wanted
+        .iter()
+        .all(|key| item.tags.iter().any(|t| tag_key(t) == *key))
 }
 
 /// Compute filter counts and app counts from a set of items.
@@ -867,7 +1040,71 @@ mod tests {
             last_used: "2024-01-01 00:00:00".to_string(),
             source_app: None,
             source_title: None,
+            tags: Vec::new(),
         }
+    }
+
+    #[test]
+    fn late_matches_keep_context_and_relative_character_indices() {
+        let text = format!("{}needle{}", "界".repeat(800), "x".repeat(900));
+        for mode in ["fuzzy", "regex"] {
+            let (rows, error) = run_search(&[make_item(1, &text)], "needle", mode);
+            assert!(!error);
+            let hit = &rows[0].matches[0];
+            let window = hit.excerpt.as_ref().unwrap();
+            let [start, end] = hit.indices[0];
+            assert_eq!(window.text.chars().count(), PREVIEW_CHARS);
+            assert_eq!(
+                window
+                    .text
+                    .chars()
+                    .skip(start)
+                    .take(end - start + 1)
+                    .collect::<String>(),
+                "needle"
+            );
+            assert_eq!(window.before.chars().count(), MASK_CONTEXT);
+            assert_eq!(window.after.chars().count(), MASK_CONTEXT);
+        }
+    }
+
+    #[test]
+    fn width_matches_highlight_the_original_voiced_kana_in_excerpts() {
+        for (text, query) in [("ｶﾞｯﾂﾎﾟｰｽﾞ", "ガッツポーズ"), ("ガッツポーズ", "ｶﾞｯﾂﾎﾟｰｽﾞ")]
+        {
+            // Decomposition expands the prefix and the full-width voiced kana.
+            let content = format!("{}{}{}", "éガ".repeat(400), text, "界".repeat(700));
+            let results = search(&[make_item(1, &content)], query);
+            let hit = &results[0].matches[0];
+            let excerpt = &hit.excerpt.as_ref().unwrap().text;
+            let [start, end] = hit.indices[0];
+            assert_eq!(
+                excerpt
+                    .chars()
+                    .skip(start)
+                    .take(end - start + 1)
+                    .collect::<String>(),
+                text
+            );
+        }
+    }
+
+    #[test]
+    fn preview_keeps_bounded_credential_context_across_the_cutoff() {
+        let content = format!(
+            "{}password=\"abc1234567\"{}",
+            " ".repeat(PREVIEW_CHARS - 20),
+            "界".repeat(800)
+        );
+        let row = preview(make_item(1, &content), vec![]);
+        assert_eq!(row.item.content.chars().count(), PREVIEW_CHARS);
+        assert!(row.item.content.ends_with("abc1234567"));
+        let context = row.mask_context.unwrap();
+        assert!(context.starts_with('"'));
+        assert_eq!(context.chars().count(), 301);
+        assert!(preview(make_item(2, "short"), vec![])
+            .mask_context
+            .is_none());
     }
 
     fn make_item_ext(
@@ -890,7 +1127,19 @@ mod tests {
             last_used: "2024-01-01 00:00:00".to_string(),
             source_app: source_app.map(|s| s.to_string()),
             source_title: source_title.map(|s| s.to_string()),
+            tags: Vec::new(),
         }
+    }
+
+    fn run_search(
+        items: &[ClipboardItem],
+        query: &str,
+        mode: &str,
+    ) -> (Vec<SearchResultItem>, bool) {
+        super::run_search(items.to_vec(), query, mode, |item| {
+            Ok::<_, ()>(Some(item.clone()))
+        })
+        .unwrap()
     }
 
     fn search(items: &[ClipboardItem], query: &str) -> Vec<SearchResultItem> {
@@ -1440,6 +1689,26 @@ mod tests {
         assert_eq!(results.len(), 2);
     }
 
+    #[test]
+    fn character_width_folds_in_both_directions() {
+        for (wide, narrow) in [
+            ("ＡＢＣ", "ABC"),
+            ("１２３", "123"),
+            ("カタカナ", "ｶﾀｶﾅ"),
+            ("Ｃａｆé！", "cafe!"),
+        ] {
+            for (text, query) in [(wide, narrow), (narrow, wide)] {
+                let content = format!("界 {text} 終");
+                let results = search(&[make_item(1, &content)], query);
+                assert_eq!(results.len(), 1, "{text} / {query}");
+                assert_eq!(
+                    results[0].matches[0].indices,
+                    [[2, 1 + text.chars().count()]]
+                );
+            }
+        }
+    }
+
     // === Whitespace normalization ===
 
     #[test]
@@ -1501,6 +1770,25 @@ mod tests {
         );
     }
 
+    #[test]
+    fn image_hash_is_not_searchable() {
+        let mut items = vec![make_item(1, "cafe12ab"), make_item(2, "cafe12ab")];
+        items[0].content_type = "image".to_string();
+        for query in ["cafe", "cafe12ab", "cafe12ax"] {
+            let ids: Vec<i64> = search(&items, query).iter().map(|r| r.item.id).collect();
+            assert_eq!(ids, [2], "query {query}");
+        }
+    }
+
+    #[test]
+    fn char_offset_counts_multibyte_text_once() {
+        let text = "цвет фон é";
+        let mut offset = CharOffset::new(text);
+        for (chars, (bytes, _)) in text.char_indices().enumerate() {
+            assert_eq!(offset.at(bytes), chars);
+        }
+    }
+
     // === Filter counts ===
 
     #[test]
@@ -1528,5 +1816,42 @@ mod tests {
         let (_, app_counts, _) = compute_counts(&items);
         assert_eq!(app_counts.get("VS Code"), Some(&2));
         assert_eq!(app_counts.get("Chrome"), Some(&1));
+    }
+
+    #[test]
+    fn tag_tokens_name_existing_tags_only() {
+        let known: std::collections::HashSet<String> = ["work".to_string(), "код".to_string()]
+            .into_iter()
+            .collect();
+        let (rest, tags) = split_tag_tokens("fix #Work bug #include #код #work", &known);
+        assert_eq!(rest, "fix bug #include");
+        assert_eq!(tags, vec!["work", "код"]);
+        let (rest, tags) = split_tag_tokens("  #include <stdio.h>", &known);
+        assert_eq!(
+            rest, "  #include <stdio.h>",
+            "unknown tags leave the query as typed"
+        );
+        assert!(tags.is_empty());
+    }
+
+    #[test]
+    fn tag_filter_needs_every_wanted_tag() {
+        let mut item = make_item(1, "a");
+        item.tags = vec!["Work".into(), "SQL".into()];
+        assert!(has_all_tags(&item, &[]));
+        assert!(has_all_tags(&item, &["work".into(), "sql".into()]));
+        assert!(!has_all_tags(&item, &["work".into(), "home".into()]));
+    }
+
+    #[test]
+    fn tag_counts_count_each_clip_once_per_tag() {
+        let mut a = make_item(1, "a");
+        a.tags = vec!["x".into(), "y".into()];
+        let mut b = make_item(2, "b");
+        b.tags = vec!["x".into()];
+        let counts = tag_counts(&[a, b, make_item(3, "c")]);
+        assert_eq!(counts.get("x"), Some(&2));
+        assert_eq!(counts.get("y"), Some(&1));
+        assert_eq!(counts.len(), 2);
     }
 }

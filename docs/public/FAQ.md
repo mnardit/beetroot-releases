@@ -32,7 +32,7 @@ A: Go to Settings > About and click "Report issue" to open a GitHub issue. Inclu
 A: History is stored locally. Cloud transforms send selected content and the prompt to your chosen provider. Updates and saved-key tests also make requests. Local AI connects to a loopback server whose own logging and network activity depend on its configuration. See [PRIVACY.md](../../PRIVACY.md).
 
 **Q: Does Beetroot capture passwords?**
-A: Beetroot detects when content is copied from known password managers and skips those clipboard entries. However, if you manually copy a password from a text file or website, it will be captured like any other text.
+A: Beetroot skips clipboard content that the copying app marks as private, which many password managers do. This depends on the app publishing the marker, so it is not a guarantee: a password copied without one, for example from a text file or a website, is captured like any other text. Pause monitoring with the button in the footer bar before you copy content you do not want in history.
 
 **Q: Can I use Beetroot without an internet connection?**
 A: Yes. Everything except AI transforms (cloud providers) and auto-updates works offline. OCR and all local features work without internet. If you use a local LLM (Ollama, LM Studio), AI transforms work offline too.
@@ -54,10 +54,13 @@ A: No, and this is intentional. Cloud sync services (OneDrive, Dropbox, etc.) ca
 A: Quit Beetroot from the tray before copying your selected data folder, including the images and any database sidecars. See the [backup instructions](../../PRIVACY.md#exporting-clipboard-history). This does not export WebView settings or API keys.
 
 **Q: What happens when I reach the history limit?**
-A: The oldest non-starred clips are automatically removed to make room. Starred clips are never removed by the history limit.
+A: The oldest clips that are not starred and have no tags are automatically removed to make room. Starred and tagged clips are never removed by the history limit.
 
 **Q: How do I completely remove a clip?**
 A: Press Alt+Delete or right-click > Delete. Undo is offered when restoration is available. This removes the entry from active history, not securely from every backup or recovery copy; see [retention and deletion](../../PRIVACY.md#4-retention-and-deletion).
+
+**Q: How do I stop saving clips from one app?**
+A: Right-click a clip from that app and choose **Don't save clips from …**, or add the app in Settings > General > **Don't save clips from**. You can pick an app already in your history or type its program file name, such as `app.exe`. This helps with voice input and tools that copy a lot. Clips that are already in history stay until you delete them.
 
 ---
 
@@ -68,6 +71,9 @@ A: You can configure keys for all providers, but only one is active at a time. S
 
 **Q: What keyboard layouts are supported?**
 A: Beetroot detects your active keyboard layout in real-time and adapts hotkeys accordingly. QWERTY, AZERTY, QWERTZ, and layouts with AltGr dead keys are all supported. If the default Ctrl+` does not work on your layout, you can record any key combination in Settings > Shortcuts.
+
+**Q: Can I group clips?**
+A: Yes, with tags. Press `Alt+G` or right-click a clip > Tags… to add tags, then filter with the Tags dropdown or type `#name` in the search field. Tagged clips are never removed by the history limit or auto-delete. Create, rename, merge or delete tags in Settings > Tags.
 
 **Q: How does search work?**
 A: Search runs in the Rust backend with ranked text and metadata matches, accent folding (so "cafe" can find "café") and typo-tolerant results. Regex mode is also available.
@@ -94,7 +100,7 @@ A: A small frosted-glass pill that confirms clipboard capture. It also confirms 
 A: Yes. Press Arrow Up or Arrow Down while the preview panel is open to browse through your clips without closing the panel.
 
 **Q: Images from Explorer are not captured.**
-A: Explorer file capture supports PNG files, subject to the size limit. Other image file types are not imported as history images. Copying a bitmap from an image viewer or a screenshot uses a different capture path.
+A: Beetroot captures PNG, JPG, JPEG, WebP, GIF, BMP and AVIF files copied in File Explorer. It keeps PNG files unchanged and converts other formats to PNG, using the first frame of animated images. Beetroot skips the image if either the original file or the resulting PNG exceeds 7.5 MiB. Screenshots and bitmaps copied from image viewers use a separate capture path.
 
 **Q: What is the plain text paste hotkey?**
 A: An optional global hotkey (you set it in Settings > Shortcuts) that pastes the current clipboard content as plain text, stripping all formatting. This works system-wide, even when Beetroot is hidden.
@@ -107,7 +113,7 @@ A: An optional global hotkey (you set it in Settings > Shortcuts) that pastes th
 A: Make sure Beetroot is running (check the system tray). Your hotkey might conflict with another application -- go to Settings > Shortcuts and try a different key combination. On AZERTY or QWERTZ keyboards, the backtick key may not be available; record a new hotkey.
 
 **Q: Clipboard monitoring seems paused.**
-A: Look for a yellow "Clipboard monitoring paused" banner. Click the pause/play button in the footer bar or use the system tray right-click menu to resume.
+A: Look for a yellow "Clipboard monitoring paused" banner. Click the pause/play button in the footer bar to resume.
 
 **Q: I see "Database corruption detected."**
 A: On startup, Beetroot attempts recovery after retaining the original database. It may restore a valid backup or create a fresh database if none is available. Other startup errors stop with a message. Keep the original and backups when investigating; recovery can lose recent history.

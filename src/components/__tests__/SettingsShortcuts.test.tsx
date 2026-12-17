@@ -1,4 +1,4 @@
-import { fireEvent, render } from "@testing-library/react";
+import { fireEvent, render, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { SettingsShortcuts } from "../SettingsShortcuts";
 
@@ -20,9 +20,17 @@ describe("shortcut recorder", () => {
         onShortcutFollowCursorChange={vi.fn()}
       />,
     );
-    const recorder = container.querySelector('[aria-label="settings.shortcutGlobalHotkey"]')!;
+    const recorder = within(container).getByRole("button", {
+      name: "settings.change settings.shortcutGlobalHotkey",
+    });
     fireEvent.click(recorder);
+    expect(recorder).toHaveAccessibleName("settings.hotkeyRecording");
+    expect(recorder).toHaveAttribute("aria-live", "polite");
+    fireEvent.keyDown(recorder, { code: "ControlLeft", key: "Control", isComposing: true });
+    fireEvent.keyDown(recorder, { code: "Escape", key: "Escape", keyCode: 229 });
+    expect(recorder).toHaveAccessibleName("settings.hotkeyRecording");
     fireEvent.keyDown(recorder, { code: "ShiftLeft", key: "Shift" });
+    expect(recorder).toHaveAccessibleName("Shift+...");
     fireEvent.keyDown(recorder, { code: "KeyV", key: "V" });
     expect(onHotkeyChange).not.toHaveBeenCalled();
     fireEvent.keyDown(recorder, { code: "ControlLeft", key: "Control" });

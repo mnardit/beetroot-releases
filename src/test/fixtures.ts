@@ -38,13 +38,13 @@ export function defaultSettings(overrides?: Partial<AppSettings>): AppSettings {
     windowEffect: "mica",
     aiProvider: "openai",
 
-    openaiModel: "gpt-5.4-nano",
+    openaiModel: "gpt-6-luna",
 
-    geminiModel: "gemini-2.5-flash-lite",
+    geminiModel: "gemini-3.5-flash-lite",
 
-    anthropicModel: "claude-haiku-4-5",
+    anthropicModel: "claude-haiku-5-5",
 
-    deepseekModel: "deepseek-chat",
+    deepseekModel: "deepseek-flash",
     localEndpoint: "http://127.0.0.1:1234",
     localModel: "",
     customAIPrompts: [],
@@ -58,6 +58,7 @@ export function defaultSettings(overrides?: Partial<AppSettings>): AppSettings {
     overlayPosition: "cursor",
     overlayDuration: "comfortable",
     overlayAnimation: "fade-down",
+    excludedApps: [],
     ...overrides,
   };
 }

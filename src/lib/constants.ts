@@ -1,5 +1,5 @@
 // UI
-export const ITEM_ROW_HEIGHT = 48;
+export const ITEM_ROW_HEIGHT = 40;
 export const SEARCH_DEBOUNCE_MS = 80;
 export const TOAST_DISMISS_MS = 4000;
 export const VIRTUAL_LIST_OVERSCAN = 5;

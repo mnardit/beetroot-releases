@@ -1,4 +1,4 @@
-export interface Transform {
+interface Transform {
   id: string;
   label: string;
   fn: (text: string) => string;

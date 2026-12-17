@@ -20,7 +20,10 @@ describe("prepareVersion", () => {
         packages: { "": { version: "1.6.6" }, "node_modules/example": { version: "2.0.0" } },
       }),
     );
-    writeFileSync(join(root, "src-tauri/tauri.conf.json"), '{"version":"1.6.6"}');
+    writeFileSync(
+      join(root, "src-tauri/tauri.conf.json"),
+      '{\n  "version": "1.6.6",\n  "bundle": { "icon": ["a.png", "b.ico"] }\n}\n',
+    );
     writeFileSync(
       join(root, "src-tauri/Cargo.toml"),
       '[package]\nname = "beetroot"\nversion = "1.6.6"\n\n[dependencies]\nexample = "2"\n',
@@ -36,7 +39,9 @@ describe("prepareVersion", () => {
   it("updates root manifests and lock entries without changing dependencies", () => {
     prepareVersion(root, "1.6.7");
     expect(json("package.json").version).toBe("1.6.7");
-    expect(json("src-tauri/tauri.conf.json").version).toBe("1.6.7");
+    expect(read("src-tauri/tauri.conf.json")).toBe(
+      '{\n  "version": "1.6.7",\n  "bundle": { "icon": ["a.png", "b.ico"] }\n}\n',
+    );
     expect(json("package-lock.json").version).toBe("1.6.7");
     expect(json("package-lock.json").packages[""].version).toBe("1.6.7");
     expect(json("package-lock.json").packages["node_modules/example"].version).toBe("2.0.0");

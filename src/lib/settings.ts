@@ -1,6 +1,8 @@
-import { themes } from "./themes";
+import { customAccent } from "./accent";
+import { getTheme, resolveThemeId, themes } from "./themes";
 import { DEFAULT_MAX_HISTORY, MAX_HISTORY_LIMIT } from "./constants";
 import type { Language, TranslationKey } from "./i18n";
+import { sanitizeExcludedApps } from "./excludedApps";
 
 const HEX_COLOR_RE = /^#[0-9a-fA-F]{6}$/;
 
@@ -15,12 +17,12 @@ const THEME_MIGRATION_MAP: Record<string, string> = {
   solarized: "github-light",
 };
 
-export type PasteMode = "auto" | "copy";
+type PasteMode = "auto" | "copy";
 export type PasteFormat = "plain" | "original";
 export type FontSize = "compact" | "small" | "default" | "large" | "larger" | "largest";
 export type WindowEffect = "mica" | "acrylic" | "solid";
-export type WindowMode = "normal" | "pinned" | "follow-cursor";
-export type WindowPosition = "center" | "top-left" | "top-right" | "bottom-left" | "bottom-right";
+type WindowMode = "normal" | "pinned" | "follow-cursor";
+type WindowPosition = "center" | "top-left" | "top-right" | "bottom-left" | "bottom-right";
 
 export interface CustomAIPrompt {
   id: string;
@@ -41,22 +43,22 @@ export function getPromptLabel(
   return entry ? t(entry.name as TranslationKey) : prompt.name;
 }
 
-export const BUILTIN_I18N: Record<string, { name: string; desc: string }> = {
-  "builtin-grammar": { name: "ai.grammar", desc: "ai.grammarDesc" },
-  "builtin-translate": { name: "ai.translate", desc: "ai.translateDesc" },
-  "builtin-summarize": { name: "ai.summarize", desc: "ai.summarizeDesc" },
-  "builtin-professional": { name: "ai.professional", desc: "ai.professionalDesc" },
-  "builtin-code-format": { name: "ai.codeFormat", desc: "ai.codeFormatDesc" },
-  "builtin-bullet-points": { name: "ai.bulletPoints", desc: "ai.bulletPointsDesc" },
-  "builtin-simplify": { name: "ai.simplify", desc: "ai.simplifyDesc" },
-  "builtin-make-shorter": { name: "ai.makeShorter", desc: "ai.makeShorterDesc" },
-  "builtin-explain": { name: "ai.explain", desc: "ai.explainDesc" },
-  "builtin-extract-data": { name: "ai.extractData", desc: "ai.extractDataDesc" },
-  "builtin-read-text": { name: "ai.readText", desc: "ai.readTextDesc" },
-  "builtin-describe": { name: "ai.describe", desc: "ai.describeDesc" },
-  "builtin-extract-image-data": { name: "ai.extractImageData", desc: "ai.extractImageDataDesc" },
-  "builtin-summarize-image": { name: "ai.summarizeImage", desc: "ai.summarizeImageDesc" },
-  "builtin-translate-image": { name: "ai.translateImage", desc: "ai.translateImageDesc" },
+const BUILTIN_I18N: Record<string, { name: string }> = {
+  "builtin-grammar": { name: "ai.grammar" },
+  "builtin-translate": { name: "ai.translate" },
+  "builtin-summarize": { name: "ai.summarize" },
+  "builtin-professional": { name: "ai.professional" },
+  "builtin-code-format": { name: "ai.codeFormat" },
+  "builtin-bullet-points": { name: "ai.bulletPoints" },
+  "builtin-simplify": { name: "ai.simplify" },
+  "builtin-make-shorter": { name: "ai.makeShorter" },
+  "builtin-explain": { name: "ai.explain" },
+  "builtin-extract-data": { name: "ai.extractData" },
+  "builtin-read-text": { name: "ai.readText" },
+  "builtin-describe": { name: "ai.describe" },
+  "builtin-extract-image-data": { name: "ai.extractImageData" },
+  "builtin-summarize-image": { name: "ai.summarizeImage" },
+  "builtin-translate-image": { name: "ai.translateImage" },
 };
 
 export const DEFAULT_AI_PROMPTS: CustomAIPrompt[] = [
@@ -171,9 +173,9 @@ export const DEFAULT_AI_PROMPTS: CustomAIPrompt[] = [
   },
 ];
 
-export type OverlayPosition = "cursor" | "top-center" | "bottom-center";
-export type OverlayDuration = "quick" | "comfortable" | "visible";
-export type OverlayAnimation = "fade-down" | "fade-up" | "fade" | "scale-down" | "pop" | "blur";
+type OverlayPosition = "cursor" | "top-center" | "bottom-center";
+type OverlayDuration = "quick" | "comfortable" | "visible";
+type OverlayAnimation = "fade-down" | "fade-up" | "fade" | "scale-down" | "pop" | "blur";
 
 export const OVERLAY_DURATION_MS: Record<OverlayDuration, number> = {
   quick: 350,
@@ -181,10 +183,11 @@ export const OVERLAY_DURATION_MS: Record<OverlayDuration, number> = {
   visible: 2500,
 };
 
-export type OpenAIModel = "gpt-5.4-nano" | "gpt-5.4-mini";
-export type GeminiModel = "gemini-2.5-flash-lite" | "gemini-2.5-flash";
-export type AnthropicModel = "claude-haiku-4-5" | "claude-sonnet-4-6";
-export type DeepSeekModel = "deepseek-chat" | "deepseek-reasoner";
+export type OpenAIModel = "gpt-6-luna" | "gpt-6.1-terra";
+export type GeminiModel = "gemini-3.5-flash-lite" | "gemini-3.8-flash";
+export type AnthropicModel = "claude-haiku-5-5" | "claude-sonnet-5-5";
+/** One API model in two modes; the backend turns the "-thinking" suffix into a request field. */
+export type DeepSeekModel = "deepseek-flash" | "deepseek-flash-thinking";
 export type AIProvider = "openai" | "gemini" | "anthropic" | "deepseek" | "local";
 export type CloudProvider = Exclude<AIProvider, "local">;
 export const CLOUD_PROVIDERS: readonly CloudProvider[] = [
@@ -211,7 +214,7 @@ export const FONT_SIZE_PX: Record<FontSize, number> = {
 };
 
 export const UI_FONTS = [
-  { value: "system", label: "System Default", family: '"Segoe UI", -apple-system, sans-serif' },
+  { value: "system", family: "var(--font-ui-system)" },
   { value: "inter", label: "Inter", family: '"Inter", sans-serif' },
   { value: "opensans", label: "Open Sans", family: '"Open Sans", sans-serif' },
   { value: "montserrat", label: "Montserrat", family: '"Montserrat", sans-serif' },
@@ -222,6 +225,7 @@ export const UI_FONTS = [
 ] as const;
 
 export const CODE_FONTS = [
+  { value: "system", family: "var(--font-code-system)" },
   { value: "consolas", label: "Consolas", family: '"Consolas", monospace' },
   { value: "cascadia", label: "Cascadia Mono", family: '"Cascadia Mono", monospace' },
   { value: "jetbrains", label: "JetBrains Mono", family: '"JetBrains Mono", monospace' },
@@ -233,11 +237,12 @@ const VALID_UI_FONTS: string[] = UI_FONTS.map((f) => f.value);
 const VALID_CODE_FONTS: string[] = CODE_FONTS.map((f) => f.value);
 
 export function resolveUIFontFamily(value: string): string {
-  return UI_FONTS.find((f) => f.value === value)?.family ?? UI_FONTS[0].family;
+  // Clearing the override restores all three optical families.
+  return UI_FONTS.find((f) => f.value === value && f.value !== "system")?.family ?? "";
 }
 
 export function resolveCodeFontFamily(value: string): string {
-  return CODE_FONTS.find((f) => f.value === value)?.family ?? CODE_FONTS[0].family;
+  return CODE_FONTS.find((f) => f.value === value && f.value !== "system")?.family ?? "";
 }
 
 export interface AppSettings {
@@ -274,6 +279,8 @@ export interface AppSettings {
   overlayPosition: OverlayPosition;
   overlayDuration: OverlayDuration;
   overlayAnimation: OverlayAnimation;
+  /** Executable names whose clips are not stored, e.g. "typeless.exe". */
+  excludedApps: string[];
 }
 
 export const SETTINGS_KEY = "beetroot_settings";
@@ -331,13 +338,13 @@ const defaults: AppSettings = {
   accentColor: "",
   fontSize: "default",
   uiFont: "system",
-  codeFont: "consolas",
+  codeFont: "system",
   windowEffect: "mica",
   aiProvider: "openai",
-  openaiModel: "gpt-5.4-nano",
-  geminiModel: "gemini-2.5-flash-lite",
-  anthropicModel: "claude-haiku-4-5",
-  deepseekModel: "deepseek-chat",
+  openaiModel: "gpt-6-luna",
+  geminiModel: "gemini-3.5-flash-lite",
+  anthropicModel: "claude-haiku-5-5",
+  deepseekModel: "deepseek-flash",
   localEndpoint: "http://127.0.0.1:1234",
   localModel: "",
   customAIPrompts: [],
@@ -351,6 +358,7 @@ const defaults: AppSettings = {
   overlayPosition: "cursor",
   overlayDuration: "comfortable",
   overlayAnimation: "fade-down",
+  excludedApps: [],
 };
 
 /** Map legacy symbol characters to e.code names for hotkey normalization. */
@@ -412,16 +420,84 @@ const WINDOW_EFFECT_MIGRATION: Record<string, WindowEffect> = {
   glass: "mica",
   blur: "mica",
 };
+// Saved ids of earlier versions. Each points straight at a current id, so the user keeps
+// the tier they chose instead of falling back to the default.
 const OPENAI_MODEL_MIGRATION: Record<string, OpenAIModel> = {
-  "gpt-5-nano": "gpt-5.4-nano",
-  "gpt-5-mini": "gpt-5.4-mini",
+  "gpt-5-nano": "gpt-6-luna",
+  "gpt-5.4-nano": "gpt-6-luna",
+  "gpt-5-mini": "gpt-6.1-terra",
+  "gpt-5.4-mini": "gpt-6.1-terra",
 };
-const VALID_OPENAI_MODELS: OpenAIModel[] = ["gpt-5.4-nano", "gpt-5.4-mini"];
-const VALID_GEMINI_MODELS: GeminiModel[] = ["gemini-2.5-flash-lite", "gemini-2.5-flash"];
-const VALID_ANTHROPIC_MODELS: AnthropicModel[] = ["claude-haiku-4-5", "claude-sonnet-4-6"];
-const VALID_DEEPSEEK_MODELS: DeepSeekModel[] = ["deepseek-chat", "deepseek-reasoner"];
+const GEMINI_MODEL_MIGRATION: Record<string, GeminiModel> = {
+  "gemini-2.5-flash-lite": "gemini-3.5-flash-lite",
+  "gemini-2.5-flash": "gemini-3.8-flash",
+};
+const ANTHROPIC_MODEL_MIGRATION: Record<string, AnthropicModel> = {
+  "claude-haiku-4-5": "claude-haiku-5-5",
+  "claude-sonnet-4-6": "claude-sonnet-5-5",
+};
+const DEEPSEEK_MODEL_MIGRATION: Record<string, DeepSeekModel> = {
+  "deepseek-chat": "deepseek-flash",
+  "deepseek-reasoner": "deepseek-flash-thinking",
+};
+const VALID_OPENAI_MODELS: OpenAIModel[] = ["gpt-6-luna", "gpt-6.1-terra"];
+const VALID_GEMINI_MODELS: GeminiModel[] = ["gemini-3.5-flash-lite", "gemini-3.8-flash"];
+const VALID_ANTHROPIC_MODELS: AnthropicModel[] = ["claude-haiku-5-5", "claude-sonnet-5-5"];
+const VALID_DEEPSEEK_MODELS: DeepSeekModel[] = ["deepseek-flash", "deepseek-flash-thinking"];
 const VALID_AI_PROVIDERS: AIProvider[] = ["openai", "gemini", "anthropic", "deepseek", "local"];
 export const MAX_CUSTOM_PROMPTS = 20;
+export const MAX_LOCAL_MODEL_LENGTH = 100;
+
+export function normalizeLocalModel(model: string): string | null {
+  return model.length <= MAX_LOCAL_MODEL_LENGTH ? model.trim() : null;
+}
+
+function validPrompt(item: CustomAIPrompt): boolean {
+  return (
+    item &&
+    typeof item === "object" &&
+    typeof item.id === "string" &&
+    item.id.length > 0 &&
+    item.id.length <= 36 &&
+    typeof item.name === "string" &&
+    item.name.trim().length > 0 &&
+    item.name.length <= 20 &&
+    typeof item.prompt === "string" &&
+    item.prompt.trim().length > 0 &&
+    item.prompt.length <= 500
+  );
+}
+
+function limitQuickAccess(prompts: CustomAIPrompt[]) {
+  const counts = { text: 0, image: 0 };
+  for (const prompt of prompts) {
+    if (prompt.quickAccess && ++counts[prompt.type ?? "text"] > MAX_QUICK_ACCESS_PROMPTS)
+      prompt.quickAccess = false;
+  }
+}
+
+export function validPrompts(prompts: CustomAIPrompt[]): boolean {
+  if (prompts.length > MAX_CUSTOM_PROMPTS || !prompts.every(validPrompt)) return false;
+  const copy = prompts.map((prompt) => ({ ...prompt }));
+  limitQuickAccess(copy);
+  return copy.every((p, i) => p.quickAccess === prompts[i].quickAccess);
+}
+
+// Startup and the Settings dialog must hold the same slot through persistence and rollback.
+let autostartQueue = Promise.resolve();
+export async function acquireAutostart(): Promise<() => void> {
+  const prior = autostartQueue;
+  let release!: () => void;
+  autostartQueue = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await prior;
+  return release;
+}
+
+function acceptedAccent(theme: string, color: string): string {
+  return color && customAccent(getTheme(resolveThemeId(theme)), color).accepted ? color : "";
+}
 
 /** Validate and extract only known settings fields with safe values */
 function sanitize(raw: Record<string, unknown>): Partial<AppSettings> {
@@ -565,6 +641,7 @@ function sanitize(raw: Record<string, unknown>): Partial<AppSettings> {
       result.accentColor = raw.accentColor;
     }
   }
+  result.accentColor = acceptedAccent(result.theme ?? defaults.theme, result.accentColor ?? "");
   if (
     typeof raw.aiProvider === "string" &&
     VALID_AI_PROVIDERS.includes(raw.aiProvider as AIProvider)
@@ -572,70 +649,50 @@ function sanitize(raw: Record<string, unknown>): Partial<AppSettings> {
     result.aiProvider = raw.aiProvider as AIProvider;
   }
   if (typeof raw.openaiModel === "string") {
-    // Migrate legacy model names (gpt-5-nano → gpt-5.4-nano, gpt-5-mini → gpt-5.4-mini)
     const migrated = OPENAI_MODEL_MIGRATION[raw.openaiModel] ?? raw.openaiModel;
-    if (VALID_OPENAI_MODELS.includes(migrated as OpenAIModel)) {
+    if (VALID_OPENAI_MODELS.includes(migrated as OpenAIModel))
       result.openaiModel = migrated as OpenAIModel;
-    }
   }
-  if (
-    typeof raw.geminiModel === "string" &&
-    VALID_GEMINI_MODELS.includes(raw.geminiModel as GeminiModel)
-  ) {
-    result.geminiModel = raw.geminiModel as GeminiModel;
+  if (typeof raw.geminiModel === "string") {
+    const migrated = GEMINI_MODEL_MIGRATION[raw.geminiModel] ?? raw.geminiModel;
+    if (VALID_GEMINI_MODELS.includes(migrated as GeminiModel))
+      result.geminiModel = migrated as GeminiModel;
   }
-  if (
-    typeof raw.anthropicModel === "string" &&
-    VALID_ANTHROPIC_MODELS.includes(raw.anthropicModel as AnthropicModel)
-  ) {
-    result.anthropicModel = raw.anthropicModel as AnthropicModel;
+  if (typeof raw.anthropicModel === "string") {
+    const migrated = ANTHROPIC_MODEL_MIGRATION[raw.anthropicModel] ?? raw.anthropicModel;
+    if (VALID_ANTHROPIC_MODELS.includes(migrated as AnthropicModel))
+      result.anthropicModel = migrated as AnthropicModel;
   }
-  if (
-    typeof raw.deepseekModel === "string" &&
-    VALID_DEEPSEEK_MODELS.includes(raw.deepseekModel as DeepSeekModel)
-  ) {
-    result.deepseekModel = raw.deepseekModel as DeepSeekModel;
+  if (typeof raw.deepseekModel === "string") {
+    const migrated = DEEPSEEK_MODEL_MIGRATION[raw.deepseekModel] ?? raw.deepseekModel;
+    if (VALID_DEEPSEEK_MODELS.includes(migrated as DeepSeekModel))
+      result.deepseekModel = migrated as DeepSeekModel;
   }
   if (typeof raw.localEndpoint === "string") {
     const endpoint = normalizeLocalEndpoint(raw.localEndpoint);
     if (endpoint !== null) result.localEndpoint = endpoint;
   }
-  if (typeof raw.localModel === "string" && raw.localModel.length <= 100) {
-    result.localModel = raw.localModel.trim();
+  if (typeof raw.localModel === "string") {
+    const model = normalizeLocalModel(raw.localModel);
+    if (model !== null) result.localModel = model;
   }
   if (Array.isArray(raw.customAIPrompts)) {
     const validated: CustomAIPrompt[] = [];
-    const quickAccessCount: Record<string, number> = { text: 0, image: 0 };
     for (const item of raw.customAIPrompts) {
-      if (
-        item &&
-        typeof item === "object" &&
-        typeof item.id === "string" &&
-        item.id.length > 0 &&
-        item.id.length <= 36 &&
-        typeof item.name === "string" &&
-        item.name.trim().length > 0 &&
-        item.name.length <= 20 &&
-        typeof item.prompt === "string" &&
-        item.prompt.trim().length > 0 &&
-        item.prompt.length <= 500 &&
-        validated.length < MAX_CUSTOM_PROMPTS
-      ) {
-        const itemType = item.type === "image" ? "image" : "text";
-        const qa =
-          item.quickAccess === true && quickAccessCount[itemType] < MAX_QUICK_ACCESS_PROMPTS;
-        if (qa) quickAccessCount[itemType]++;
+      if (validated.length >= MAX_CUSTOM_PROMPTS) break;
+      if (validPrompt(item)) {
         validated.push({
           id: item.id,
           name: item.name,
           prompt: item.prompt,
-          quickAccess: qa,
+          quickAccess: item.quickAccess === true,
           type: item.type === "image" ? "image" : "text",
         });
       }
     }
     result.customAIPrompts = validated;
   }
+  if (raw.excludedApps !== undefined) result.excludedApps = sanitizeExcludedApps(raw.excludedApps);
   // Local shortcut fields (optional, empty = disabled)
   for (const field of ["shortcutPinWindow", "shortcutFollowCursor"] as const) {
     if (typeof raw[field] === "string") {
@@ -683,6 +740,7 @@ export function loadSettings(): AppSettings {
             }
           }
         }
+        limitQuickAccess(result.customAIPrompts);
         return result;
       }
     }
@@ -720,7 +778,9 @@ export function normalizeLocalEndpoint(endpoint: string): string | null {
 export function saveSettings(settings: AppSettings): boolean {
   try {
     const localEndpoint = normalizeLocalEndpoint(settings.localEndpoint);
-    if (localEndpoint === null) return false;
+    const localModel = normalizeLocalModel(settings.localModel);
+    if (localEndpoint === null || localModel === null || !validPrompts(settings.customAIPrompts))
+      return false;
     const raw = localStorage.getItem(SETTINGS_KEY);
     if (raw) {
       const parsed: unknown = JSON.parse(raw);
@@ -732,7 +792,13 @@ export function saveSettings(settings: AppSettings): boolean {
         return false;
       }
     }
-    const publicSettings: Record<string, unknown> = { ...settings, localEndpoint };
+    const accentColor = acceptedAccent(settings.theme, settings.accentColor);
+    const publicSettings: Record<string, unknown> = {
+      ...settings,
+      localEndpoint,
+      localModel,
+      accentColor,
+    };
     for (const provider of CLOUD_PROVIDERS) delete publicSettings[`${provider}Key`];
     localStorage.setItem(SETTINGS_KEY, JSON.stringify(publicSettings));
     return true;

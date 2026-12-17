@@ -7,12 +7,24 @@ function placeholders(value: string): string[] {
 
 describe("locale audit", () => {
   for (const { id: value } of LANGUAGES) {
+    it(`${value}: keeps onboarding focused and punctuates Settings descriptions`, async () => {
+      const dictionary = await loadLanguage(value);
+      expect(dictionary["onboarding.step3.desc"]).not.toContain(".*");
+      expect(dictionary["onboarding.step5.desc"]).not.toContain("OCR");
+      for (const [key, text] of Object.entries(dictionary)) {
+        // The model hint is an input placeholder and select option.
+        if (key === "settings.localModelHint") continue;
+        if (/^settings\..+(Hint|Desc|Description)$/.test(key)) {
+          expect(text, key).toMatch(/[.。।]$/u);
+        }
+      }
+    });
     if (value === "en") continue;
-    it(`${value}: reports missing keys and validates translated parameters`, async () => {
+    it(`${value}: has all keys and matching parameters`, async () => {
       const dictionary = await loadLanguage(value);
       const keys = Object.keys(en) as TranslationKey[];
       const missing = keys.filter((key) => dictionary[key] === undefined);
-      if (missing.length) console.warn(`${value}: English fallback for ${missing.join(", ")}`);
+      expect(missing).toEqual([]);
       for (const [key, translated] of Object.entries(dictionary)) {
         expect(Object.prototype.hasOwnProperty.call(en, key), `${value}: unknown key ${key}`).toBe(
           true,

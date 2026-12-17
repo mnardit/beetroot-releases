@@ -453,9 +453,9 @@ Declared license: Apache-2.0 / MIT
 Source: https://docs.rs/crate/fnv/1.0.7/source/
 Notice IDs: 954f335b8baf5e1a5748b3a1bf6eeb2ec0b28ae19813f02063d64be005765a76, c48b7333c00b9776f5571ecaaabf73b9a5343b049bdad89ed05894b45cdc7cc5
 
-cargo:form_urlencoded@1.2.2
+cargo:form_urlencoded@1.2.3
 Declared license: MIT OR Apache-2.0
-Source: https://docs.rs/crate/form_urlencoded/1.2.2/source/
+Source: https://docs.rs/crate/form_urlencoded/1.2.3/source/
 Notice IDs: 33ed9a8ecf556f161ec5d7e8761712f404d082bf9eeb8f6085d43517b5938be4, 954f335b8baf5e1a5748b3a1bf6eeb2ec0b28ae19813f02063d64be005765a76
 
 cargo:futf@0.1.5
@@ -1257,14 +1257,14 @@ Declared license: MIT OR Apache-2.0
 Source: https://docs.rs/crate/rustls-platform-verifier/0.6.2/source/
 Notice IDs: 283ea6cc2997a1a70da0049e09adf9317bb60ca1b51279b65196b83a69e1996b, 6205904d553962d42fd62764787a5b635a1416d4b3794f4fc465ec36bfbf7ceb
 
-cargo:rustls-webpki@0.103.13
+cargo:rustls-webpki@0.103.17
 Declared license: ISC
-Source: https://docs.rs/crate/rustls-webpki/0.103.13/source/
+Source: https://docs.rs/crate/rustls-webpki/0.103.17/source/
 Notice IDs: 3ac27594ed56fd079c95a71f8beabc498c5b997ec31e91f4a18e59a5974adb2a
 
-cargo:rustls@0.23.36
+cargo:rustls@0.23.49
 Declared license: Apache-2.0 OR ISC OR MIT
-Source: https://docs.rs/crate/rustls/0.23.36/source/
+Source: https://docs.rs/crate/rustls/0.23.49/source/
 Notice IDs: 954f335b8baf5e1a5748b3a1bf6eeb2ec0b28ae19813f02063d64be005765a76, a3320aa8d192a02cc2c9f31ebcceb861d71b737acdff1397d0d8a49361e86e73, af6da3f3f6b4929e02f81fd890835fd6d70ffddae12a8d735c0d7f294ac5ffd7
 
 cargo:rustversion@1.0.22
@@ -1340,9 +1340,9 @@ Declared license: MIT OR Apache-2.0
 Source: https://docs.rs/crate/serde_derive_internals/0.29.1/source/
 Notice IDs: 30fefc3a7d6a0041541858293bcbea2dde4caa4c0a5802f996a7f7e8c0085652, 85ad950cce8752f716dbf49be95b2639172cb49f291336d57f1fdc9989e38179
 
-cargo:serde_json@1.0.149
+cargo:serde_json@1.0.157
 Declared license: MIT OR Apache-2.0
-Source: https://docs.rs/crate/serde_json/1.0.149/source/
+Source: https://docs.rs/crate/serde_json/1.0.157/source/
 Notice IDs: 30fefc3a7d6a0041541858293bcbea2dde4caa4c0a5802f996a7f7e8c0085652, 85ad950cce8752f716dbf49be95b2639172cb49f291336d57f1fdc9989e38179
 
 cargo:serde_repr@0.1.20
@@ -1528,11 +1528,6 @@ Notice IDs: 4bf96504d6e83ce5c6fc7167f1795d9ceaa68e70ab86bc5d08ab93184262bbbe, 89
 cargo:tauri-plugin-opener@2.5.3
 Declared license: Apache-2.0 OR MIT
 Source: https://docs.rs/crate/tauri-plugin-opener/2.5.3/source/
-Notice IDs: 4bf96504d6e83ce5c6fc7167f1795d9ceaa68e70ab86bc5d08ab93184262bbbe, 89ff9689dcf9dd53968785d05a26f7898bb169dbfcada8d032b3e68cf0d55607, eb8a6c84630461b352badcab1dbe5d0168c56d377358b2b8c86b51003272d5ef
-
-cargo:tauri-plugin-positioner@2.3.1
-Declared license: Apache-2.0 OR MIT
-Source: https://docs.rs/crate/tauri-plugin-positioner/2.3.1/source/
 Notice IDs: 4bf96504d6e83ce5c6fc7167f1795d9ceaa68e70ab86bc5d08ab93184262bbbe, 89ff9689dcf9dd53968785d05a26f7898bb169dbfcada8d032b3e68cf0d55607, eb8a6c84630461b352badcab1dbe5d0168c56d377358b2b8c86b51003272d5ef
 
 cargo:tauri-plugin-process@2.3.1
@@ -1811,9 +1806,9 @@ Declared license: MIT OR Apache-2.0
 Source: https://docs.rs/crate/ureq/2.12.1/source/
 Notice IDs: 283ea6cc2997a1a70da0049e09adf9317bb60ca1b51279b65196b83a69e1996b, 299aa079a48535e7a67c56a5333afc355dd50bbea1769c0ec4572f094c26bb87, 60a4acac640f4648fb874af37eaec2e0dae8d806ba47b20e0c5009f2a5504953
 
-cargo:url@2.5.8
+cargo:url@2.5.9
 Declared license: MIT OR Apache-2.0
-Source: https://docs.rs/crate/url/2.5.8/source/
+Source: https://docs.rs/crate/url/2.5.9/source/
 Notice IDs: 7a8093fb4a93f23e2bc9081b53b6187ea14a1c9303e513184726d8cdcbfa418a, 954f335b8baf5e1a5748b3a1bf6eeb2ec0b28ae19813f02063d64be005765a76
 
 cargo:urlpattern@0.3.0
@@ -1900,9 +1895,9 @@ Declared license: CDLA-Permissive-2.0
 Source: https://docs.rs/crate/webpki-roots/0.26.11/source/
 Notice IDs: d30183ec6610abca89d6095d5f1dc56ea50248a1001cbb4549fadc3a582f6f9a
 
-cargo:webpki-roots@1.0.6
+cargo:webpki-roots@1.0.12
 Declared license: CDLA-Permissive-2.0
-Source: https://docs.rs/crate/webpki-roots/1.0.6/source/
+Source: https://docs.rs/crate/webpki-roots/1.0.12/source/
 Notice IDs: d30183ec6610abca89d6095d5f1dc56ea50248a1001cbb4549fadc3a582f6f9a
 
 cargo:webview2-com-macros@0.8.1
@@ -2348,29 +2343,9 @@ Declared license: Apache-2.0 OR MIT
 Source: https://www.npmjs.com/package/@tauri-apps/api/v/2.10.1
 Notice IDs: 4bf96504d6e83ce5c6fc7167f1795d9ceaa68e70ab86bc5d08ab93184262bbbe, 89ff9689dcf9dd53968785d05a26f7898bb169dbfcada8d032b3e68cf0d55607
 
-npm:@tauri-apps/plugin-autostart@2.5.1
-Declared license: MIT OR Apache-2.0
-Source: https://www.npmjs.com/package/@tauri-apps/plugin-autostart/v/2.5.1
-Notice IDs: 283ea6cc2997a1a70da0049e09adf9317bb60ca1b51279b65196b83a69e1996b, eb8a6c84630461b352badcab1dbe5d0168c56d377358b2b8c86b51003272d5ef
-
-npm:@tauri-apps/plugin-dialog@2.6.0
-Declared license: MIT OR Apache-2.0
-Source: https://www.npmjs.com/package/@tauri-apps/plugin-dialog/v/2.6.0
-Notice IDs: 283ea6cc2997a1a70da0049e09adf9317bb60ca1b51279b65196b83a69e1996b, eb8a6c84630461b352badcab1dbe5d0168c56d377358b2b8c86b51003272d5ef
-
-npm:@tauri-apps/plugin-notification@2.3.3
-Declared license: MIT OR Apache-2.0
-Source: https://www.npmjs.com/package/@tauri-apps/plugin-notification/v/2.3.3
-Notice IDs: 283ea6cc2997a1a70da0049e09adf9317bb60ca1b51279b65196b83a69e1996b, eb8a6c84630461b352badcab1dbe5d0168c56d377358b2b8c86b51003272d5ef
-
 npm:@tauri-apps/plugin-opener@2.5.3
 Declared license: MIT OR Apache-2.0
 Source: https://www.npmjs.com/package/@tauri-apps/plugin-opener/v/2.5.3
-Notice IDs: 283ea6cc2997a1a70da0049e09adf9317bb60ca1b51279b65196b83a69e1996b, eb8a6c84630461b352badcab1dbe5d0168c56d377358b2b8c86b51003272d5ef
-
-npm:@tauri-apps/plugin-positioner@2.3.1
-Declared license: MIT OR Apache-2.0
-Source: https://www.npmjs.com/package/@tauri-apps/plugin-positioner/v/2.3.1
 Notice IDs: 283ea6cc2997a1a70da0049e09adf9317bb60ca1b51279b65196b83a69e1996b, eb8a6c84630461b352badcab1dbe5d0168c56d377358b2b8c86b51003272d5ef
 
 npm:@tauri-apps/plugin-process@2.3.1
@@ -4728,7 +4703,7 @@ limitations under the License.
 
 ============================================================
 Notice 283ea6cc2997a1a70da0049e09adf9317bb60ca1b51279b65196b83a69e1996b
-Used by: cargo:imgref@1.12.0, cargo:iri-string@0.7.10, cargo:rustls-platform-verifier@0.6.2, cargo:serialize-to-javascript-impl@0.1.2, cargo:serialize-to-javascript@0.1.2, cargo:tinyvec@1.11.0, cargo:ureq@2.12.1, cargo:utf8_iter@1.0.4, cargo:zeroize@1.8.2, cargo:zune-core@0.5.1, cargo:zune-jpeg@0.5.12, ml:@tensorflow/tfjs-backend-cpu@3.21.0, ml:@tensorflow/tfjs-converter@3.21.0, ml:@tensorflow/tfjs-core@3.21.0, ml:long@4.0.0, npm:@tauri-apps/plugin-autostart@2.5.1, npm:@tauri-apps/plugin-dialog@2.6.0, npm:@tauri-apps/plugin-notification@2.3.3, npm:@tauri-apps/plugin-opener@2.5.3, npm:@tauri-apps/plugin-positioner@2.3.1, npm:@tauri-apps/plugin-process@2.3.1, npm:@tauri-apps/plugin-updater@2.10.0
+Used by: cargo:imgref@1.12.0, cargo:iri-string@0.7.10, cargo:rustls-platform-verifier@0.6.2, cargo:serialize-to-javascript-impl@0.1.2, cargo:serialize-to-javascript@0.1.2, cargo:tinyvec@1.11.0, cargo:ureq@2.12.1, cargo:utf8_iter@1.0.4, cargo:zeroize@1.8.2, cargo:zune-core@0.5.1, cargo:zune-jpeg@0.5.12, ml:@tensorflow/tfjs-backend-cpu@3.21.0, ml:@tensorflow/tfjs-converter@3.21.0, ml:@tensorflow/tfjs-core@3.21.0, ml:long@4.0.0, npm:@tauri-apps/plugin-opener@2.5.3, npm:@tauri-apps/plugin-process@2.3.1, npm:@tauri-apps/plugin-updater@2.10.0
 Source: https://docs.rs/crate/imgref/1.12.0/source/LICENSE-APACHE
 Source: https://docs.rs/crate/iri-string/0.7.10/source/LICENSE-APACHE.txt
 Source: https://docs.rs/crate/rustls-platform-verifier/0.6.2/source/LICENSE-APACHE
@@ -5196,7 +5171,7 @@ SOFTWARE.
 
 ============================================================
 Notice 30fefc3a7d6a0041541858293bcbea2dde4caa4c0a5802f996a7f7e8c0085652
-Used by: cargo:adler2@2.0.1, cargo:anyhow@1.0.100, cargo:atomic-waker@1.1.2, cargo:camino@1.2.2, cargo:cargo-platform@0.1.9, cargo:cargo_metadata@0.19.2, cargo:displaydoc@0.2.5, cargo:dtoa@1.0.11, cargo:dyn-clone@1.0.20, cargo:erased-serde@0.4.9, cargo:fastrand@2.3.0, cargo:futures-lite@2.6.1, cargo:itoa@1.0.17, cargo:kuchikiki@0.8.8-speedreader, cargo:once_cell@1.21.3, cargo:parking@2.2.1, cargo:paste@1.0.15, cargo:pastey@0.1.1, cargo:pin-project-lite@0.2.16, cargo:proc-macro2@1.0.106, cargo:quote@1.0.44, cargo:ref-cast-impl@1.0.25, cargo:ref-cast@1.0.25, cargo:rustversion@1.0.22, cargo:semver@1.0.27, cargo:serde-untagged@0.1.9, cargo:serde@1.0.228, cargo:serde_core@1.0.228, cargo:serde_derive@1.0.228, cargo:serde_derive_internals@0.29.1, cargo:serde_json@1.0.149, cargo:serde_repr@0.1.20, cargo:servo_arc@0.2.0, cargo:syn@1.0.109, cargo:syn@2.0.114, cargo:thiserror-impl@1.0.69, cargo:thiserror-impl@2.0.18, cargo:thiserror@1.0.69, cargo:thiserror@2.0.18, cargo:typeid@1.0.3, cargo:unic-char-property@0.9.0, cargo:unic-char-range@0.9.0, cargo:unic-common@0.9.0, cargo:unic-ucd-ident@0.9.0, cargo:unic-ucd-version@0.9.0, cargo:unicode-ident@1.0.22, cargo:utf-8@0.7.6, cargo:zmij@1.0.19
+Used by: cargo:adler2@2.0.1, cargo:anyhow@1.0.100, cargo:atomic-waker@1.1.2, cargo:camino@1.2.2, cargo:cargo-platform@0.1.9, cargo:cargo_metadata@0.19.2, cargo:displaydoc@0.2.5, cargo:dtoa@1.0.11, cargo:dyn-clone@1.0.20, cargo:erased-serde@0.4.9, cargo:fastrand@2.3.0, cargo:futures-lite@2.6.1, cargo:itoa@1.0.17, cargo:kuchikiki@0.8.8-speedreader, cargo:once_cell@1.21.3, cargo:parking@2.2.1, cargo:paste@1.0.15, cargo:pastey@0.1.1, cargo:pin-project-lite@0.2.16, cargo:proc-macro2@1.0.106, cargo:quote@1.0.44, cargo:ref-cast-impl@1.0.25, cargo:ref-cast@1.0.25, cargo:rustversion@1.0.22, cargo:semver@1.0.27, cargo:serde-untagged@0.1.9, cargo:serde@1.0.228, cargo:serde_core@1.0.228, cargo:serde_derive@1.0.228, cargo:serde_derive_internals@0.29.1, cargo:serde_json@1.0.157, cargo:serde_repr@0.1.20, cargo:servo_arc@0.2.0, cargo:syn@1.0.109, cargo:syn@2.0.114, cargo:thiserror-impl@1.0.69, cargo:thiserror-impl@2.0.18, cargo:thiserror@1.0.69, cargo:thiserror@2.0.18, cargo:typeid@1.0.3, cargo:unic-char-property@0.9.0, cargo:unic-char-range@0.9.0, cargo:unic-common@0.9.0, cargo:unic-ucd-ident@0.9.0, cargo:unic-ucd-version@0.9.0, cargo:unicode-ident@1.0.22, cargo:utf-8@0.7.6, cargo:zmij@1.0.19
 Source: https://docs.rs/crate/adler2/2.0.1/source/LICENSE-MIT
 Source: https://docs.rs/crate/anyhow/1.0.100/source/LICENSE-MIT
 Source: https://docs.rs/crate/atomic-waker/1.1.2/source/LICENSE-MIT
@@ -5294,7 +5269,7 @@ THE SOFTWARE.
 
 ============================================================
 Notice 33ed9a8ecf556f161ec5d7e8761712f404d082bf9eeb8f6085d43517b5938be4
-Used by: cargo:form_urlencoded@1.2.2
+Used by: cargo:form_urlencoded@1.2.3
 Source: https://docs.rs/crate/form_urlencoded/1.2.2/source/LICENSE-MIT
 
 Copyright (c) 2013-2016 The rust-url developers
@@ -5709,7 +5684,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 
 ============================================================
 Notice 3ac27594ed56fd079c95a71f8beabc498c5b997ec31e91f4a18e59a5974adb2a
-Used by: cargo:rustls-webpki@0.103.13
+Used by: cargo:rustls-webpki@0.103.17
 Source: https://docs.rs/crate/rustls-webpki/0.103.13/source/LICENSE
 
 Except as otherwise noted, this project is licensed under the following
@@ -7304,7 +7279,7 @@ DEALINGS IN THE SOFTWARE.
 
 ============================================================
 Notice 4bf96504d6e83ce5c6fc7167f1795d9ceaa68e70ab86bc5d08ab93184262bbbe
-Used by: cargo:fdeflate@0.3.7, cargo:half@2.7.1, cargo:image-webp@0.2.4, cargo:image@0.25.9, cargo:miniz_oxide@0.8.9, cargo:pin-project-lite@0.2.16, cargo:raw-window-handle@0.6.2, cargo:sync_wrapper@1.0.2, cargo:tauri-build@2.5.5, cargo:tauri-codegen@2.5.4, cargo:tauri-macros@2.5.4, cargo:tauri-plugin-autostart@2.5.1, cargo:tauri-plugin-dialog@2.6.0, cargo:tauri-plugin-fs@2.4.5, cargo:tauri-plugin-notification@2.3.3, cargo:tauri-plugin-opener@2.5.3, cargo:tauri-plugin-positioner@2.3.1, cargo:tauri-plugin-process@2.3.1, cargo:tauri-plugin-single-instance@2.4.0, cargo:tauri-plugin-updater@2.10.0, cargo:tauri-plugin@2.5.3, cargo:tauri-runtime-wry@2.10.0, cargo:tauri-runtime@2.10.0, cargo:tauri-utils@2.8.2, cargo:tauri-winrt-notification@0.7.2, cargo:tauri@2.10.2, cargo:time-core@0.1.8, cargo:time-macros@0.2.26, cargo:time@0.3.46, native:nsis-tauri-utils@0.5.3, npm:@tauri-apps/api@2.0.1, npm:@tauri-apps/api@2.10.1
+Used by: cargo:fdeflate@0.3.7, cargo:half@2.7.1, cargo:image-webp@0.2.4, cargo:image@0.25.9, cargo:miniz_oxide@0.8.9, cargo:pin-project-lite@0.2.16, cargo:raw-window-handle@0.6.2, cargo:sync_wrapper@1.0.2, cargo:tauri-build@2.5.5, cargo:tauri-codegen@2.5.4, cargo:tauri-macros@2.5.4, cargo:tauri-plugin-autostart@2.5.1, cargo:tauri-plugin-dialog@2.6.0, cargo:tauri-plugin-fs@2.4.5, cargo:tauri-plugin-notification@2.3.3, cargo:tauri-plugin-opener@2.5.3, cargo:tauri-plugin-process@2.3.1, cargo:tauri-plugin-single-instance@2.4.0, cargo:tauri-plugin-updater@2.10.0, cargo:tauri-plugin@2.5.3, cargo:tauri-runtime-wry@2.10.0, cargo:tauri-runtime@2.10.0, cargo:tauri-utils@2.8.2, cargo:tauri-winrt-notification@0.7.2, cargo:tauri@2.10.2, cargo:time-core@0.1.8, cargo:time-macros@0.2.26, cargo:time@0.3.46, native:nsis-tauri-utils@0.5.3, npm:@tauri-apps/api@2.0.1, npm:@tauri-apps/api@2.10.1
 Source: https://docs.rs/crate/fdeflate/0.3.7/source/LICENSE-APACHE
 Source: https://docs.rs/crate/half/2.7.1/source/LICENSE-APACHE
 Source: https://docs.rs/crate/image-webp/0.2.4/source/LICENSE-APACHE
@@ -7321,7 +7296,6 @@ Source: https://docs.rs/crate/tauri-plugin-dialog/2.6.0/source/LICENSE_APACHE-2.
 Source: https://docs.rs/crate/tauri-plugin-fs/2.4.5/source/LICENSE_APACHE-2.0
 Source: https://docs.rs/crate/tauri-plugin-notification/2.3.3/source/LICENSE_APACHE-2.0
 Source: https://docs.rs/crate/tauri-plugin-opener/2.5.3/source/LICENSE_APACHE-2.0
-Source: https://docs.rs/crate/tauri-plugin-positioner/2.3.1/source/LICENSE_APACHE-2.0
 Source: https://docs.rs/crate/tauri-plugin-process/2.3.1/source/LICENSE_APACHE-2.0
 Source: https://docs.rs/crate/tauri-plugin-single-instance/2.4.0/source/LICENSE_APACHE-2.0
 Source: https://docs.rs/crate/tauri-plugin-updater/2.10.0/source/LICENSE_APACHE-2.0
@@ -10590,7 +10564,7 @@ Apache License
 
 ============================================================
 Notice 7a8093fb4a93f23e2bc9081b53b6187ea14a1c9303e513184726d8cdcbfa418a
-Used by: cargo:idna@1.1.0, cargo:percent-encoding@2.3.2, cargo:url@2.5.8
+Used by: cargo:idna@1.1.0, cargo:percent-encoding@2.3.2, cargo:url@2.5.9
 Source: https://docs.rs/crate/idna/1.1.0/source/LICENSE-MIT
 Source: https://docs.rs/crate/percent-encoding/2.3.2/source/LICENSE-MIT
 Source: https://docs.rs/crate/url/2.5.8/source/LICENSE-MIT
@@ -11618,7 +11592,7 @@ SOFTWARE.
 
 ============================================================
 Notice 85ad950cce8752f716dbf49be95b2639172cb49f291336d57f1fdc9989e38179
-Used by: cargo:anyhow@1.0.100, cargo:dtoa@1.0.11, cargo:dyn-clone@1.0.20, cargo:erased-serde@0.4.9, cargo:itoa@1.0.17, cargo:libc@0.2.180, cargo:paste@1.0.15, cargo:pastey@0.1.1, cargo:proc-macro2@1.0.106, cargo:quote@1.0.44, cargo:ref-cast-impl@1.0.25, cargo:ref-cast@1.0.25, cargo:rustversion@1.0.22, cargo:semver@1.0.27, cargo:serde-untagged@0.1.9, cargo:serde@1.0.228, cargo:serde_core@1.0.228, cargo:serde_derive@1.0.228, cargo:serde_derive_internals@0.29.1, cargo:serde_json@1.0.149, cargo:serde_repr@0.1.20, cargo:syn@2.0.114, cargo:thiserror-impl@1.0.69, cargo:thiserror-impl@2.0.18, cargo:thiserror@1.0.69, cargo:thiserror@2.0.18, cargo:typeid@1.0.3, cargo:unicode-ident@1.0.22, cargo:utf-8@0.7.6
+Used by: cargo:anyhow@1.0.100, cargo:dtoa@1.0.11, cargo:dyn-clone@1.0.20, cargo:erased-serde@0.4.9, cargo:itoa@1.0.17, cargo:libc@0.2.180, cargo:paste@1.0.15, cargo:pastey@0.1.1, cargo:proc-macro2@1.0.106, cargo:quote@1.0.44, cargo:ref-cast-impl@1.0.25, cargo:ref-cast@1.0.25, cargo:rustversion@1.0.22, cargo:semver@1.0.27, cargo:serde-untagged@0.1.9, cargo:serde@1.0.228, cargo:serde_core@1.0.228, cargo:serde_derive@1.0.228, cargo:serde_derive_internals@0.29.1, cargo:serde_json@1.0.157, cargo:serde_repr@0.1.20, cargo:syn@2.0.114, cargo:thiserror-impl@1.0.69, cargo:thiserror-impl@2.0.18, cargo:thiserror@1.0.69, cargo:thiserror@2.0.18, cargo:typeid@1.0.3, cargo:unicode-ident@1.0.22, cargo:utf-8@0.7.6
 Source: https://docs.rs/crate/anyhow/1.0.100/source/LICENSE-APACHE
 Source: https://docs.rs/crate/dtoa/1.0.11/source/LICENSE-APACHE
 Source: https://docs.rs/crate/dyn-clone/1.0.20/source/LICENSE-APACHE
@@ -12113,7 +12087,7 @@ limitations under the License.
 
 ============================================================
 Notice 89ff9689dcf9dd53968785d05a26f7898bb169dbfcada8d032b3e68cf0d55607
-Used by: cargo:tauri-build@2.5.5, cargo:tauri-codegen@2.5.4, cargo:tauri-macros@2.5.4, cargo:tauri-plugin-autostart@2.5.1, cargo:tauri-plugin-dialog@2.6.0, cargo:tauri-plugin-fs@2.4.5, cargo:tauri-plugin-notification@2.3.3, cargo:tauri-plugin-opener@2.5.3, cargo:tauri-plugin-positioner@2.3.1, cargo:tauri-plugin-process@2.3.1, cargo:tauri-plugin-updater@2.10.0, cargo:tauri-plugin@2.5.3, cargo:tauri-runtime-wry@2.10.0, cargo:tauri-runtime@2.10.0, cargo:tauri-utils@2.8.2, cargo:tauri-winrt-notification@0.7.2, cargo:tauri@2.10.2, npm:@tauri-apps/api@2.0.1, npm:@tauri-apps/api@2.10.1
+Used by: cargo:tauri-build@2.5.5, cargo:tauri-codegen@2.5.4, cargo:tauri-macros@2.5.4, cargo:tauri-plugin-autostart@2.5.1, cargo:tauri-plugin-dialog@2.6.0, cargo:tauri-plugin-fs@2.4.5, cargo:tauri-plugin-notification@2.3.3, cargo:tauri-plugin-opener@2.5.3, cargo:tauri-plugin-process@2.3.1, cargo:tauri-plugin-updater@2.10.0, cargo:tauri-plugin@2.5.3, cargo:tauri-runtime-wry@2.10.0, cargo:tauri-runtime@2.10.0, cargo:tauri-utils@2.8.2, cargo:tauri-winrt-notification@0.7.2, cargo:tauri@2.10.2, npm:@tauri-apps/api@2.0.1, npm:@tauri-apps/api@2.10.1
 Source: https://docs.rs/crate/tauri-build/2.5.5/source/LICENSE_MIT
 Source: https://docs.rs/crate/tauri-codegen/2.5.4/source/LICENSE_MIT
 Source: https://docs.rs/crate/tauri-macros/2.5.4/source/LICENSE_MIT
@@ -12122,7 +12096,6 @@ Source: https://docs.rs/crate/tauri-plugin-dialog/2.6.0/source/LICENSE_MIT
 Source: https://docs.rs/crate/tauri-plugin-fs/2.4.5/source/LICENSE_MIT
 Source: https://docs.rs/crate/tauri-plugin-notification/2.3.3/source/LICENSE_MIT
 Source: https://docs.rs/crate/tauri-plugin-opener/2.5.3/source/LICENSE_MIT
-Source: https://docs.rs/crate/tauri-plugin-positioner/2.3.1/source/LICENSE_MIT
 Source: https://docs.rs/crate/tauri-plugin-process/2.3.1/source/LICENSE_MIT
 Source: https://docs.rs/crate/tauri-plugin-updater/2.10.0/source/LICENSE_MIT
 Source: https://docs.rs/crate/tauri-runtime-wry/2.10.0/source/LICENSE_MIT
@@ -12500,7 +12473,7 @@ Permission is granted to anyone to use this software for any purpose, including 
 
 ============================================================
 Notice 954f335b8baf5e1a5748b3a1bf6eeb2ec0b28ae19813f02063d64be005765a76
-Used by: cargo:ahash@0.8.12, cargo:aligned@0.4.3, cargo:arrayvec@0.7.6, cargo:as-slice@0.2.1, cargo:atomic-waker@1.1.2, cargo:autocfg@1.5.0, cargo:base64@0.22.1, cargo:bitflags@1.3.2, cargo:bitflags@2.10.0, cargo:bitstream-io@4.9.0, cargo:bumpalo@3.19.1, cargo:camino@1.2.2, cargo:cc@1.2.55, cargo:cfg-if@1.0.4, cargo:crossbeam-channel@0.5.15, cargo:crossbeam-deque@0.8.6, cargo:crossbeam-epoch@0.9.18, cargo:crossbeam-utils@0.8.21, cargo:displaydoc@0.2.5, cargo:either@1.15.0, cargo:equivalent@1.0.2, cargo:fastrand@2.3.0, cargo:find-msvc-tools@0.1.9, cargo:flate2@1.1.9, cargo:fnv@1.0.7, cargo:form_urlencoded@1.2.2, cargo:futf@0.1.5, cargo:futures-lite@2.6.1, cargo:gif@0.14.1, cargo:glob@0.3.3, cargo:hashbrown@0.12.3, cargo:hashbrown@0.14.5, cargo:hashbrown@0.16.1, cargo:heck@0.5.0, cargo:html5ever@0.29.1, cargo:httparse@1.10.1, cargo:hyper-rustls@0.27.7, cargo:idna@1.1.0, cargo:idna_adapter@1.2.1, cargo:indexmap@1.9.3, cargo:indexmap@2.13.0, cargo:itertools@0.14.0, cargo:jobserver@0.1.34, cargo:keyboard-types@0.7.0, cargo:lazy_static@1.5.0, cargo:lock_api@0.4.14, cargo:log@0.4.29, cargo:markup5ever@0.14.1, cargo:match_token@0.1.0, cargo:mime@0.3.17, cargo:muda@0.17.1, cargo:nodrop@0.1.14, cargo:num-bigint@0.4.6, cargo:num-derive@0.4.2, cargo:num-integer@0.1.46, cargo:num-rational@0.4.2, cargo:num-traits@0.2.19, cargo:once_cell@1.21.3, cargo:parking@2.2.1, cargo:parking_lot@0.12.5, cargo:parking_lot_core@0.9.12, cargo:percent-encoding@2.3.2, cargo:pkg-config@0.3.32, cargo:png@0.17.16, cargo:png@0.18.0, cargo:proc-macro-hack@0.5.20+deprecated, cargo:profiling-procmacros@1.0.17, cargo:profiling@1.0.17, cargo:rayon-core@1.13.0, cargo:rayon@1.11.0, cargo:regex-automata@0.4.14, cargo:regex-syntax@0.8.9, cargo:regex@1.12.3, cargo:ring@0.17.14, cargo:rustc_version@0.4.1, cargo:rustls@0.23.36, cargo:scopeguard@1.2.0, cargo:serde_with@3.16.1, cargo:serde_with_macros@3.16.1, cargo:servo_arc@0.2.0, cargo:smallvec@1.15.1, cargo:socket2@0.6.2, cargo:stable_deref_trait@1.2.1, cargo:string_cache@0.8.9, cargo:string_cache_codegen@0.5.4, cargo:syn@1.0.109, cargo:tempfile@3.24.0, cargo:tendril@0.4.3, cargo:thread_local@1.1.9, cargo:tray-icon@0.21.3, cargo:unic-char-property@0.9.0, cargo:unic-char-range@0.9.0, cargo:unic-common@0.9.0, cargo:unic-ucd-ident@0.9.0, cargo:unic-ucd-version@0.9.0, cargo:unicode-normalization@0.1.25, cargo:unicode-segmentation@1.12.0, cargo:url@2.5.8, cargo:uuid@1.20.0, cargo:vcpkg@0.2.15, cargo:version_check@0.9.5, cargo:wasm-bindgen-macro-support@0.2.108, cargo:wasm-bindgen-macro@0.2.108, cargo:wasm-bindgen-shared@0.2.108, cargo:wasm-bindgen@0.2.108, cargo:weezl@0.1.12, cargo:window-vibrancy@0.6.0, cargo:wry@0.54.1
+Used by: cargo:ahash@0.8.12, cargo:aligned@0.4.3, cargo:arrayvec@0.7.6, cargo:as-slice@0.2.1, cargo:atomic-waker@1.1.2, cargo:autocfg@1.5.0, cargo:base64@0.22.1, cargo:bitflags@1.3.2, cargo:bitflags@2.10.0, cargo:bitstream-io@4.9.0, cargo:bumpalo@3.19.1, cargo:camino@1.2.2, cargo:cc@1.2.55, cargo:cfg-if@1.0.4, cargo:crossbeam-channel@0.5.15, cargo:crossbeam-deque@0.8.6, cargo:crossbeam-epoch@0.9.18, cargo:crossbeam-utils@0.8.21, cargo:displaydoc@0.2.5, cargo:either@1.15.0, cargo:equivalent@1.0.2, cargo:fastrand@2.3.0, cargo:find-msvc-tools@0.1.9, cargo:flate2@1.1.9, cargo:fnv@1.0.7, cargo:form_urlencoded@1.2.3, cargo:futf@0.1.5, cargo:futures-lite@2.6.1, cargo:gif@0.14.1, cargo:glob@0.3.3, cargo:hashbrown@0.12.3, cargo:hashbrown@0.14.5, cargo:hashbrown@0.16.1, cargo:heck@0.5.0, cargo:html5ever@0.29.1, cargo:httparse@1.10.1, cargo:hyper-rustls@0.27.7, cargo:idna@1.1.0, cargo:idna_adapter@1.2.1, cargo:indexmap@1.9.3, cargo:indexmap@2.13.0, cargo:itertools@0.14.0, cargo:jobserver@0.1.34, cargo:keyboard-types@0.7.0, cargo:lazy_static@1.5.0, cargo:lock_api@0.4.14, cargo:log@0.4.29, cargo:markup5ever@0.14.1, cargo:match_token@0.1.0, cargo:mime@0.3.17, cargo:muda@0.17.1, cargo:nodrop@0.1.14, cargo:num-bigint@0.4.6, cargo:num-derive@0.4.2, cargo:num-integer@0.1.46, cargo:num-rational@0.4.2, cargo:num-traits@0.2.19, cargo:once_cell@1.21.3, cargo:parking@2.2.1, cargo:parking_lot@0.12.5, cargo:parking_lot_core@0.9.12, cargo:percent-encoding@2.3.2, cargo:pkg-config@0.3.32, cargo:png@0.17.16, cargo:png@0.18.0, cargo:proc-macro-hack@0.5.20+deprecated, cargo:profiling-procmacros@1.0.17, cargo:profiling@1.0.17, cargo:rayon-core@1.13.0, cargo:rayon@1.11.0, cargo:regex-automata@0.4.14, cargo:regex-syntax@0.8.9, cargo:regex@1.12.3, cargo:ring@0.17.14, cargo:rustc_version@0.4.1, cargo:rustls@0.23.49, cargo:scopeguard@1.2.0, cargo:serde_with@3.16.1, cargo:serde_with_macros@3.16.1, cargo:servo_arc@0.2.0, cargo:smallvec@1.15.1, cargo:socket2@0.6.2, cargo:stable_deref_trait@1.2.1, cargo:string_cache@0.8.9, cargo:string_cache_codegen@0.5.4, cargo:syn@1.0.109, cargo:tempfile@3.24.0, cargo:tendril@0.4.3, cargo:thread_local@1.1.9, cargo:tray-icon@0.21.3, cargo:unic-char-property@0.9.0, cargo:unic-char-range@0.9.0, cargo:unic-common@0.9.0, cargo:unic-ucd-ident@0.9.0, cargo:unic-ucd-version@0.9.0, cargo:unicode-normalization@0.1.25, cargo:unicode-segmentation@1.12.0, cargo:url@2.5.9, cargo:uuid@1.20.0, cargo:vcpkg@0.2.15, cargo:version_check@0.9.5, cargo:wasm-bindgen-macro-support@0.2.108, cargo:wasm-bindgen-macro@0.2.108, cargo:wasm-bindgen-shared@0.2.108, cargo:wasm-bindgen@0.2.108, cargo:weezl@0.1.12, cargo:window-vibrancy@0.6.0, cargo:wry@0.54.1
 Source: https://docs.rs/crate/ahash/0.8.12/source/LICENSE-APACHE
 Source: https://docs.rs/crate/aligned/0.4.3/source/LICENSE-APACHE
 Source: https://docs.rs/crate/arrayvec/0.7.6/source/LICENSE-APACHE
@@ -20356,7 +20329,7 @@ THE SOFTWARE.
 
 ============================================================
 Notice a3320aa8d192a02cc2c9f31ebcceb861d71b737acdff1397d0d8a49361e86e73
-Used by: cargo:hyper-rustls@0.27.7, cargo:rustls@0.23.36
+Used by: cargo:hyper-rustls@0.27.7, cargo:rustls@0.23.49
 Source: https://docs.rs/crate/hyper-rustls/0.27.7/source/LICENSE-MIT
 Source: https://docs.rs/crate/rustls/0.23.36/source/LICENSE-MIT
 
@@ -20817,7 +20790,7 @@ DEALINGS IN THE SOFTWARE.
 
 ============================================================
 Notice af6da3f3f6b4929e02f81fd890835fd6d70ffddae12a8d735c0d7f294ac5ffd7
-Used by: cargo:hyper-rustls@0.27.7, cargo:rustls@0.23.36
+Used by: cargo:hyper-rustls@0.27.7, cargo:rustls@0.23.49
 Source: https://docs.rs/crate/hyper-rustls/0.27.7/source/LICENSE-ISC
 Source: https://docs.rs/crate/rustls/0.23.36/source/LICENSE-ISC
 
@@ -24005,7 +23978,7 @@ limitations under the License.
 
 ============================================================
 Notice d30183ec6610abca89d6095d5f1dc56ea50248a1001cbb4549fadc3a582f6f9a
-Used by: cargo:webpki-roots@0.26.11, cargo:webpki-roots@1.0.6
+Used by: cargo:webpki-roots@0.26.11, cargo:webpki-roots@1.0.12
 Source: https://docs.rs/crate/webpki-roots/0.26.11/source/LICENSE
 Source: https://docs.rs/crate/webpki-roots/1.0.6/source/LICENSE
 
@@ -25185,21 +25158,16 @@ Permission is granted to anyone to use this software for any purpose, including 
 
 ============================================================
 Notice eb8a6c84630461b352badcab1dbe5d0168c56d377358b2b8c86b51003272d5ef
-Used by: cargo:tauri-plugin-autostart@2.5.1, cargo:tauri-plugin-dialog@2.6.0, cargo:tauri-plugin-fs@2.4.5, cargo:tauri-plugin-notification@2.3.3, cargo:tauri-plugin-opener@2.5.3, cargo:tauri-plugin-positioner@2.3.1, cargo:tauri-plugin-process@2.3.1, cargo:tauri-plugin-single-instance@2.4.0, cargo:tauri-plugin-updater@2.10.0, npm:@tauri-apps/plugin-autostart@2.5.1, npm:@tauri-apps/plugin-dialog@2.6.0, npm:@tauri-apps/plugin-notification@2.3.3, npm:@tauri-apps/plugin-opener@2.5.3, npm:@tauri-apps/plugin-positioner@2.3.1, npm:@tauri-apps/plugin-process@2.3.1, npm:@tauri-apps/plugin-updater@2.10.0
+Used by: cargo:tauri-plugin-autostart@2.5.1, cargo:tauri-plugin-dialog@2.6.0, cargo:tauri-plugin-fs@2.4.5, cargo:tauri-plugin-notification@2.3.3, cargo:tauri-plugin-opener@2.5.3, cargo:tauri-plugin-process@2.3.1, cargo:tauri-plugin-single-instance@2.4.0, cargo:tauri-plugin-updater@2.10.0, npm:@tauri-apps/plugin-opener@2.5.3, npm:@tauri-apps/plugin-process@2.3.1, npm:@tauri-apps/plugin-updater@2.10.0
 Source: https://docs.rs/crate/tauri-plugin-autostart/2.5.1/source/LICENSE.spdx
 Source: https://docs.rs/crate/tauri-plugin-dialog/2.6.0/source/LICENSE.spdx
 Source: https://docs.rs/crate/tauri-plugin-fs/2.4.5/source/LICENSE.spdx
 Source: https://docs.rs/crate/tauri-plugin-notification/2.3.3/source/LICENSE.spdx
 Source: https://docs.rs/crate/tauri-plugin-opener/2.5.3/source/LICENSE.spdx
-Source: https://docs.rs/crate/tauri-plugin-positioner/2.3.1/source/LICENSE.spdx
 Source: https://docs.rs/crate/tauri-plugin-process/2.3.1/source/LICENSE.spdx
 Source: https://docs.rs/crate/tauri-plugin-single-instance/2.4.0/source/LICENSE.spdx
 Source: https://docs.rs/crate/tauri-plugin-updater/2.10.0/source/LICENSE.spdx
-Source: https://unpkg.com/@tauri-apps/plugin-autostart@2.5.1/LICENSE.spdx
-Source: https://unpkg.com/@tauri-apps/plugin-dialog@2.6.0/LICENSE.spdx
-Source: https://unpkg.com/@tauri-apps/plugin-notification@2.3.3/LICENSE.spdx
 Source: https://unpkg.com/@tauri-apps/plugin-opener@2.5.3/LICENSE.spdx
-Source: https://unpkg.com/@tauri-apps/plugin-positioner@2.3.1/LICENSE.spdx
 Source: https://unpkg.com/@tauri-apps/plugin-process@2.3.1/LICENSE.spdx
 Source: https://unpkg.com/@tauri-apps/plugin-updater@2.10.0/LICENSE.spdx
 

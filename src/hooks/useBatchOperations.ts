@@ -1,28 +1,38 @@
-import { useState, useCallback } from "react";
-import { pasteItem } from "../lib/paste";
+import { useState, useCallback, useMemo, useRef } from "react";
+import { MAX_TEXT_SIZE } from "../lib/constants";
+import type { AppSettings } from "../lib/settings";
+import { pasteItem, PasteInjectionError } from "../lib/paste";
 import { textEntry } from "../lib/clipboard-utils";
-import { dbGetItem, readImageBase64 } from "../lib/tauri";
+import { dbGetItem } from "../lib/tauri";
 import type { ClipboardEntry } from "../types/clipboard";
 import type { TFunction } from "../lib/i18n";
 
-const MAX_UNDO_BYTES = 50 * 1024 * 1024; // 50 MB total budget for batch image snapshots
-const SNAPSHOT_CONCURRENCY = 5;
-
 interface UseBatchOperationsDeps {
   filtered: ClipboardEntry[];
-  batchRemoveItems: (ids: number[]) => Promise<void>;
-  restoreBatchItems: (
-    entries: ClipboardEntry[],
-    imageSnapshots?: Map<number, string>,
-  ) => Promise<void>;
+  settings?: Pick<AppSettings, "pasteMode" | "alwaysOnTop" | "windowMode">;
+  hideGenerationRef?: React.RefObject<number>;
+  onCopied?: (message?: string) => Promise<void>;
+  deleteClips: (ids: number[]) => Promise<boolean>;
+  showCopy?: (msg: string) => void;
   showInfo: (msg: string, action?: { label: string; onClick: () => void }) => void;
   showError: (msg: string) => void;
   t: TFunction;
 }
 
 export function useBatchOperations(deps: UseBatchOperationsDeps) {
-  const { filtered, batchRemoveItems, restoreBatchItems, showInfo, showError, t } = deps;
-  const [multiSelected, setMultiSelected] = useState<Set<number>>(new Set());
+  const { filtered, deleteClips, showInfo, showError, t, settings, hideGenerationRef, onCopied } =
+    deps;
+  const { showCopy = showInfo } = deps;
+  const autoPaste =
+    settings?.pasteMode === "auto" && !settings.alwaysOnTop && settings.windowMode !== "pinned";
+  const copying = useRef(false);
+  const [batchSeparator, setBatchSeparator] = useState("\n");
+  const [selectedIds, setMultiSelected] = useState<Set<number>>(new Set());
+  // Batch actions touch only what the user can see; a filter hides clips without deselecting them.
+  const multiSelected = useMemo(
+    () => new Set(filtered.filter((i) => selectedIds.has(i.id)).map((i) => i.id)),
+    [filtered, selectedIds],
+  );
 
   const handleToggleMultiSelect = useCallback((id: number) => {
     setMultiSelected((prev) => {
@@ -35,106 +45,108 @@ export function useBatchOperations(deps: UseBatchOperationsDeps) {
 
   const handleBatchDelete = useCallback(async () => {
     const ids = [...multiSelected];
-    if (ids.length === 0) return;
-    const itemsToDelete: ClipboardEntry[] = [];
-    try {
-      for (const id of ids) itemsToDelete.push(await dbGetItem(id));
-    } catch {
-      showError(t("toast.loadFailed"));
-      return;
-    }
-    // Snapshot image files BEFORE delete — backend delete also removes PNGs
-    // from disk, so undo needs a source to restore from. Process in chunks of
-    // SNAPSHOT_CONCURRENCY and stop when total bytes exceed MAX_UNDO_BYTES.
-    // Items past the budget are excluded from undo so memory stays bounded.
-    const imageItems = itemsToDelete.filter((i) => i.content_type === "image" && i.image_path);
-    const imageSnapshots = new Map<number, string>();
-    let totalBytes = 0;
-    for (let i = 0; i < imageItems.length; i += SNAPSHOT_CONCURRENCY) {
-      if (totalBytes >= MAX_UNDO_BYTES) break;
-      const chunk = imageItems.slice(i, i + SNAPSHOT_CONCURRENCY);
-      await Promise.all(
-        chunk.map(async (item) => {
-          if (totalBytes >= MAX_UNDO_BYTES) return;
-          try {
-            const b64 = await readImageBase64(item.image_path!);
-            // base64 length ≈ encoded size in bytes (1 char = 1 byte for ASCII)
-            if (!b64 || totalBytes + b64.length > MAX_UNDO_BYTES) return;
-            totalBytes += b64.length;
-            imageSnapshots.set(item.id, b64);
-          } catch {
-            // Without a snapshot, this image is excluded from undo.
-          }
-        }),
-      );
-    }
-    try {
-      await batchRemoveItems(ids);
-    } catch {
-      return; // error toast already shown by useDatabase
-    }
-    setMultiSelected(new Set());
-    if (itemsToDelete.length > 0) {
-      // Image items without a snapshot can't be restored: backend delete
-      // already removed the PNG file, so re-creating the DB row would point
-      // at a missing path. Drop them from the undo set; only items with
-      // recoverable data remain undoable.
-      const restorable = itemsToDelete.filter(
-        (i) => i.content_type !== "image" || imageSnapshots.has(i.id),
-      );
-      const skipped = itemsToDelete.length - restorable.length;
-
-      // Pick the right toast variant based on what's actually recoverable:
-      //  - All recoverable → standard "Deleted N items" with Undo.
-      //  - Partial          → "Deleted N items (M cannot be undone)" with Undo
-      //                       (the action only restores items that have data).
-      //  - Nothing          → standard text, NO Undo (button would be a no-op).
-      const message =
-        skipped === 0
-          ? t("toast.deletedItems", { count: itemsToDelete.length })
-          : t("toast.deletedItemsSkipped", { count: itemsToDelete.length, skipped });
-      const undoAction =
-        restorable.length === 0
-          ? undefined
-          : {
-              label: t("undo"),
-              onClick: () => restoreBatchItems(restorable, imageSnapshots).catch(() => {}),
-            };
-      showInfo(message, undoAction);
-    }
-  }, [multiSelected, batchRemoveItems, restoreBatchItems, showInfo, showError, t]);
+    if (!ids.length || !(await deleteClips(ids))) return false;
+    // Keep hidden selections and any new selection made while the write was pending.
+    setMultiSelected((prev) => {
+      const next = new Set(prev);
+      for (const id of ids) next.delete(id);
+      return next;
+    });
+    return true;
+  }, [multiSelected, deleteClips]);
 
   const handleBatchCopy = useCallback(
     async (separator: string) => {
-      const selected = filtered.filter((i) => multiSelected.has(i.id));
-      const texts: string[] = [];
-      try {
-        for (const item of selected) {
-          if (item.content_type === "text") texts.push((await dbGetItem(item.id)).content);
-        }
-      } catch {
+      setBatchSeparator(separator);
+      if (copying.current || !multiSelected.size) return;
+      const hideGeneration = hideGenerationRef?.current;
+      const popupGeneration = window.__beetrootPopup ?? 0;
+      const isCurrent = () =>
+        hideGeneration === hideGenerationRef?.current &&
+        popupGeneration === (window.__beetrootPopup ?? 0);
+      const selected = filtered.filter((i) => multiSelected.has(i.id) && i.content_type === "text");
+      const image =
+        !selected.length && multiSelected.size === 1
+          ? filtered.find((i) => multiSelected.has(i.id))
+          : undefined;
+      if (!selected.length && !image) {
+        showInfo(t("toast.oneImage"));
+        return;
+      }
+      if (image && !image.image_path) {
         showError(t("toast.loadFailed"));
         return;
       }
-      if (texts.length === 0) return;
-      const skipped = selected.length - texts.length;
-      const merged = texts.join(separator);
+      copying.current = true;
+      let writing = false;
       try {
-        await pasteItem(textEntry(merged), false);
-        setMultiSelected(new Set());
-        if (skipped > 0) {
-          showInfo(t("toast.pastedItemsSkipped", { count: texts.length, skipped }));
-        } else {
-          showInfo(t("toast.pastedItems", { count: texts.length }));
+        const encoder = new TextEncoder();
+        let bytes = encoder.encode(separator).length * Math.max(0, selected.length - 1);
+        const texts: string[] = [];
+        // Keep IPC and memory bounded. Promise.all preserves display order within each group.
+        for (let i = 0; i < selected.length; i += 4) {
+          const rows = await Promise.all(
+            selected.slice(i, i + 4).map((item) => dbGetItem(item.id)),
+          );
+          if (!isCurrent()) return;
+          for (const row of rows) {
+            bytes += encoder.encode(row.content).length;
+            if (row.content_type !== "text" || bytes > MAX_TEXT_SIZE) {
+              showError(t("toast.loadFailed"));
+              return;
+            }
+            texts.push(row.content);
+          }
         }
-      } catch {
-        showError(t("toast.pasteFailed"));
+        writing = true;
+        const result = await pasteItem(
+          image ?? textEntry(texts.join(separator)),
+          autoPaste,
+          "plain",
+          isCurrent,
+          popupGeneration,
+        );
+        // Native paste can hide this popup before it returns. Leave a reopened popup alone.
+        if (!result && !isCurrent()) return;
+        if ((window.__beetrootPopup ?? 0) > popupGeneration + 1) return;
+        setMultiSelected((prev) => {
+          const next = new Set(prev);
+          for (const id of multiSelected) next.delete(id);
+          return next;
+        });
+        const count = image ? 1 : texts.length;
+        const skipped = multiSelected.size - count;
+        if (result?.status === "pasted") {
+          showInfo(
+            t(skipped ? "toast.pastedItemsSkipped" : "toast.pastedItems", { count, skipped }),
+          );
+        } else {
+          const message = skipped ? t("toast.copiedItemsSkipped", { count, skipped }) : undefined;
+          if (result?.status === "copied" && onCopied) await onCopied(message);
+          else showCopy(message ?? t("toast.copied"));
+        }
+      } catch (error) {
+        if (isCurrent() || error instanceof PasteInjectionError)
+          showError(t(writing ? "toast.pasteFailed" : "toast.loadFailed"));
+      } finally {
+        copying.current = false;
       }
     },
-    [filtered, multiSelected, showInfo, showError, t],
+    [
+      filtered,
+      multiSelected,
+      autoPaste,
+      hideGenerationRef,
+      onCopied,
+      showCopy,
+      showInfo,
+      showError,
+      t,
+    ],
   );
 
   return {
+    batchSeparator,
     multiSelected,
     setMultiSelected,
     handleToggleMultiSelect,

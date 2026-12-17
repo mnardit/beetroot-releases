@@ -127,7 +127,7 @@ choco install beetroot
 
 - **5 integrierte Vision-Prompts** — Text lesen, Bild beschreiben, Daten extrahieren, Bild zusammenfassen, Bildtext übersetzen
 - **Funktioniert mit jedem Bild in der Historie** — Screenshots, Fotos, Scans, handschriftliche Notizen
-- **Cloud + lokal** — GPT-5.4, Claude, Gemini oder lokale Modelle (Ollama llava/bakllava/moondream, LM Studio)
+- **Cloud + lokal** — GPT-6, Claude, Gemini oder lokale Modelle (Ollama llava/bakllava/moondream, LM Studio)
 - **Eigene Vision-Prompts** — unter Einstellungen → KI → Typ „Bild" erstellen
 - **Anwendungsfälle:** handschriftliche Rezepte lesen, Daten aus Quittungen extrahieren, fremdsprachige Screenshots per OCR erfassen, Diagramme und Grafiken beschreiben
 
@@ -206,7 +206,7 @@ Ja. Kostenlos für private und gewerbliche Nutzung — keine Werbung, keine Test
 Die Historie wird lokal gespeichert. Cloud-KI erhält nur ausgewählte Inhalte und den Prompt, wenn du eine Transformation anforderst. Lokale KI nutzt einen Loopback-Server; dessen Protokollierung und Netzwerkverhalten hängen von seiner Konfiguration ab. Updates und Schlüsseltests senden ebenfalls Anfragen. Siehe [PRIVACY.md](PRIVACY.md).
 
 **Kann Beetroot Text aus Bildern lesen?**
-Ja. Rechtsklick auf ein Bild in der Zwischenablage-Historie → KI → Text lesen. Funktioniert mit Cloud-Anbietern (GPT-5.4, Claude, Gemini) und lokalen Vision-Modellen (Ollama llava, LM Studio). Für einfache Texterkennung ohne KI gibt es die integrierte OCR-Funktion (native Windows-Engine, komplett offline).
+Ja. Rechtsklick auf ein Bild in der Zwischenablage-Historie → KI → Text lesen. Funktioniert mit Cloud-Anbietern (GPT-6, Claude, Gemini) und lokalen Vision-Modellen (Ollama llava, LM Studio). Für einfache Texterkennung ohne KI gibt es die integrierte OCR-Funktion (native Windows-Engine, komplett offline).
 
 **Funktioniert KI-Vision offline?**
 Ja, mit einem heruntergeladenen Modell auf einem lokalen Server. Beetroot verbindet sich über Loopback; prüfe die Einstellungen des Servers für den Offline-Betrieb.

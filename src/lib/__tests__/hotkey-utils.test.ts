@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import {
   isAllowedKeyCode,
+  isUndoHotkey,
   buildHotkey,
   displayHotkey,
   MODIFIER_MAP,
@@ -8,6 +9,15 @@ import {
   DEFAULT_HOTKEY,
   CODE_DISPLAY,
 } from "../hotkey-utils";
+
+it("reserves the local Z for undo while allowing French W and German Y", () => {
+  expect(isUndoHotkey("Ctrl+KeyZ", AZERTY_LABELS)).toBe(false);
+  expect(isUndoHotkey("Ctrl+KeyZ", QWERTZ_LABELS)).toBe(false);
+  expect(isUndoHotkey("Ctrl+KeyW", AZERTY_LABELS)).toBe(true);
+  expect(isUndoHotkey("Ctrl+KeyY", QWERTZ_LABELS)).toBe(true);
+  expect(isUndoHotkey("Ctrl+KeyZ", {})).toBe(true);
+  expect(isUndoHotkey("Ctrl+KeyZ", { KeyZ: "я" })).toBe(true);
+});
 
 // ── Simulated AZERTY labels (from ToUnicodeEx / LABEL_CACHE) ──
 // These mirror what the Rust backend returns for French AZERTY layout.
