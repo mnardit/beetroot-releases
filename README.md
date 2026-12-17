@@ -1,8 +1,28 @@
-# Beetroot
+<p align="center">
+  <img src="docs/screenshots/hero-dark.png" alt="Beetroot clipboard manager for Windows" width="700" />
+</p>
 
-[English](README.md) · [Deutsch](README.de.md) · [Español](README.es.md) · [Русский](README.ru.md) · [中文](README.zh.md) · [日本語](README.ja.md)
+<h1 align="center">Beetroot</h1>
 
-**[Beetroot 1.6.8](https://github.com/mnardit/beetroot-releases/releases/tag/v1.6.8)** · [Download for Windows](https://github.com/mnardit/beetroot-releases/releases/latest) · [Microsoft Store](https://apps.microsoft.com/detail/9ng50mkds58x) · [Website](https://max.nardit.com/beetroot)
+<p align="center">
+  <a href="https://github.com/mnardit/beetroot-releases">Source code</a> · <a href="CONTRIBUTING.md">Contribute</a> · <a href="https://max.nardit.com">Max Nardit</a>
+</p>
+
+<p align="center">
+  <a href="https://github.com/mnardit/beetroot-releases/releases/latest"><img src="https://img.shields.io/github/v/release/mnardit/beetroot-releases?label=version" alt="Version"></a>
+  <a href="https://github.com/mnardit/beetroot-releases/releases"><img src="https://img.shields.io/github/downloads/mnardit/beetroot-releases/total" alt="Downloads"></a>
+  <img src="https://img.shields.io/badge/platform-Windows%2010%2F11-0078D4" alt="Windows 10/11">
+  <img src="https://img.shields.io/badge/price-free-brightgreen" alt="Free">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache%202.0-blue" alt="Apache 2.0"></a>
+</p>
+
+<p align="center">
+  <a href="https://github.com/mnardit/beetroot-releases/releases/latest"><strong>Download Beetroot (free)</strong></a> · <a href="https://apps.microsoft.com/detail/9ng50mkds58x">Microsoft Store</a> · <a href="https://max.nardit.com/beetroot">Website</a> · <a href="https://github.com/mnardit/beetroot-releases/releases">Changelog</a>
+</p>
+
+<p align="center">
+  <b>English</b> · <a href="README.de.md">Deutsch</a> · <a href="README.es.md">Español</a> · <a href="README.ru.md">Русский</a> · <a href="README.zh.md">中文</a> · <a href="README.ja.md">日本語</a>
+</p>
 
 I’m [Max Nardit](https://max.nardit.com). I made Beetroot, a free, open-source clipboard manager for Windows. No ads, trials or paid tiers.
 
@@ -17,10 +37,6 @@ I’m [Max Nardit](https://max.nardit.com). I made Beetroot, a free, open-source
 **A cleaner look.** I redid the clip list, Settings and the welcome guide. The shortcuts are easier to spot now.
 
 ## Screenshots
-
-<p align="center">
-  <img src="docs/screenshots/hero-dark.png" alt="Clipboard history in Beetroot’s dark theme" width="700">
-</p>
 
 <p align="center">
   <img src="docs/screenshots/tags.png" alt="Filtering clips by tag" width="46%">
