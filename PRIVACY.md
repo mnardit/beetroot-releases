@@ -2,51 +2,55 @@
 
 **Beetroot Clipboard Manager**
 
-**Last updated:** September 8, 2026
+**Last updated:** 2026-12-17
 
-This policy describes Beetroot 1.6.7 and later. Versions before 1.6.7 store AI keys in WebView settings instead of Windows Credential Manager.
+This policy describes Beetroot 1.6.8. Versions before 1.6.7 store AI keys in WebView settings instead of Windows Credential Manager.
 
 ## 1. What Beetroot Stores
 
 Beetroot is a Windows clipboard manager created by [Max Nardit](https://max.nardit.com). While monitoring is enabled, it captures supported clipboard content unless an exclusion or size limit applies. Clipboard history can contain passwords, personal information, financial data and private communications.
 
-Stored history includes text, HTML for formatted paste, PNG images, timestamps, notes, source application names, window titles and app icons. The database is not encrypted. Other software running as your Windows user may be able to read it.
+Stored history includes text, HTML for formatted paste, PNG images, timestamps, notes, stars, tags, source application names, window titles, app icons and executable names or paths. The database is not encrypted. Other software running as your Windows user may be able to read it.
+
+Tag names, colors and assignments stay in the local history database. On first setup or upgrade to 1.6.8, profiles without tags get four examples (`work`, `personal`, `code` and `ideas`). Deleting them does not bring them back on restart.
 
 The default data location is `%APPDATA%/com.beetroot.desktop/`, containing `clipboard.db`, the `images/` folder and database backups. **Settings > Data** shows the actual selected folder, which can differ after a Move or Switch. Files placed in a synced folder may be uploaded by your sync software; Beetroot cannot control that software.
 
-Non-secret settings, including preferences, model selection and custom prompts, are stored separately in the WebView's `localStorage`.
+Non-secret settings, including preferences, model selection and custom prompts, are stored separately in the WebView’s `localStorage`. The excluded program file names are stored there as `excludedApps` in `beetroot_settings`.
 
 ### API Keys
 
-Cloud API keys in this source version are stored in Windows Credential Manager, separately from settings. New keys briefly pass through the key editor and native command when saved. The native app loads them for provider requests; there is no frontend command to read a saved key back.
+Cloud API keys saved in Settings are stored in Windows Credential Manager, separately from settings. New keys briefly pass through the key editor and native command when saved. The native app loads them for provider requests. There is no frontend command to read a saved key back.
 
-When upgrading from localStorage-based storage, each legacy key is removed only after a successful verified vault write. Failed migration preserves remaining keys for retry; ordinary settings saves do not erase them. Existing backups or old profiles may still contain legacy copies. Credential Manager does not protect against malicious software running as your Windows user.
+On upgrade, Beetroot keeps an existing key in Credential Manager. Otherwise, it writes and verifies the legacy key before removing the old copy from WebView settings. If migration fails, you can retry or explicitly discard the old key. Ordinary settings saves cannot overwrite pending keys. Existing backups or old profiles may still contain legacy copies. Credential Manager does not protect against malicious software running as your Windows user.
 
-Saving or deleting a key takes effect independently of the bottom **Save** button for other settings. **Test** sends the saved key to the provider without sending clipboard content.
+Provider and model changes save automatically. Use **Save key now** or the delete button separately for the key. **Test** sends the saved key to the provider without sending clipboard content.
 
 ## 2. Network Activity
 
 Beetroot does not run a service that receives your clipboard history and has no built-in analytics or automatic crash-report uploads. That does not mean every feature is offline.
 
-| Action                              | Data sent                                                               | Destination / trigger                                               |
-| ----------------------------------- | ----------------------------------------------------------------------- | ------------------------------------------------------------------- |
-| Cloud AI transform                  | Selected text or image, prompt, model parameters and API authentication | Selected provider, when you request a transform                     |
-| Saved-key test                      | API authentication in a model-list request, no clipboard content        | Selected provider, when you press **Test**                          |
-| Local AI transform                  | Selected text or image, prompt and model parameters                     | Your loopback server, when you request a transform                  |
-| Local endpoint test / model listing | Model-list request, no clipboard content                                | Your loopback server from AI settings                               |
-| Update check                        | HTTP request for release metadata, no clipboard content or AI keys      | GitHub after startup if enabled, or on a manual check               |
-| Update download                     | HTTP requests for the chosen installer                                  | GitHub's release delivery infrastructure when you choose to install |
-| External link                       | Normal browser request                                                  | The destination website when you open a link                        |
+| Action                              | Data sent                                                                                 | Destination / trigger                                                                                                                                    |
+| ----------------------------------- | ----------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Cloud AI transform                  | Clip text or image, prompt, built-in instruction, model parameters and API authentication | Selected provider, when you request a transform                                                                                                          |
+| Saved-key test                      | API authentication in a model-list request, no clipboard content                          | Selected provider, when you press **Test**                                                                                                               |
+| Local AI transform                  | Clip text or image, prompt, built-in instruction and model parameters                     | Your loopback server, when you request a transform                                                                                                       |
+| Local endpoint test / model listing | Model-list request, no clipboard content                                                  | Your loopback server during setup or automatic model discovery                                                                                           |
+| Update check                        | HTTP request for release metadata, no clipboard content or AI keys                        | [GitHub release metadata](https://github.com/mnardit/beetroot-releases/releases/latest/download/latest.json) at startup if enabled, or on a manual check |
+| Update download                     | HTTP requests for the chosen installer                                                    | GitHub's release delivery infrastructure when you choose to install                                                                                      |
+| External link                       | Normal browser request                                                                    | The destination website when you open a link                                                                                                             |
 
 Internet services receive connection metadata such as your IP address. Their handling of that metadata is governed by their own policies, not by this document. Microsoft Store updates are handled by Microsoft Store, separately from Beetroot's built-in updater.
 
 Disabling automatic updates stops the startup check, not manual checks, downloads, AI requests or browser links. Clipboard history, search, native Windows OCR and bundled code-language detection do not require a cloud service.
 
+Beetroot saves successful AI results in local history and copies them to the clipboard. The prompt name and model can appear in history. When the window is hidden, completion and failure notifications can show the prompt name.
+
 ### Cloud AI
 
-Beetroot supports OpenAI, Gemini, Anthropic and DeepSeek. Cloud features require your own provider API key. Only providers and models that support images can perform vision transforms.
+Beetroot supports OpenAI, Gemini, Anthropic and DeepSeek. Cloud features require your own provider API key. Beetroot can submit images to all four providers, including DeepSeek. Processing depends on the selected model’s image support.
 
-A transform sends the selected content and prompt directly to the provider. Images may expose everything visible in a screenshot. Consider the sensitivity of the content before submitting it. Beetroot does not control the provider's retention, training policies, processing locations or account settings.
+A cloud transform sends the full plain text of one clip or its image (base64-encoded, with its format), the chosen prompt, a built-in instruction and model parameters directly to the provider, authenticated with your key. Beetroot does not attach HTML formatting, notes, tags, source app details, window titles or other clips. Images may expose everything visible in a screenshot and any embedded PNG metadata. Consider the sensitivity of the content before submitting it. Beetroot does not control the provider's retention, training policies, processing locations or account settings.
 
 | Provider  | API endpoint                        | Provider information                                                                   |
 | --------- | ----------------------------------- | -------------------------------------------------------------------------------------- |
@@ -59,21 +63,27 @@ Processing may take place outside your country. Check your provider's current AP
 
 ### Local AI
 
-Beetroot restricts local AI connections to `localhost`, `127.0.0.1` or `[::1]` and does not follow HTTP redirects from that endpoint. These are local HTTP connections, not an absence of networking.
+Beetroot restricts local AI connections to `localhost`, `127.0.0.1` or `[::1]` over HTTP or HTTPS. The server address may end in `/v1`. Beetroot rejects embedded credentials and does not follow redirects. The local server receives the selected text or image, prompt, built-in instruction and model parameters without a cloud API key. Beetroot may request the model list automatically for Ollama or to select a model when none is specified.
 
 A downloaded model running locally can work without internet access. The local server's own logging, model downloads, forwarding and network activity are outside Beetroot's control. Configure that server accordingly; a loopback address alone does not guarantee its processing stays offline.
 
 ## 3. Password Manager Detection
 
-Beetroot honors clipboard exclusion formats such as `CF_CLIPBOARD_VIEWER_IGNORE` and `ExcludeClipboardContentFromMonitorProcessing`. If exclusion checks cannot be completed, capture is skipped.
+Beetroot skips copies marked with `CF_CLIPBOARD_VIEWER_IGNORE`, `Clipboard Viewer Ignore` or `ExcludeClipboardContentFromMonitorProcessing`, or with `CanIncludeInClipboardHistory` set to zero. A zero `CanUploadToCloudClipboard` flag alone does not exclude a copy from local history. The plain-text hotkey leaves the clipboard intact when any of these restrictions apply, so formatting may remain. If Beetroot cannot verify the history and monitoring exclusions, it skips capture.
 
 This depends on the copying application publishing the marker. It is not a guarantee that all passwords are detected. Sensitive text copied without such a marker can enter history. Pause monitoring before handling content you do not want recorded.
 
+**Don't save clips from** in **Settings > General** skips new clips from matching programs. Beetroot reads clipboard content before checking the source and may retain the last excluded text or an image fingerprint in memory to suppress a repeated event. It does not add that copy to history. Unknown sources may still be saved. Excluding an app leaves earlier clips in place.
+
+Beetroot checks locally for likely passwords and keys. It masks matching text in the list and preview, including recognized text in the OCR preview. **Reveal** shows the text for that preview. Switching clips, closing the preview or hiding Beetroot masks it again. Masking does not redact the image or change the original stored text. Copy and paste still use the original. To transform masked text, reveal it first. Detection can miss sensitive content.
+
 ## 4. Retention and Deletion
 
-The default history limit is 500 items; **Settings > General** offers other limits and optional age-based deletion. Starred and tagged items are excluded from automatic pruning. Individual items and history can be deleted in the app.
+The default history limit is 500 unprotected clips. **Settings > General** offers other limits and optional age-based deletion. Starred and tagged items are excluded from automatic pruning. You can delete individual clips. **Settings > Data > Clear history** keeps starred and tagged clips unless you explicitly include them. Clearing history cannot be undone in the app.
 
-Deleting a history entry is not secure erasure. Undo state, database backups, recovery copies and backups made by you or other software may still retain content. Database backups do not include separate PNG image files, WebView settings or Credential Manager keys.
+**Open in viewer** writes a temporary PNG copy for your image viewer. Beetroot tries to remove these copies at the next startup. Your viewer may keep its own copies.
+
+Deleting a history entry is not secure erasure. Undo state, database backups, recovery copies, temporary viewer files and backups made by you or other software may still retain content. Database backups do not include separate PNG image files, WebView settings or Credential Manager keys.
 
 To remove your data:
 
@@ -86,11 +96,13 @@ Do not post databases, API keys, unredacted screenshots or other private content
 
 ## 5. Backup and Recovery
 
-Beetroot keeps up to three rotating database backups and takes a database snapshot before a schema migration. Backup requests also follow every 100 clipboard-history write operations. These are not snapshots before every application update and are not complete application-profile backups.
+Beetroot keeps up to three rotating database backups and up to three version snapshots. On first launch of a version it attempts a snapshot of an existing database before running migrations. It also requests a backup after roughly 100 history writes. These copies cover the database only.
 
 On database corruption, startup attempts recovery from a valid backup after retaining the original database. Other startup failures stop with an error. Recovery may lose changes since the last usable backup; neither automatic backups nor recovery guarantee against data loss.
 
-The app warns about cloud-synced folders and removable drives. Selecting a network drive for the database is rejected.
+If the selected folder is unavailable at startup, Beetroot can fall back to the default folder and retain the saved location for a later launch.
+
+**Move** copies the database and images to a separate empty folder. Neither folder may contain the other. The old history remains. **Switch** copies nothing. Choose a different folder. It must be empty or contain a recognized Beetroot `clipboard.db`, except when switching back to the default folder. Both actions restart Beetroot. Settings blocks detected cloud-sync folders, removable drives and network drives for both actions.
 
 ### Exporting Clipboard History
 
@@ -104,10 +116,10 @@ Copying only the base database while the app is running can omit committed recen
 
 - The WebView CSP restricts direct connections; AI and updater requests run in native code and are not constrained by that CSP.
 - Database operations use native commands and parameterized queries. Image access and deletion validate their paths.
-- Text capture is limited to 1 MiB of UTF-8 data; clipboard image capture to 10 MiB of base64 data (about 7.5 MiB decoded). AI requests have separate limits.
+- Text capture is limited to 1 MiB of UTF-8 data. Clipboard image capture is limited to 10 MiB of base64 data (7.5 MiB decoded). For image files copied in Explorer, Beetroot keeps the original PNG or converts JPEG, WebP, GIF, BMP or AVIF to PNG. The file and resulting PNG must each fit the decoded limit. AI transforms have [separate limits and timeouts](docs/public/AI_SETUP.md#troubleshooting).
 - Repeated events for the same clipboard content are suppressed within 500 ms; distinct content has no global capture throttle.
-- A low-level keyboard hook is installed at startup and removed at shutdown. It handles navigation while the no-focus popup is active and otherwise passes events through. It does not record keystrokes. It may be reinstalled when the popup opens to recover from Windows removing an unresponsive hook.
-- The optional copied overlay displays a content-type label, not the clipboard contents.
+- Low-level keyboard and mouse hooks handle popup input. Beetroot can briefly queue keys while the popup opens so you can start typing a search immediately. It does not keep a keystroke log.
+- The optional copied overlay displays a confirmation such as “Copied” without showing the clipboard contents.
 
 See [SECURITY.md](SECURITY.md) for vulnerability reporting and the security model.
 

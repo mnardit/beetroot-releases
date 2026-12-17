@@ -1,6 +1,6 @@
 # Contributing to Beetroot
 
-Beetroot is a Windows clipboard manager built with Tauri, React and TypeScript. Read [LICENSE](LICENSE) before reusing or distributing code. Changes should stay focused on a reproducible bug or an agreed feature.
+Beetroot is a Windows clipboard manager built with Tauri, Rust, React and TypeScript. Read [LICENSE](LICENSE) before reusing or distributing code. Changes should stay focused on a reproducible bug or an agreed feature.
 
 ## Licensing Contributions
 
@@ -21,7 +21,7 @@ npm ci
 npm run tauri dev
 ```
 
-Debug builds use `com.beetroot.desktop.dev` for their database, WebView2 settings and single-instance identity. They cannot enable autostart or install updates. Clipboard capture and global hotkeys still affect the current Windows session, so use a test VM for native workflows and synthetic clipboard data.
+Debug builds use `com.beetroot.desktop.dev` for their default database, WebView2 settings, Credential Manager entries and single-instance identity. They cannot enable autostart or install updates. Clipboard capture and global hotkeys still affect the current Windows session, so isolate native runs and use synthetic clipboard data.
 
 ## Checks
 

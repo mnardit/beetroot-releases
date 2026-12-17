@@ -2,10 +2,10 @@
 
 Beetroot is a clipboard manager for Windows. While monitoring is enabled it saves supported text and images, subject to exclusions and limits, so you can search, preview, transform and reuse them later.
 
-**Documentation scope:** Current source and the 1.6.7 GitHub installers. See the [release status](index.md) for distribution channels.
+**Documentation scope:** Current source and the 1.6.8 GitHub installers. See the [release status](index.md) for distribution channels.
 **Platform:** Windows 10 and Windows 11
 **Price:** Free
-**Last updated:** 2026-09-08
+**Last updated:** 2026-12-17
 
 ---
 
@@ -51,6 +51,7 @@ Beetroot is a clipboard manager for Windows. While monitoring is enabled it save
   - [Shortcuts Tab](#shortcuts-tab)
   - [Appearance Tab](#appearance-tab)
   - [AI Tab](#ai-tab)
+  - [Tags Tab](#tags-tab)
   - [Data Tab](#data-tab)
   - [About Tab](#about-tab)
 - [Keyboard Shortcuts](#keyboard-shortcuts)
@@ -61,25 +62,25 @@ Beetroot is a clipboard manager for Windows. While monitoring is enabled it save
 
 ## Getting Started
 
-Get productive with Beetroot in under five minutes:
+Start with a few clips you want to use again.
 
-1. **Install Beetroot.** Run the installer (.exe or .msi). It starts automatically after installation.
+1. **Install Beetroot.** Run the installer (.exe or .msi) and open Beetroot.
 
 2. **Beetroot runs in the background.** Look for its icon in the system tray. Pause monitoring before copying sensitive content you do not want in history.
 
-3. **Open Beetroot with `Ctrl+`` (backtick).** This is the key to the left of `1` on most keyboards. The Beetroot window appears on whichever monitor your cursor is on.
+3. **Press `` Ctrl+` `` (backtick).** In normal mode Beetroot opens on the monitor where your cursor is.
 
 4. **Copy something, then open Beetroot.** You'll see your copied text (or image) in the list. Copy a few more things -- they all appear in order.
 
-5. **Paste from history.** Open with the hotkey, select a clip and press Enter. Normal paste mode returns to the original input. Pinned windows, copy-only settings or an unavailable target copy with feedback instead; focus the destination and paste manually.
+5. **Paste from history.** Open with the hotkey, select a clip and press Enter. If the window is pinned, Copy only is on or the destination is gone, focus the destination and press Ctrl+V.
 
-6. **Search your history.** Click the search field and type a query. Press Enter to use the selected result. Activating search can end a focus-sensitive field such as Explorer's rename box; copy and paste manually if that happens.
+6. **Search your history.** Start typing after the shortcut. Press Enter to use the selected result. Giving search focus can end an Explorer rename. Paste manually if that happens.
 
-7. **Preview a clip.** Press Space to see the full content of any clip -- including syntax-highlighted code, full images, and metadata.
+7. **Preview a clip.** Press Space in the list to see the clip, zoom an image or add a note.
 
 That's it. Beetroot runs silently in the background, capturing your clipboard. Open it whenever you need something you copied earlier.
 
-> **Tip:** If `Ctrl+`` doesn't work on your keyboard layout (e.g., AZERTY or QWERTZ), go to Settings > Shortcuts and record a new hotkey that works for you.
+> **Tip:** Change `` Ctrl+` `` in Settings > Shortcuts if it does not work on your keyboard.
 
 ---
 
@@ -89,28 +90,28 @@ That's it. Beetroot runs silently in the background, capturing your clipboard. O
 
 The main window is what you see when you press the global hotkey. It has these sections from top to bottom:
 
-![Main window layout](../screenshots/main-dark.png)
+![Main window layout](../screenshots/hero-dark.png)
 
-| Section            | Description                                                                     |
-| ------------------ | ------------------------------------------------------------------------------- |
-| **Drag handle**    | Only visible when window is pinned. Lets you drag the window around.            |
-| **Search bar**     | Type to search your clipboard history.                                          |
-| **Filter bar**     | Filter chips (All, Starred, Text, Image, Notes) plus an Apps dropdown.          |
-| **Clipboard list** | Scrollable list of your clips, grouped by date.                                 |
-| **Footer bar**     | Shortcut hints, plus buttons for Help, Pause, Pin, Follow Cursor, and Settings. |
+| Section            | Description                                                                                   |
+| ------------------ | --------------------------------------------------------------------------------------------- |
+| **Drag handle**    | Only visible when window is pinned. Lets you drag the window around.                          |
+| **Search bar**     | Type to search your clipboard history.                                                        |
+| **Filter bar**     | Filter chips (All, Starred, Text, Images, Notes) plus Apps and Tags dropdowns when available. |
+| **Clipboard list** | Scrollable list of your clips, grouped by date.                                               |
+| **Footer bar**     | Shortcut hints, plus buttons for Help, Pause, Pin, Follow Cursor, and Settings.               |
 
 **How the window behaves:**
 
-- Opens on the monitor where your cursor is without stealing focus from the active app (no-focus mode)
+- Can open without taking focus in normal and follow-cursor modes. Terminals and active input methods can require focus.
 - Hides automatically when you click away (loses focus)
-- Press `Escape` to hide it
+- Press `Escape` to dismiss the top layer, clear a search or hide the window.
 - When pinned, stays visible and doesn't hide on blur
 
 ---
 
 ### Search Bar
 
-The search bar is at the top of the window. A no-focus hotkey opening leaves your original app active; click the search field before typing a query.
+Start typing after the shortcut. Search supports Chinese, Japanese and Korean input methods, as well as accents, dead keys and AltGr.
 
 ![Search results](../screenshots/search.png)
 
@@ -118,8 +119,8 @@ The search bar is at the top of the window. A no-focus hotkey opening leaves you
 | ----------------------- | ---------------------------------------------------------------------------------------------- |
 | **Search input**        | Type to search. Results update instantly (with a tiny delay to avoid flickering).              |
 | **Regex toggle (`.*`)** | Click to switch between normal search and regex search. Highlighted when regex mode is active. |
-| **Result count**        | Shows how many clips match your search (e.g., "12 found"). Only visible when searching.        |
-| **Clear button (X)**    | Appears when there's text in the search. Click to clear and show all clips.                    |
+| **Result count**        | Shows matches for a query or an app or tag filter.                                             |
+| **Clear button (X)**    | Clears the search text.                                                                        |
 
 > **Tip:** Search looks at clip content, notes, source app names, and window titles. If your normal search doesn't find what you need, try the regex toggle for pattern matching.
 
@@ -129,49 +130,44 @@ The search bar is at the top of the window. A no-focus hotkey opening leaves you
 
 Below the search bar, filter chips let you narrow what's shown.
 
-| Filter      | Shows                                                                                      |
-| ----------- | ------------------------------------------------------------------------------------------ |
-| **All**     | Every clip in your history.                                                                |
-| **Starred** | Only clips you've starred (marked as favorites).                                           |
-| **Text**    | Only text clips (no images).                                                               |
-| **Image**   | Only image clips. Appears only if you have images in history.                              |
-| **Notes**   | Only clips that have a note attached. Appears only if any clip has a note.                 |
-| **Apps**    | A dropdown that filters by the application a clip was copied from (e.g., Chrome, VS Code). |
-| **Tags**    | A dropdown that filters by tag (`Ctrl+G`). Appears only if any clip has a tag.             |
+| Filter      | Shows                                                                                       |
+| ----------- | ------------------------------------------------------------------------------------------- |
+| **All**     | Every clip in your history.                                                                 |
+| **Starred** | Only clips you've starred (marked as favorites).                                            |
+| **Text**    | Only text clips (no images).                                                                |
+| **Images**  | Image clips. Visible when there are images or the tab is selected.                          |
+| **Notes**   | Clips with notes. Visible when there are notes or the tab is selected.                      |
+| **Apps**    | A dropdown that filters by the application a clip was copied from (e.g., Chrome, VS Code).  |
+| **Tags**    | Filter by tag (`Ctrl+G`). Appears for tags used in this tab or when a tag filter is active. |
 
-Each filter chip shows a count in parentheses.
+Narrow windows can hide the counts on filter chips.
 
-**Apps dropdown:** Click the "Apps" button to see a list of all source applications. The dropdown includes:
+**Apps dropdown:** Click Apps to see sources for the current tab. The dropdown includes:
 
 - A search field to find apps by name
 - Sort buttons: by last used, most used, or alphabetical
 - An "AI Transform" entry for clips generated by AI
 
-Switch tabs with the `Left Arrow` / `Right Arrow` keys at any time, except while there is text in the search field. Your selected filter is remembered between sessions.
+When search is empty, press Left or Right to switch tabs. Turn on **Remember selected filter** in Settings > General to keep the type filter between openings.
 
 ---
 
 ### Clipboard List
 
-The main area shows your clips in a scrollable, virtualized list. Clips are grouped by date:
-
-- **Today**
-- **Yesterday**
-- **This week**
-- **Older**
+The list groups clips by the date you last used them. You’ll see Today, Yesterday and earlier dates.
 
 Each clip row shows:
 
-| Element                   | Description                                                                                                 |
-| ------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| **App icon**              | Small icon of the application the text was copied from. AI-generated clips show a sparkle icon.             |
-| **Content preview**       | First line of text, or a thumbnail for images. Search matches are highlighted in yellow.                    |
-| **Content type badge**    | Colored label: URL (blue), Email (purple), Code (green), JSON (orange), or a color swatch for color values. |
-| **Note icon**             | Small icon indicating this clip has a note attached.                                                        |
-| **Relative time**         | "2m ago", "3h ago", "Yesterday", etc.                                                                       |
-| **Star button**           | Click to star/unstar a clip. Starred clips are never auto-deleted.                                          |
-| **Delete button**         | Click to remove a clip from history.                                                                        |
-| **Multi-select checkbox** | Appears when multi-select mode is active.                                                                   |
+| Element                   | Description                                                                                     |
+| ------------------------- | ----------------------------------------------------------------------------------------------- |
+| **App icon**              | Small icon of the application the text was copied from. AI-generated clips show a sparkle icon. |
+| **Content preview**       | An excerpt with search matches highlighted, a sensitive content label or an image thumbnail.    |
+| **Content type badge**    | URL, Email, Code, JSON or a color swatch when detected.                                         |
+| **Note and tags**         | Note text and up to two tag names, depending on the available width.                            |
+| **Time**                  | Relative time or a short date.                                                                  |
+| **Star button**           | Click to star/unstar a clip. Starred clips are never auto-deleted.                              |
+| **Delete button**         | Click to remove a clip from history.                                                            |
+| **Multi-select checkbox** | Appears when multi-select mode is active.                                                       |
 
 **New clip animation:** When a new clip arrives, it flashes briefly at the top of the list.
 
@@ -185,20 +181,21 @@ The bottom bar of the main window.
 
 **Normal mode:**
 
-| Element              | Description                                                                                                 |
-| -------------------- | ----------------------------------------------------------------------------------------------------------- |
-| **Hint text**        | Shows key shortcuts: "Enter paste / Space preview / Alt+T transform / Esc close" (adapts based on context). |
-| **? button**         | Opens the keyboard shortcuts panel.                                                                         |
-| **Pause button**     | Pauses or resumes clipboard monitoring. When paused, a yellow banner appears above the list.                |
-| **Pin button**       | Toggles "Pin on top" mode. See [Pin Window](#pin-window-always-on-top).                                     |
-| **Crosshair button** | Toggles "Follow cursor" mode. See [Follow Cursor](#follow-cursor).                                          |
-| **Gear button**      | Opens Settings.                                                                                             |
+| Element              | Description                                                                                  |
+| -------------------- | -------------------------------------------------------------------------------------------- |
+| **Hint text**        | Shows shortcuts for the current selection, such as Enter to paste or copy.                   |
+| **? button**         | Opens the keyboard shortcuts panel.                                                          |
+| **Pause button**     | Pauses or resumes clipboard monitoring. When paused, a yellow banner appears above the list. |
+| **Pin button**       | Toggles "Pin on top" mode. See [Pin Window](#pin-window-always-on-top).                      |
+| **Crosshair button** | Toggles "Follow cursor" mode. See [Follow Cursor](#follow-cursor).                           |
+| **Gear button**      | Opens Settings.                                                                              |
 
 **Multi-select mode** (when one or more clips are checked):
 
 | Element            | Description                                                                                          |
 | ------------------ | ---------------------------------------------------------------------------------------------------- |
-| **Selected count** | "3 selected - Ctrl+Click to toggle"                                                                  |
+| **Selected count** | Shows how many clips you selected.                                                                   |
+| **Tags…**          | Edits tags for the selection.                                                                        |
 | **Paste dropdown** | Merges selected text clips and pastes them. Choose a separator: Newline, Comma, Space, Tab, or None. |
 | **Delete button**  | Deletes all selected clips.                                                                          |
 | **Cancel button**  | Exits multi-select mode.                                                                             |
@@ -207,24 +204,25 @@ The bottom bar of the main window.
 
 ### Preview Panel
 
-A full-screen overlay showing the complete content of a clip. Open it by pressing `Space` on any clip, or via the context menu.
+Press `Space` in the clip list or choose **Preview** in the context menu.
 
-![JSON preview](../screenshots/preview-json.png)
+![Code preview](../screenshots/preview-code.png)
 
-| Element            | Description                                                                                                                                     |
-| ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Header**         | Dynamic header showing the source app, content type, and a stat (character count, dimensions, etc.), with a Copy button and a Close (X) button. |
-| **Content area**   | Full text with syntax highlighting for code, or a zoomable image. Click an image to toggle between fit-to-window and 100% zoom.                 |
-| **Color swatch**   | If the clip is a color value, shows a visual preview of that color.                                                                             |
-| **Language badge** | For code clips, shows the detected programming language (e.g., "javascript", "python").                                                         |
-| **Note input**     | Collapsed by default. Click to expand and add or edit a note. Notes are saved automatically when you close the panel or click away.             |
-| **Footer hints**   | Keyboard shortcut hints, localized to your interface language.                                                                                  |
+| Element                | Description                                                                                                                                            |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Header and actions** | Source app when available, content type, clip details and actions such as Copy, Paste and Close.                                                       |
+| **Content area**       | Text with syntax highlighting for code, or an image. Click to zoom, drag to pan, or choose Fit or 100%. **Open in viewer** opens a temporary PNG copy. |
+| **Color swatch**       | If the clip is a color value, shows a visual preview of that color.                                                                                    |
+| **Language badge**     | For code clips, shows the detected programming language (e.g., "javascript", "python").                                                                |
+| **Note input**         | Expand to add or edit a note. Press Enter or click Save to keep it. Escape cancels the edit.                                                           |
+| **Tags**               | Click a tag to filter the list. Use Alt+G to edit tags.                                                                                                |
 
 **Keyboard shortcuts in Preview:**
 
 - `Arrow Up / Arrow Down` -- Navigate to the previous / next clip without closing preview
 - `Space` or `Escape` -- Close
-- `Ctrl+C` -- Copy the content to clipboard
+- `Ctrl+C` copies selected text or the whole clip.
+- For images, use `+` and `-` to zoom, `0` to fit and `Alt+O` to open your viewer when available.
 - `Enter` in the note field -- Save note and blur
 
 ---
@@ -233,34 +231,35 @@ A full-screen overlay showing the complete content of a clip. Open it by pressin
 
 Right-click any clip (or press `Shift+F10` / the `ContextMenu` key) to see the context menu.
 
-| Menu Item                   | When Visible                                   | Keyboard Hint |
-| --------------------------- | ---------------------------------------------- | ------------- |
-| **Paste**                   | In auto-paste mode (not pinned, not copy-only) | Enter         |
-| **Copy**                    | Always                                         | Ctrl+C        |
-| **Star / Unstar**           | Always                                         | Alt+S         |
-| **Tags…**                   | Always                                         | Alt+G         |
-| **Preview**                 | Always                                         | Space         |
-| **Transform**               | Text clips only                                | Alt+T         |
-| **Show in Explorer**        | Image clips only                               | --            |
-| **Extract text (OCR)**      | Image clips only                               | --            |
-| **Open in browser**         | When clip contains a URL                       | --            |
-| **AI Quick Access prompts** | Text clips, when AI is configured              | --            |
-| **Don't save clips from …** | When the clip's app is known                   | --            |
-| **Delete**                  | Always                                         | Alt+Del       |
+| Menu Item                   | When Visible                                                       | Keyboard Hint |
+| --------------------------- | ------------------------------------------------------------------ | ------------- |
+| **Paste**                   | In auto-paste mode (not pinned, not copy-only)                     | Enter         |
+| **Copy**                    | Always                                                             | Ctrl+C        |
+| **Star / Unstar**           | Always                                                             | Alt+S         |
+| **Tags…**                   | Always                                                             | Alt+G         |
+| **Preview**                 | Always                                                             | Space         |
+| **Transform**               | Text and image clips                                               | Alt+T         |
+| **Open in viewer**          | Image clips                                                        | --            |
+| **Show in Explorer**        | Image clips only                                                   | --            |
+| **Extract text (OCR)**      | Image clips only                                                   | --            |
+| **Open in browser**         | When an HTTP or HTTPS link is detected                             | --            |
+| **AI Quick Access prompts** | Matching text or image prompts when configured, except masked text | --            |
+| **Don't save clips from …** | When the program file is known and not already excluded            | --            |
+| **Delete**                  | Always                                                             | Alt+Del       |
 
 Navigate with `Arrow Up/Down`, activate with `Enter` or click, close with `Escape`.
 
-The AI Quick Access section shows your prompts that have "Quick Access" enabled (up to 5). Each runs immediately from the context menu without opening the Transform panel.
+Quick Access shows up to five prompts for the current clip type. Selecting one runs it immediately.
 
 ---
 
 ### Transform Menu
 
-A panel for transforming text clips. Open it with `Alt+T` or via the context menu.
+Open the panel with `Alt+T` or via the context menu. Text clips have local actions and text prompts. Images have image prompts.
 
-![Context menu with Transform and AI actions](../screenshots/context-menu-ai.png)
+![AI commands](../screenshots/ai-menu.png)
 
-**Text transforms (instant, no AI needed):**
+**Local text transforms (no AI needed)**
 
 | Transform             | What it does                                                       |
 | --------------------- | ------------------------------------------------------------------ |
@@ -277,17 +276,17 @@ Each text transform shows a live preview of the first 60 characters.
 
 **Search filter:** When the menu has 6 or more items, a search field appears at the top so you can quickly filter transforms and AI prompts by name.
 
-**AI transforms:** Below the text transforms, if you have AI configured, all your AI prompts appear. Select one to send the clip's text to your AI provider and save the result as a new clip.
+**AI transforms:** Choose a matching prompt to send this clip’s text or image to your selected provider. Reveal masked text in preview first. Successful results are saved in history.
 
-If AI is not configured, you'll see "Set API key in Settings" (or "Set Local LLM endpoint in Settings" for local providers).
+If AI is not configured, the menu points you to Settings for a key or local endpoint.
 
-The active AI model is shown next to the "AI Transforms" header.
+The AI section shows the provider and the model name when known.
 
 ---
 
 ### Settings
 
-Open Settings from the gear icon in the footer bar. Changes apply immediately. Press `Escape` to close Settings.
+Open Settings from the gear icon in the footer. Changes save as you go. Press Enter or leave a text field to commit a local model setting. Cloud keys have their own **Save key now** button. Escape cancels a draft or closes Settings.
 
 The seven tabs appear in this order.
 
@@ -299,7 +298,7 @@ The seven tabs appear in this order.
 6. Data
 7. About
 
-See the [Settings Reference](#settings-reference) section for detailed documentation of every option.
+See the [Settings Reference](#settings-reference) section for details.
 
 ---
 
@@ -316,11 +315,11 @@ Beetroot places an icon in your Windows system tray (notification area).
 
 **Tray menu:**
 
-| Menu Item          | Description                           |
-| ------------------ | ------------------------------------- |
-| **Show / Hide**    | Toggle the main window.               |
-| **Pause / Resume** | Pause or resume clipboard monitoring. |
-| **Quit**           | Exit Beetroot completely.             |
+| Menu Item          | Description               |
+| ------------------ | ------------------------- |
+| **Show Clipboard** | Open Beetroot with focus. |
+| **Settings**       | Open Settings.            |
+| **Quit**           | Exit Beetroot completely. |
 
 ---
 
@@ -328,13 +327,13 @@ Beetroot places an icon in your Windows system tray (notification area).
 
 A 5-step wizard that appears on first launch.
 
-| Step | Title                  | Content                                                       |
-| ---- | ---------------------- | ------------------------------------------------------------- |
-| 1    | Meet Beetroot          | Introduction to what Beetroot does.                           |
-| 2    | Press {hotkey} to open | Explains the global hotkey and system tray.                   |
-| 3    | Smart Search           | How to search and use regex mode.                             |
-| 4    | AI Transforms          | How to transform text with Alt+T.                             |
-| 5    | You're all set!        | Summary of click-to-paste, right-click options, and Settings. |
+| Step | Title                  | Content                                                |
+| ---- | ---------------------- | ------------------------------------------------------ |
+| 1    | Meet Beetroot          | Introduction to what Beetroot does.                    |
+| 2    | Press {hotkey} to open | Explains the global hotkey and system tray.            |
+| 3    | Smart search           | Type to search and press Space in the list to preview. |
+| 4    | AI Transforms          | How to transform text with Alt+T.                      |
+| 5    | You're all set         | Click a clip to paste it.                              |
 
 Navigate with arrow keys or click Next/Skip. You can replay this guide anytime from Settings > About > "Show welcome guide".
 
@@ -350,13 +349,13 @@ A quick-reference overlay. Open it by clicking the `?` button in the footer bar.
 
 When an update is available, a banner appears at the top of the main window.
 
-| State           | What you see                                                                    |
-| --------------- | ------------------------------------------------------------------------------- |
-| **Available**   | "Update available: vX.Y.Z" with a Download button and a "Later" dismiss button. |
-| **Downloading** | "Downloading update..." with a progress percentage.                             |
-| **Ready**       | "Update ready. Restart to apply." with a "Restart now" button.                  |
+| State           | What you see                                                            |
+| --------------- | ----------------------------------------------------------------------- |
+| **Available**   | "Update available: vX.Y.Z" with **Download and install** and **Later**. |
+| **Downloading** | "Downloading update..." with a progress percentage.                     |
+| **Ready**       | "Update ready. Restart to apply." with a "Restart now" button.          |
 
-You can also check for updates manually in Settings > About.
+Standalone builds also let you check manually in Settings > About. Microsoft Store manages updates for Store builds.
 
 ---
 
@@ -364,27 +363,31 @@ You can also check for updates manually in Settings > About.
 
 ### Clipboard Capture and History
 
-Beetroot monitors your Windows clipboard in the background. Every time you copy text or an image, Beetroot saves it.
+While monitoring is on, Beetroot saves supported text and images that pass the checks below.
 
 **What gets captured:**
 
-- Text (any length up to ~1 MB)
-- Images (up to ~10 MB)
-- Rich text / HTML content (stored alongside plain text)
+- Text and optional HTML for formatted paste, each up to 1 MiB of UTF-8 data. If a copy offers both an image and usable text, Beetroot prefers text.
+- Clipboard images up to 10 MiB of base64 data (7.5 MiB decoded).
+- From Explorer, copy one PNG, JPG/JPEG, WebP, GIF, BMP or AVIF file at a time. Beetroot keeps PNG bytes and converts other formats to PNG, using the first frame for animations. Both the source file and PNG must fit 7.5 MiB. Conversion skips images over 16,384 pixels on either side or 40 million pixels in total.
 
 **What doesn't get captured:**
 
-- Content that the copying app marks as private, as many password managers do (apps that do not mark it are not detected)
+- Copies marked `CF_CLIPBOARD_VIEWER_IGNORE`, `Clipboard Viewer Ignore` or `ExcludeClipboardContentFromMonitorProcessing`, or with `CanIncludeInClipboardHistory` set to zero. A zero `CanUploadToCloudClipboard` alone still permits local history.
 - Content copied while monitoring is paused
 - Content copied in apps you excluded (see below)
 
-**Excluding apps:** To stop saving clips from an app, such as a voice input tool, right-click one of its clips and choose **Don't save clips from …**, or add it in Settings > General > **Don't save clips from**. Beetroot checks the program that writes the content to the clipboard, by its program file name, so a tool that copies through a helper program (a Python script, for example) is excluded by excluding that helper (`python.exe`), which also excludes every other tool that runs on it; excluding a browser excludes clips from all of its tabs. Beetroot shows the program file next to the app name when the two differ. If the program cannot be determined, the clip is saved as usual. The list holds up to 100 apps.
+**Excluding apps.** Right-click a clip and choose **Don't save clips from …**, or add the app in Settings > General > **Don't save clips from**. Beetroot matches the program file name, using the clipboard owner when available and a foreground app as a fallback. Excluding a browser applies to all its tabs. If a tool uses a helper such as `python.exe`, excluding the helper also affects other tools using it. Unknown sources can still be saved. You can exclude up to 100 programs.
 
-**Deduplication:** If you copy the same text again, Beetroot doesn't create a duplicate. Instead, it moves the existing clip to the top and updates its timestamp.
+The exclusion list is stored in the WebView’s `localStorage`. It stays with your settings when you change history folders. Excluding a program leaves its earlier clips in place.
 
-**History limits:** By default, Beetroot keeps 500 clips. You can change this to 100, 250, 1000, or Unlimited in Settings > General. When the limit is reached, the oldest clips that are not starred and have no tags are removed.
+**Sensitive content:** Local checks hide likely passwords and keys in the list and preview. The original stays in the database and is used for copy and paste. Choose **Reveal** in preview before transforming masked text. The preview masks likely secrets in OCR text too, but leaves image pixels unchanged. Pause monitoring if you need to prevent capture.
 
-**Auto-delete:** Optionally, Beetroot can automatically delete non-starred clips older than 1 day, 7 days, or 30 days. Set this in Settings > General. Starred and tagged clips are never auto-deleted.
+**Deduplication.** Repeat notifications for the same content within 500 ms are suppressed. Copy the same text again later and Beetroot updates its last-used time, moving it to the top of the list.
+
+**History limits:** The default is 500 clips plus starred and tagged clips. Settings > General also offers 100, 250, 1000 and Unlimited. Cleanup removes the least recently used unprotected clips first.
+
+**Auto-delete:** In Settings > General you can remove clips 1, 7 or 30 days after creation. Both cleanup rules spare starred and tagged clips. Undo also protects restored clips for the current session.
 
 **Ordering:** Clips are sorted by most recently used (copied or pasted). Starred clips are always included regardless of history limit. Use the **Starred** filter to view only starred clips.
 
@@ -398,24 +401,24 @@ Beetroot offers two search modes: **normal search** and **regex search**.
 
 #### Normal Search (default)
 
-Click the search field and type. Search runs in the Rust backend with accent folding (so "cafe" can find "café"), whitespace normalization and ranked matching:
+Start typing to search. Beetroot folds accents (so "cafe" can find "café") and normalizes whitespace. It adds later kinds of matches when earlier steps find fewer than five results.
 
 1. **Contiguous substring match** in clip content and notes -- highest priority.
-2. **Word-start matching** -- your query matches the beginning of words (useful for finding "JavaScript" by typing "java scr").
+2. **Word-start matching** matches the beginnings of words, for example "pro pla" for "project plan".
 3. **Secondary fields** -- searches source app name and window title.
 4. **Secondary word-start matching** -- word-start matching applied to secondary fields.
 5. **Fuzzy search (Levenshtein)** -- tolerates typos when exact methods find fewer than 5 results.
 
-Results are ranked by match quality, then by recency. Search matches are highlighted in yellow in the list.
+Results are ranked by match quality, then by recency. The list highlights matches.
 
-Type `#` and the name of an existing tag (for example `#work invoice`) to show only clips with that tag. A word after `#` that is not a tag name is searched as ordinary text. This works for one-word tag names and only in normal search.
+Type an existing one-word tag, for example `#work invoice`. Combine tags to require all of them. An unknown `#name` is ordinary search text. Tag tokens work only in normal search.
 
 #### Regex Search
 
-Click the `.*` button in the search bar to switch to regex mode. Type any regular expression pattern (e.g., `\d{3}-\d{4}` to find phone-number-like patterns).
+Click `.*` and type a pattern supported by the Rust regex engine, for example `\d{3}-\d{4}`.
 
 - Case-insensitive by default
-- Invalid patterns show an error message below the search bar
+- Invalid patterns show an error indicator in the search bar
 - Searches content, notes, source app, and window title
 
 Toggle back by clicking `.*` again.
@@ -426,28 +429,28 @@ Toggle back by clicking `.*` again.
 
 ### AI Transforms
 
-Beetroot stores clipboard history locally. Optional cloud AI sends selected content and a prompt to the provider you choose, using your own API key. Local AI connects to a loopback server that you run. See [PRIVACY.md](../../PRIVACY.md) for network activity and storage details.
+A requested transform sends the full plain text or image of one clip, the prompt, a built-in instruction and model parameters. Cloud requests use your saved API key. Separate HTML, notes, tags, source details and other clips are not attached. Local AI uses a loopback server whose own logging and forwarding depend on its settings. See [PRIVACY.md](../../PRIVACY.md).
 
 #### Supported Providers
 
-| Provider          | Models                                                          | API Key Source        |
-| ----------------- | --------------------------------------------------------------- | --------------------- |
-| **OpenAI**        | gpt-6-luna (fast/cheap), gpt-6.1-terra (smarter)                | platform.openai.com   |
-| **Google Gemini** | gemini-3.5-flash-lite (fast), gemini-3.8-flash (smarter)        | aistudio.google.com   |
-| **Anthropic**     | claude-haiku-5-5 (fast), claude-sonnet-5-5 (smarter)            | console.anthropic.com |
-| **DeepSeek**      | deepseek-flash (fast), deepseek-flash-thinking (deep reasoning) | platform.deepseek.com |
-| **Local LLM**     | Any model via Ollama, LM Studio, or compatible endpoint         | No key needed         |
+| Provider          | Models                                                                         | API Key Source        |
+| ----------------- | ------------------------------------------------------------------------------ | --------------------- |
+| **OpenAI**        | `gpt-6-luna`, `gpt-6.1-terra`                                                  | platform.openai.com   |
+| **Google Gemini** | `gemini-3.5-flash-lite`, `gemini-3.8-flash`                                    | aistudio.google.com   |
+| **Anthropic**     | `claude-haiku-5-5`, `claude-sonnet-5-5`                                        | console.anthropic.com |
+| **DeepSeek**      | `deepseek-flash`, `deepseek-flash-thinking` (same model with thinking enabled) | platform.deepseek.com |
+| **Local LLM**     | A model served by Ollama, LM Studio or a compatible local server               | No key needed         |
 
 #### Setup
 
 1. Open Settings > AI.
 2. Select your provider.
-3. For cloud providers: paste your key, click **Save key now**, then **Test**. Keys are stored in Windows Credential Manager. The bottom **Save** button saves other provider/model settings separately.
-4. For Local LLM: select a preset (LM Studio or Ollama) or enter a custom endpoint. Click "Test" to connect.
+3. For cloud providers, paste your key, click **Save key now**, then **Test**. The key is saved in Windows Credential Manager. Test authenticates a model-list request without sending clip content. Provider and model changes save automatically.
+4. For Local LLM, select LM Studio or Ollama, or enter a custom address with or without a trailing `/v1`. Click **Test**. See [AI Setup](AI_SETUP.md) for details.
 
 #### Built-in Prompts
 
-Beetroot comes with 10 built-in AI prompts:
+The 10 built-in text prompts are listed below. Images have five more prompts, **Read text**, **Describe image**, **Extract data**, **Summarize image** and **Translate image text**. Beetroot can send images to all four cloud providers, including DeepSeek. The model must accept images.
 
 | Prompt            | What it does                                          |
 | ----------------- | ----------------------------------------------------- |
@@ -464,32 +467,32 @@ Beetroot comes with 10 built-in AI prompts:
 
 #### Custom Prompts
 
-You can create up to 20 custom prompts (including the 10 built-ins) in Settings > AI. Each prompt has:
+Settings > AI holds up to 20 prompts, including the 15 built-ins. Each custom prompt has:
 
 - A name (up to 20 characters)
 - An instruction text (up to 500 characters)
-- A "Quick Access" checkbox
+- A type (text or image) and a Quick Access checkbox
 
 #### Quick Access
 
-Check "Quick Access" on up to 5 prompts to make them appear directly in the right-click context menu. This lets you apply common transforms with a single right-click, without opening the full Transform panel.
+Check the Quick column for up to five text prompts and five image prompts. Matching prompts appear in the right-click menu.
 
 #### Using AI Transforms
 
 **Method 1: Transform panel**
 
-1. Select a text clip.
+1. Select a text or image clip. For masked text, open preview and choose **Reveal** first.
 2. Press `Alt+T` (or right-click > Transform).
 3. Choose a text transform (instant) or an AI prompt (sends to your provider).
-4. The result is saved as a new clip in your history.
+4. Beetroot saves successful results in history. AI results also go to the clipboard. Beetroot rejects responses marked as truncated.
 
 **Method 2: Quick Access from context menu**
 
-1. Right-click a text clip.
-2. Click one of your Quick Access AI prompts at the bottom of the menu.
-3. The result is saved as a new clip.
+1. Right-click an image or unmasked text clip.
+2. Click a Quick Access AI prompt.
+3. The AI result is saved in history and copied to the clipboard.
 
-> **Tip:** Requests have time and size limits. If a request is too large or times out, shorten the selected content or try another model. Encoded text size matters, not just the character count.
+> **Tip:** The timeout per transform request is 90 seconds for cloud providers and 180 seconds for local models. The input limit is 100,000 UTF-8 bytes of text or 14,000,000 bytes of base64 image data.
 
 ---
 
@@ -504,7 +507,7 @@ Beetroot can extract text from copied images using Windows built-in OCR (no inte
 3. Right-click it and select "Extract text (OCR)".
 4. Beetroot extracts the text and saves it as a new text clip.
 
-A toast notification tells you when extraction succeeds or if no text was found.
+A notification reports success or empty text. OCR in preview shows the result with a Copy action and does not add a clip automatically.
 
 > **Tip:** OCR uses your Windows language settings. It works best with clear, high-contrast text.
 
@@ -521,8 +524,8 @@ A toast notification tells you when extraction succeeds or if no text was found.
 **Notes** let you annotate any clip:
 
 - Open the Preview panel (press `Space`) and type in the "Note" field at the bottom.
-- Notes are saved automatically.
-- Clips with notes show a small note icon in the list.
+- Press Enter or click Save to keep the note. Escape cancels the edit.
+- The list shows the note below the clip text.
 - You can filter to show only clips with notes using the "Notes" filter chip.
 - Notes are included in search.
 
@@ -530,18 +533,18 @@ A toast notification tells you when extraction succeeds or if no text was found.
 
 ### Tags
 
-Tags put clips into groups, for example "work", "snippets" or "addresses". A clip can have several tags.
+A clip can have several tags. Names, colors and assignments are local to the history database. On first setup or upgrade, Beetroot adds `work`, `personal`, `code` and `ideas` once if there are no tags. You can rename or delete them.
 
-- Press `Alt+G` or right-click > **Tags…** to open the tag editor for the selected clip. In the preview, use `Alt+G` or **More > Edit tags…**.
+- Press `Alt+G` or right-click > **Tags…** to open the tag editor for the selected clip. In the preview, use `Alt+G` or **More > Add tags…** or **Edit tags…**.
 - Check a tag to add it, uncheck it to remove it.
 - Type in the editor to find a tag: exact names come first, then names that start with the text, then names that contain it. `Enter` adds the highlighted tag, or creates the typed name when no tag matches. **Create "name"** creates it when other tags only contain the text. `Down` and `Up` move between the field and the list, `Space` checks or unchecks a tag, and the first `Escape` clears the field. Changes are saved at once.
 - With several clips selected (`Ctrl+Click` or `Ctrl+Space`), click **Tags…** in the footer, or open the editor on one of them, to change all of them. A tag that only some of them have shows a mixed checkbox and how many have it (for example 2/3); click it to add the tag to all, or click the minus button to remove it from all.
-- Tag names have 1 to 32 characters and cannot contain `#`. Case is ignored: "Work" and "work" are the same tag.
-- The list shows up to two tags on each clip. The preview panel shows all of them; click one to show the clips with that tag.
+- Tag names have 1 to 32 characters. They cannot contain `#`, line breaks or control characters. "Work" and "work" are the same tag.
+- The list shows up to two tag names on each clip. The preview panel shows all of them. Click one to show the clips with that tag.
 - Use the **Tags** dropdown in the filter bar (`Ctrl+G`), or type `#name` in the search field, to show only clips with a tag. The × next to an active tag clears the filter.
 - **Tagged clips are kept** when old clips are removed by the history limit or by auto-delete, as starred clips are. Deleting a tagged clip yourself asks for confirmation first; Undo brings it back with its tags.
 - Create, rename, merge and delete tags in Settings > Tags. Deleting a tag does not delete its clips.
-- A tag can have one of 8 colours, picked in Settings > Tags. Its colour shows as a small dot before its name in the list, the preview, the tag filter and the tag editor. Tags have no colour until you pick one.
+- Pick one of eight colors in Settings > Tags. Example tags come with colors. You can change or remove a color.
 
 ---
 
@@ -558,11 +561,12 @@ Checkboxes appear on each clip when multi-select is active. The footer bar switc
 
 **Available batch actions:**
 
-| Action     | Description                                                                                                                                                            |
-| ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Paste**  | Merges all selected text clips and pastes them. A dropdown lets you choose the separator: Newline, Comma, Space, Tab, or None. Images are skipped with a notification. |
-| **Delete** | Deletes all selected clips. Shows an undo toast.                                                                                                                       |
-| **Cancel** | Exits multi-select mode.                                                                                                                                               |
+| Action     | Description                                                                                                                                    |
+| ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Paste**  | Combines selected text in list order using Newline, Comma, Space, Tab or None. Mixed selections skip images. You can use one image on its own. |
+| **Tags…**  | Edits the tags of all selected clips.                                                                                                          |
+| **Delete** | Deletes all selected clips. Shows an undo toast.                                                                                               |
+| **Cancel** | Exits multi-select mode.                                                                                                                       |
 
 ---
 
@@ -576,16 +580,16 @@ Beetroot comes with 9 themes plus a System (auto) option:
 | **Beetroot Dark**         | Warm dark theme with pink accent. The signature look.                              |
 | **Beetroot Light**        | Warm light theme with pink accent.                                                 |
 | **Tokyo Night Storm**     | Cool dark blue with soft blue accent.                                              |
-| **Gruvbox Material Hard** | Retro dark with muted green accent.                                                |
+| **Gruvbox Material Hard** | Retro dark with a muted blue-green accent.                                         |
 | **GitHub Light Pro**      | Clean white with blue accent.                                                      |
 | **Nord Snow**             | Soft light grey with muted blue accent.                                            |
 | **Cyberpunk Dark**        | Deep dark with cyan neon accent.                                                   |
 | **Cyberpunk Light**       | Light grey with magenta accent.                                                    |
 | **Pure Dark**             | True black (#000000) for OLED displays. Forces solid background (no transparency). |
 
-**Custom accent color:** Override the theme's accent color with any color you choose using the color picker in Settings > Appearance.
+**Custom accent color:** Use the picker in Settings > Appearance. Beetroot can reject a color with insufficient contrast.
 
-**Window effects (Windows 11):**
+**Window effects**
 
 - **Mica** -- Subtle desktop wallpaper tint behind the window. Default on Windows 11.
 - **Acrylic** -- Frosted glass blur effect. Works on Windows 10+.
@@ -597,7 +601,7 @@ Beetroot comes with 9 themes plus a System (auto) option:
 
 - **Font size:** 6 options from Compact (11px) to Largest (18px). Default is 13px.
 - **UI font:** 8 options including System Default, Inter, Open Sans, Montserrat, Noto Sans, Verdana, Tahoma, and Arial.
-- **Code font:** 5 options for syntax-highlighted content: Consolas (default), Cascadia Mono, JetBrains Mono, Courier New, and Lucida Console.
+- **Code font:** System (default), Consolas, Cascadia Mono, JetBrains Mono, Courier New or Lucida Console.
 
 ---
 
@@ -609,13 +613,13 @@ Beetroot creates database backups. They do not include separate image files, Web
 
 - Beetroot creates timestamped backups of your database periodically (triggered by write activity).
 - It keeps up to 3 rolling backups.
-- Before any database migration (during updates), a version snapshot is saved.
+- On first launch of a version, Beetroot attempts a snapshot of the existing database before migrations. It keeps up to three version snapshots.
 
 **Corruption recovery:**
 
 - On startup, Beetroot checks database integrity.
 - If corruption is detected, recovery first retains the original database and then looks for a valid backup. Other startup failures stop with an error.
-- You'll see a notification: "Database restored from backup. Some recent items may be missing."
+- After a successful restore, the notification warns that some recent clips may be missing.
 - If no valid backup exists, a fresh database is created.
 
 **Manual backup:**
@@ -628,17 +632,13 @@ Beetroot creates database backups. They do not include separate image files, Web
 
 ### Multi-Monitor Support
 
-Beetroot is fully multi-monitor aware:
-
-- When you press the global hotkey, the window appears on the monitor where your cursor currently is.
-- The window is centered on that monitor, accounting for DPI scaling.
-- This works correctly even with mixed-DPI setups (e.g., a 4K laptop screen and a 1080p external monitor).
+In normal mode Beetroot opens on the monitor with your pointer, centered by default. Pinned mode can restore your saved position. Follow Cursor opens near the pointer.
 
 ---
 
 ### No-Focus Window
 
-In normal and follow-cursor modes, the global hotkey can show Beetroot without taking focus from your current application. Use navigation keys to select a clip. To type a search query, click the search field first; this activates Beetroot.
+In normal and follow-cursor modes, you can often navigate without taking focus away from the original application. Start typing after the shortcut to search. An active input method can give Beetroot focus.
 
 Keeping focus in the original application can preserve a temporary input such as an Explorer rename field. Clicking search can close that field; if it is no longer available, Beetroot copies the clip instead of pasting into a different target. Pinned windows also copy instead of automatically pasting.
 
@@ -650,7 +650,7 @@ For recognized terminal applications, Beetroot opens with focus. Automatic paste
 
 When you copy something, Beetroot shows a small frosted-glass "Copied" pill near your cursor for about 1 second. This gives you visual confirmation that the clipboard content was captured, without disrupting your workflow. The overlay is theme-aware, click-through, and works system-wide.
 
-The same overlay confirms copy-only fallback for a selected clip or AI result when the popup has already closed, such as when a modifier key remains held or the destination changes. Focus the destination and press Ctrl+V manually. The popup is not reopened and focus is not taken back for this confirmation.
+The same overlay confirms that a selected clip was copied if automatic paste fails when the popup has already closed, such as when a modifier key remains held or the destination changes. Focus the destination and press Ctrl+V manually. The popup is not reopened and focus is not taken back for this confirmation.
 
 You can change the overlay's position and duration or toggle it off in Settings > General. With the overlay off, copy-only fallback after the popup closes has no visible confirmation.
 
@@ -714,32 +714,32 @@ Sometimes you copy formatted text (bold, colors, links) but want to paste it as 
 **Global plain text hotkey:**
 
 - Set a global hotkey in Settings > Shortcuts > "Plain text paste hotkey".
-- When pressed, Beetroot pastes the current clipboard content as plain text, stripping all formatting.
+- The hotkey normally pastes text without formatting. To preserve monitoring, history or cloud restrictions, Beetroot pastes marked content unchanged. Formatting can remain.
 - This hotkey is optional (disabled by default) and works system-wide, even when Beetroot is hidden.
 
 **Paste format setting:**
 
 - In Settings > General, you can choose between "Plain text" (default) and "Original" for the paste format.
 - "Plain text" always strips formatting when pasting from Beetroot.
-- "Original" preserves rich text / HTML formatting.
+- "Original" uses saved HTML when available.
 
 ---
 
 ### Content Detection
 
-Beetroot automatically detects what kind of content you've copied and shows visual indicators:
+Beetroot looks for these patterns in text clips.
 
-| Type      | Badge Color  | Detection                                                                                 |
-| --------- | ------------ | ----------------------------------------------------------------------------------------- |
-| **URL**   | Blue         | Starts with `http://`, `https://`, or `www.`                                              |
-| **Email** | Purple       | Contains `@` with a domain                                                                |
-| **Code**  | Green        | Contains programming keywords, braces, SQL, shell commands, or language-specific patterns |
-| **JSON**  | Orange       | Valid JSON starting with `{` or `[`                                                       |
-| **Color** | Color swatch | Hex (`#ff0000`), RGB (`rgb(255,0,0)`), or HSL color values                                |
+| Type      | Detection                                                             |
+| --------- | --------------------------------------------------------------------- |
+| **URL**   | Starts with `http://`, `https://` or `www.`                           |
+| **Email** | Single email address with a domain                                    |
+| **Code**  | Programming keywords, braces, SQL, shell commands or similar patterns |
+| **JSON**  | Valid JSON starting with `{` or `[`                                   |
+| **Color** | Hex (`#ff0000`), RGB (`rgb(255,0,0)`) or HSL values                   |
 
-Content type badges appear on each clip in the list and in the preview panel.
+The list can show type badges and the preview identifies the content type.
 
-For URL clips, the context menu shows an "Open in browser" option.
+For detected HTTP or HTTPS links, the context menu offers **Open in browser**.
 
 For color clips, a small colored square shows the actual color.
 
@@ -749,9 +749,9 @@ For color clips, a small colored square shows the actual color.
 
 Beetroot tracks which application you copied from:
 
-- Each clip shows the source app's icon and name in the list.
+- Hover over a clip’s icon to see the source name when available.
 - You can filter clips by source app using the "Apps" dropdown in the filter bar.
-- The Preview panel shows both the source app and the window title.
+- Preview shows the source app when known. Window titles can appear in search matches.
 
 AI-generated clips show a sparkle icon instead of an app icon.
 
@@ -759,7 +759,7 @@ AI-generated clips show a sparkle icon instead of an app icon.
 
 ### Auto-Update
 
-Beetroot checks for updates automatically (unless you disable this in Settings).
+Standalone builds check [GitHub release metadata](https://github.com/mnardit/beetroot-releases/releases/latest/download/latest.json) after startup by default.
 
 - When an update is available, a banner appears at the top of the main window.
 - Click "Download and install" to update, or "Later" to dismiss.
@@ -774,18 +774,19 @@ Disabling automatic updates stops startup checks, not manual checks, downloads o
 
 ### General Tab
 
-| Setting                   | Options                                                | Default    | Description                                                                                                                |
-| ------------------------- | ------------------------------------------------------ | ---------- | -------------------------------------------------------------------------------------------------------------------------- |
-| **Language**              | 26 languages                                           | Automatic  | Choose the interface language by its native name. Beetroot uses your Windows language on first launch.                     |
-| **History limit**         | 100, 250, 500, 1000, Unlimited                         | 500        | Maximum number of clips to keep. When the limit is reached, the oldest clips are removed, except starred and tagged clips. |
-| **Item click action**     | Auto-paste, Copy only                                  | Auto-paste | "Auto-paste" types the clip directly into the active app. "Copy only" just copies to clipboard.                            |
-| **Paste format**          | Plain text, Original                                   | Plain text | "Plain text" strips formatting. "Original" keeps rich text/HTML.                                                           |
-| **Auto-delete after**     | Never, 1 day, 7 days, 30 days                          | Never      | Automatically removes clips older than this, except starred and tagged clips.                                              |
-| **Don't save clips from** | List of apps                                           | Empty      | Clips copied in these apps are not saved. Add an app from history or by its program file name, for example `app.exe`.      |
-| **Window position**       | Center, Top Left, Top Right, Bottom Left, Bottom Right | Center     | Where the Beetroot window appears on the current monitor.                                                                  |
-| **Copied overlay**        | ON / OFF                                               | ON         | Show a small "Copied" pill near your cursor when clipboard content is captured.                                            |
-| **Autostart**             | ON / OFF                                               | ON         | Launch Beetroot automatically when you log into Windows.                                                                   |
-| **Auto-update**           | ON / OFF                                               | ON         | Check for updates automatically. When OFF, no automatic network connections are made (except AI transforms).               |
+| Setting                      | Options                                                | Default    | Description                                                                                                                           |
+| ---------------------------- | ------------------------------------------------------ | ---------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| **Language**                 | 26 languages                                           | Automatic  | Choose the interface language by its native name. Beetroot uses the WebView language on first launch if supported, otherwise English. |
+| **History limit**            | 100, 250, 500, 1000, Unlimited                         | 500        | Limits unprotected clips. Starred and tagged clips are kept separately from that count.                                               |
+| **Remember selected filter** | ON / OFF                                               | OFF        | Keep the type filter when closing the window.                                                                                         |
+| **Clip click action**        | Auto-paste, Copy only                                  | Auto-paste | "Auto-paste" types the clip directly into the active app. "Copy only" just copies to clipboard.                                       |
+| **Paste format**             | Plain text, Original                                   | Plain text | "Plain text" strips formatting. "Original" keeps rich text/HTML.                                                                      |
+| **Auto-delete after**        | Never, 1 day, 7 days, 30 days                          | Never      | Automatically removes clips older than this, except starred and tagged clips.                                                         |
+| **Don't save clips from**    | List of apps                                           | Empty      | Clips copied in these apps are not saved. Add an app from history or by its program file name, for example `app.exe`.                 |
+| **Window position**          | Center, Top Left, Top Right, Bottom Left, Bottom Right | Center     | Where the Beetroot window appears on the current monitor.                                                                             |
+| **Copied overlay**           | ON / OFF                                               | ON         | Show a small "Copied" pill near your cursor when clipboard content is captured.                                                       |
+| **Autostart**                | ON / OFF                                               | ON         | Launch Beetroot automatically when you log into Windows.                                                                              |
+| **Auto-update**              | ON / OFF                                               | ON         | Check for updates after startup on standalone builds. Manual checks remain available.                                                 |
 
 | Languages available                                                                                                                                                                                                                              |
 | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -799,12 +800,12 @@ This tab has two sections:
 
 **Global hotkeys** (work even when Beetroot is minimized):
 
-| Shortcut                    | Default             | Required | Description                                                  |
-| --------------------------- | ------------------- | -------- | ------------------------------------------------------------ |
-| **Global hotkey**           | `Ctrl+`` (backtick) | Yes      | Show/hide the Beetroot window.                               |
-| **Plain text paste hotkey** | None                | No       | Paste current clipboard as plain text, stripping formatting. |
+| Shortcut                    | Default                 | Required | Description                                                                          |
+| --------------------------- | ----------------------- | -------- | ------------------------------------------------------------------------------------ |
+| **Global hotkey**           | `` Ctrl+` `` (backtick) | Yes      | Show/hide the Beetroot window.                                                       |
+| **Plain text paste hotkey** | None                    | No       | Paste plain text unless clipboard restrictions require keeping the original formats. |
 
-**Local shortcuts** (work only when Beetroot is focused):
+**Local shortcuts** (in the open popup):
 
 | Shortcut              | Default | Required | Description                |
 | --------------------- | ------- | -------- | -------------------------- |
@@ -813,11 +814,10 @@ This tab has two sections:
 
 **To record a new shortcut:**
 
-1. Click the shortcut button (shows the current key combination).
+1. Click **Change** next to the shortcut.
 2. The button changes to "Press a key combination..."
 3. Press your desired key combination (e.g., `Ctrl+Shift+V`).
-4. The new shortcut is captured.
-5. Click "Save" to apply.
+4. Beetroot saves an available shortcut automatically.
 
 Click "Reset" to go back to the default. Click "Clear" to disable an optional shortcut.
 
@@ -827,16 +827,16 @@ Click "Reset" to go back to the default. Click "Clear" to disable an optional sh
 
 ### Appearance Tab
 
-| Setting           | Options                                                                                   | Default        | Description                                                                                                |
-| ----------------- | ----------------------------------------------------------------------------------------- | -------------- | ---------------------------------------------------------------------------------------------------------- |
-| **Theme**         | System + 9 themes                                                                         | System         | See [Themes and Appearance](#themes-and-appearance) for the full list. Changes preview live before saving. |
-| **Accent color**  | Color picker                                                                              | Theme default  | Override the theme's accent color. Click "Reset" to return to the theme default.                           |
-| **Font size**     | Compact (11px), Small (12px), Default (13px), Large (14px), Larger (16px), Largest (18px) | Default (13px) | Affects all text in the interface. Changes preview live.                                                   |
-| **UI font**       | System Default, Inter, Open Sans, Montserrat, Noto Sans, Verdana, Tahoma, Arial           | System Default | Font for all interface text and plain-text content.                                                        |
-| **Code font**     | Consolas, Cascadia Mono, JetBrains Mono, Courier New, Lucida Console                      | Consolas       | Font for code, regex, JSON, and monospace content in previews.                                             |
-| **Window effect** | Mica (Win11 only), Acrylic, Solid                                                         | Mica           | Mica is a subtle desktop wallpaper tint. Acrylic is frosted glass blur. Solid is opaque with no effects.   |
+| Setting           | Options                                                                                   | Default        | Description                                                                                              |
+| ----------------- | ----------------------------------------------------------------------------------------- | -------------- | -------------------------------------------------------------------------------------------------------- |
+| **Theme**         | System + 9 themes                                                                         | System         | See [Themes and Appearance](#themes-and-appearance).                                                     |
+| **Accent color**  | Color picker                                                                              | Theme default  | Override the theme's accent color. Click "Reset" to return to the theme default.                         |
+| **Font size**     | Compact (11px), Small (12px), Default (13px), Large (14px), Larger (16px), Largest (18px) | Default (13px) | Sets the interface text size.                                                                            |
+| **UI font**       | System Default, Inter, Open Sans, Montserrat, Noto Sans, Verdana, Tahoma, Arial           | System Default | Font for all interface text and plain-text content.                                                      |
+| **Code font**     | System, Consolas, Cascadia Mono, JetBrains Mono, Courier New, Lucida Console              | System         | For code, regex, JSON and monospace content.                                                             |
+| **Window effect** | Mica (Win11 only), Acrylic, Solid                                                         | Mica           | Mica is a subtle desktop wallpaper tint. Acrylic is frosted glass blur. Solid is opaque with no effects. |
 
-> **Tip:** Theme and font size changes preview instantly as you click options, so you can see how they look before saving. If you cancel, the original settings are restored.
+> **Tip:** Theme and font size changes save as you go. To undo a change, select the previous value.
 
 ---
 
@@ -846,76 +846,52 @@ Click "Reset" to go back to the default. Click "Clear" to disable an optional sh
 | ------------ | ----------------------------------------------------- | ------- | --------------------------------------- |
 | **Provider** | OpenAI, Google Gemini, Anthropic, DeepSeek, Local LLM | OpenAI  | Which AI service to use for transforms. |
 
-**Provider-specific settings:**
+**Cloud settings**
 
-**OpenAI:**
-| Field | Description |
-|-------|-------------|
-| API Key | Your OpenAI API key (starts with `sk-`). Get one at platform.openai.com. |
-| Test button | Validates your key against OpenAI's API. |
-| Model | gpt-6-luna (fastest, cheapest) or gpt-6.1-terra (smarter, for complex tasks). |
+See [Supported Providers](#supported-providers) for the model choices. Use **Save key now** to store your key. **Test** checks the saved key with the provider.
 
-**Google Gemini:**
-| Field | Description |
-|-------|-------------|
-| API Key | Your Gemini API key (starts with `AIza`). Get one at aistudio.google.com. |
-| Test button | Validates your key. |
-| Model | gemini-3.5-flash-lite (fastest) or gemini-3.8-flash (better reasoning). |
+**Local LLM**
 
-**Anthropic:**
-| Field | Description |
-|-------|-------------|
-| API Key | Your Anthropic API key (starts with `sk-ant-`). Get one at console.anthropic.com. |
-| Test button | Validates your key. |
-| Model | claude-haiku-5-5 (fastest) or claude-sonnet-5-5 (best balance). |
-
-**DeepSeek:**
-| Field | Description |
-|-------|-------------|
-| API Key | Your DeepSeek API key. Get one at platform.deepseek.com. |
-| Test button | Validates your key. |
-| Model | deepseek-flash (everyday tasks) or deepseek-flash-thinking (deep reasoning, chain-of-thought). |
-
-**Local LLM:**
-| Field | Description |
-|-------|-------------|
-| Preset | LM Studio (port 1234), Ollama (port 11434), or Custom endpoint. |
-| Endpoint URL | The URL of your local LLM server. Must be localhost/127.0.0.1. |
-| Test button | Checks connectivity and auto-detects the loaded model. |
-| Model | For Ollama: dropdown of installed models. For others: text input (or auto-detected). |
+| Field        | Description                                                                                                    |
+| ------------ | -------------------------------------------------------------------------------------------------------------- |
+| Preset       | LM Studio (port 1234), Ollama (port 11434), or Custom endpoint.                                                |
+| Endpoint URL | HTTP or HTTPS on `localhost`, `127.0.0.1` or `[::1]`. A final `/v1` is optional.                               |
+| Test button  | Checks the server and requests the model list.                                                                 |
+| Model        | Ollama offers a dropdown when models are found. LM Studio shows the detected model. Custom accepts a model ID. |
 
 **Custom prompts section** (shared across all providers):
 
 | Field                 | Description                                                                              |
 | --------------------- | ---------------------------------------------------------------------------------------- |
-| Quick Access checkbox | Check up to 5 prompts to show them in the right-click context menu.                      |
-| Built-in prompts      | 10 pre-configured prompts. You can enable/disable Quick Access but can't edit them.      |
+| Quick Access checkbox | Choose up to five prompts per type.                                                      |
+| Built-in prompts      | 10 text and 5 image prompts with editable Quick Access settings.                         |
 | Custom prompts        | Your own prompts. Each has a Name (max 20 chars) and Prompt instruction (max 500 chars). |
-| + Add prompt          | Creates a new custom prompt. Maximum 20 total prompts.                                   |
+| + Add prompt          | Creates a custom text or image prompt. The limit of 20 includes built-ins.               |
 
 ---
 
 ### Tags Tab
 
-Lists every tag with its number of clips, including tags that no clip has yet. Tag changes are saved at once; the Save button is for the other settings.
+Lists every tag with its clip count, including unused tags. Changes save as you go.
 
 - **Search tags** finds tags by name. **New tag** creates a tag that no clip has yet.
 - Click **Tag** or **Clips** above the list to sort by name or by number of clips.
-- Click a tag's name or count, or press `Enter` on it, to close Settings and show its clips. If other settings are not saved yet, Beetroot asks whether to save them, discard them, or stay.
+- Click a tag’s name or press `Enter` on it to close Settings and show its clips.
 - Click the pencil or press `F2` to rename a tag. Renaming it to the name of another tag offers to merge the two: clips with either tag end up with the other one.
 - Click the trash icon or press `Delete` to delete a tag. A tag with clips asks first. Deleting a tag keeps its clips.
-- Click the dot at the start of a row to give the tag a colour: Coral, Amber, Ochre, Emerald, Teal, Sky, Violet or Rose, or **No color**. A tag keeps its colour when renamed. When two tags are merged, the result keeps the colour of the tag it was merged into, or takes the other one's if it had none.
+- Click the dot at the start of a row to give the tag a colour: Coral, Amber, Ochre, Emerald, Teal, Sky, Violet or Orchid, or **No color**. A tag keeps its colour when renamed. When two tags are merged, the result keeps the colour of the tag it was merged into, or takes the other one's if it had none.
 - `Up`, `Down`, `Home` and `End` move between tags.
 
 ---
 
 ### Data Tab
 
-| Setting           | Description                                                                                                    |
-| ----------------- | -------------------------------------------------------------------------------------------------------------- |
-| **Data location** | Shows the current folder where your database and images are stored. Default: `%APPDATA%\com.beetroot.desktop\` |
-| **Move button**   | Copies your database and images to a new folder you choose.                                                    |
-| **Switch button** | Points Beetroot to a different existing folder (without copying). An empty folder means a fresh start.         |
+| Setting           | Description                                                                                                                                                                  |
+| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Data location** | Shows the current folder where your database and images are stored. Default: `%APPDATA%\com.beetroot.desktop\`                                                               |
+| **Move button**   | Copy the database and images to a separate empty folder and restart. Neither folder can contain the other. The original history remains. A missing image can stop the move.  |
+| **Switch button** | Restart in a different folder without copying history. Choose an empty folder for a fresh history, a folder with a recognized Beetroot `clipboard.db` or the default folder. |
+| **Clear history** | Keeps starred and tagged clips unless you explicitly include them. This action cannot be undone in Beetroot.                                                                 |
 
 **Data statistics:**
 
@@ -931,7 +907,7 @@ Lists every tag with its number of clips, including tags that no clip has yet. T
 
 **Manage tags** opens the Tags tab.
 
-> **Tip:** Beetroot warns about removable drives and cloud-synced folders. Network drives are rejected for database storage. Prefer a local, unsynced folder.
+> **Tip:** Move and Switch block detected cloud-sync folders, removable drives and network drives. Choose a local, unsynced folder outside protected system directories and below the drive root. If a custom folder is missing at startup, Beetroot can use the default folder temporarily.
 
 ---
 
@@ -940,7 +916,7 @@ Lists every tag with its number of clips, including tags that no clip has yet. T
 Shows:
 
 - Beetroot version number
-- "Check for updates" button with status display
+- "Check for updates" button with status display on standalone builds
 - Links to GitHub, Report Issue, Privacy Policy, Terms of Service
 - "Built with Tauri + React" credit
 - "Show welcome guide" button to replay the onboarding wizard
@@ -951,43 +927,45 @@ Shows:
 
 ### Global Shortcuts (work everywhere)
 
-| Shortcut            | Action                                                       |
-| ------------------- | ------------------------------------------------------------ |
-| `Ctrl+`` (backtick) | Show/hide Beetroot (customizable)                            |
-| Plain text hotkey   | Paste clipboard as plain text (customizable, off by default) |
+| Shortcut                | Action                                                                                                |
+| ----------------------- | ----------------------------------------------------------------------------------------------------- |
+| `` Ctrl+` `` (backtick) | Show/hide Beetroot (customizable)                                                                     |
+| Plain text hotkey       | Paste plain text unless restricted clipboard formats must be preserved (customizable, off by default) |
 
 ### Main Window
 
-| Shortcut                         | Action                                                                      |
-| -------------------------------- | --------------------------------------------------------------------------- |
-| `Arrow Up / Down`                | Navigate the clip list                                                      |
-| `Home`                           | Jump to first clip                                                          |
-| `End`                            | Jump to last clip                                                           |
-| `Page Up / Page Down`            | Jump 10 clips up/down                                                       |
-| `Enter`                          | Paste selected clip (or copy, if pinned/copy-only mode)                     |
-| `Space`                          | Toggle preview for selected clip (open and close; when search bar is empty) |
-| `Escape`                         | Hide the Beetroot window                                                    |
-| `Ctrl+1` through `Ctrl+9`        | Quick-paste the 1st through 9th clip                                        |
-| `Ctrl+C`                         | Copy selected clip to clipboard (without pasting)                           |
-| `Alt+S`                          | Star / unstar selected clip                                                 |
-| `Alt+T`                          | Open Transform menu for selected clip                                       |
-| `Alt+G`                          | Edit tags of the selected clip (or of all selected clips)                   |
-| `Ctrl+G`                         | Open the Tags filter with the cursor in its search                          |
-| `Alt+Delete`                     | Delete selected clip                                                        |
-| `Ctrl+Space`                     | Toggle multi-select on current clip                                         |
-| `Ctrl+Click`                     | Toggle multi-select on clicked clip                                         |
-| `Right-click`                    | Open context menu                                                           |
-| `Shift+F10` or `ContextMenu` key | Open context menu for selected clip (keyboard)                              |
-| `Alt+P`                          | Pin / unpin window (customizable)                                           |
-| `Alt+F`                          | Toggle follow cursor (customizable)                                         |
+| Shortcut                         | Action                                                                          |
+| -------------------------------- | ------------------------------------------------------------------------------- |
+| `Arrow Up / Down`                | Navigate the clip list                                                          |
+| `Arrow Left / Right`             | Switch tabs with an empty search field                                          |
+| `Home`                           | Jump to first clip                                                              |
+| `End`                            | Jump to last clip                                                               |
+| `Page Up / Page Down`            | Jump 10 clips up/down                                                           |
+| `Enter`                          | Paste selected clip (or copy, if pinned/copy-only mode)                         |
+| `Space`                          | Toggle preview from the list                                                    |
+| `Escape`                         | Dismiss the top layer, clear search or hide Beetroot                            |
+| `Ctrl+1` through `Ctrl+9`        | Paste or copy the first through ninth clips in the open list                    |
+| `Ctrl+C`                         | Copy selected clip to clipboard (without pasting)                               |
+| `Alt+S`                          | Star / unstar selected clip                                                     |
+| `Alt+T`                          | Open Transform menu for selected clip                                           |
+| `Alt+G`                          | Edit tags of the selected clip (or of all selected clips)                       |
+| `Ctrl+G`                         | Open the Tags filter when available, unless an existing shortcut takes priority |
+| `Alt+Delete`                     | Delete the selection                                                            |
+| `Ctrl+Z`                         | Undo deletion while available outside text editing                              |
+| `Ctrl+Space`                     | Toggle multi-select on current clip                                             |
+| `Ctrl+Click`                     | Toggle multi-select on clicked clip                                             |
+| `Right-click`                    | Open context menu                                                               |
+| `Shift+F10` or `ContextMenu` key | Open context menu for selected clip (keyboard)                                  |
+| `Alt+P`                          | Pin / unpin window (customizable)                                               |
+| `Alt+F`                          | Toggle follow cursor (customizable)                                             |
 
 ### Search Bar
 
-| Shortcut                          | Action                            |
-| --------------------------------- | --------------------------------- |
-| Click search, then type           | Activate search and enter a query |
-| `.*` button                       | Toggle regex search mode          |
-| `X` button or select all + delete | Clear search                      |
+| Shortcut                          | Action                    |
+| --------------------------------- | ------------------------- |
+| Start typing                      | Search after the shortcut |
+| `.*` button                       | Toggle regex search mode  |
+| `X` button or select all + delete | Clear search              |
 
 ### Preview Panel
 
@@ -995,14 +973,18 @@ Shows:
 | ------------------- | ------------------------------------------- |
 | `Arrow Up / Down`   | Navigate to previous / next clip in preview |
 | `Space` or `Escape` | Close preview                               |
-| `Ctrl+C`            | Copy content to clipboard                   |
+| `Ctrl+C`            | Copy selected text or the whole clip        |
 | `Alt+G`             | Edit tags of the previewed clip             |
+| `+` / `-` / `0`     | Zoom in, zoom out or fit an image           |
+| `Alt+O`             | Open an image in your viewer when available |
 
 ### Transform Menu
 
-| Shortcut | Action               |
-| -------- | -------------------- |
-| `Escape` | Close transform menu |
+| Shortcut            | Action           |
+| ------------------- | ---------------- |
+| `Arrow Up / Down`   | Choose an action |
+| `Enter`             | Run the action   |
+| `Escape` or `Alt+T` | Close the menu   |
 
 ### Context Menu
 
@@ -1014,11 +996,11 @@ Shows:
 
 ### Settings
 
-| Shortcut          | Action                               |
-| ----------------- | ------------------------------------ |
-| `Escape`          | Close settings (cancel)              |
-| `Arrow Up / Down` | Navigate between tabs in the sidebar |
-| `Home / End`      | Jump to first / last tab             |
+| Shortcut                                  | Action                           |
+| ----------------------------------------- | -------------------------------- |
+| `Escape`                                  | Cancel a draft or close Settings |
+| `Arrow Up / Down` or `Arrow Left / Right` | Navigate the Settings tabs       |
+| `Home / End`                              | Jump to first / last tab         |
 
 ### Filter Bar
 
@@ -1042,23 +1024,23 @@ Shows:
 - Look for a yellow "Clipboard monitoring paused" banner at the top of the list.
 - Click the pause/play button in the footer bar to resume.
 
-### "Database corruption detected"
+### Beetroot says the database is damaged
 
 - On startup, Beetroot attempts recovery after retaining the original database. Other startup failures stop with an error; keep the original and backups for investigation.
-- You'll see a notification: "Database restored from backup. Some recent items may be missing."
+- After a successful restore, a notification warns that some recent clips may be missing.
 - If no backup is available, a fresh database will be created.
 
 ### Cloud sync warning
 
-If you try to move your data folder to a location synced by OneDrive, Dropbox, or Google Drive, Beetroot will warn you. Cloud sync services can cause database corruption because they modify files while Beetroot is using them. Always store Beetroot's data on a local drive.
+Settings blocks Move and Switch when it detects a sync folder such as OneDrive, Dropbox, Google Drive or iCloud. Choose an unsynced folder.
 
 ### USB or network drive warning
 
-Removable storage can interrupt database access, so Beetroot warns before using it. Network drives are rejected for database storage. Prefer a local, unsynced drive.
+Move and Switch reject detected removable and network drives. Use a local, unsynced folder.
 
 ### AI transforms not working
 
-- **"Set API key in Settings"**: You haven't configured an API key for your chosen provider. Go to Settings > AI and enter your key.
+- **"Set API key in Settings"** means you need to enter a key for the selected provider in Settings > AI and click **Save key now**.
 - **"API key is invalid"**: Double-check your key. Make sure you're using the correct key for the selected provider.
 - **"Request timed out"**: The AI provider took too long to respond. Try again later or switch to a faster model.
 - **"Empty response"**: The AI returned no content. Try a different prompt or model.
@@ -1073,7 +1055,7 @@ Removable storage can interrupt database access, so Beetroot warns before using 
 
 ### Window appears on the wrong monitor
 
-Beetroot opens on the monitor where your mouse cursor is. If it appears on the wrong screen, move your cursor to the desired monitor before pressing the hotkey.
+In normal mode Beetroot opens on the monitor where your mouse cursor is. If it appears on the wrong screen, move your cursor to the desired monitor before pressing the hotkey.
 
 ### App icons not showing
 
@@ -1093,13 +1075,13 @@ Some applications (especially UWP/Store apps) may not show their icon. Beetroot 
 A: Yes, completely free.
 
 **Q: Does Beetroot send my clipboard data anywhere?**
-A: History is stored locally. Cloud AI sends selected content and a prompt to your chosen provider. Updates and saved-key tests also make requests; local AI uses a loopback server with its own settings. See [PRIVACY.md](../../PRIVACY.md).
+A: History stays local. When you request a cloud transform, Beetroot sends the selected clip’s full text or image, your prompt, a built-in instruction and model parameters to the chosen provider using your API key. It does not attach tags, notes, app details or other clips. See [PRIVACY.md](../../PRIVACY.md).
 
 **Q: Can I use Beetroot without an internet connection?**
-A: Yes. Everything except AI transforms (cloud providers) and auto-updates works offline. OCR and all local features work without internet. If you use a local LLM (Ollama, LM Studio), AI transforms work offline too.
+A: History, search, tags and Windows OCR work offline. A downloaded model can run offline if your local server is configured for it. Cloud transforms, saved-key tests and standalone update checks need internet access.
 
 **Q: Does Beetroot capture passwords?**
-A: Beetroot skips clipboard content that the copying app marks as private, which many password managers do. This depends on the app publishing the marker, so it is not a guarantee: a password copied without one, for example from a text file or a website, is captured like any other text. Pause monitoring with the button in the footer bar before you copy content you do not want in history.
+A: Beetroot skips copies marked to exclude monitoring or Windows clipboard history. A restriction on cloud sync alone still allows local history. Without a marker or app exclusion, passwords can be saved. Local checks mask likely passwords and keys in the list and preview. **Reveal** shows the text in preview and lets you transform it. Copy and paste use the original stored text. Pause monitoring before copying anything you want to keep out of history.
 
 **Q: Where is my data stored?**
 A: By default, in `%APPDATA%\com.beetroot.desktop\`. Settings > Data shows your actual selected history folder. WebView settings and API keys are stored separately.
@@ -1108,10 +1090,10 @@ A: By default, in `%APPDATA%\com.beetroot.desktop\`. Settings > Data shows your 
 A: No, and this is intentional. Cloud sync (OneDrive, Dropbox, etc.) can corrupt the SQLite database. Beetroot is designed to work on a single computer.
 
 **Q: How do I completely remove a clip?**
-A: Press `Alt+Delete` or right-click > Delete. The clip is removed at once; a clip with tags asks for confirmation first. You'll see a brief undo toast -- click "Undo" within a few seconds if you made a mistake.
+A: Press `Alt+Delete` or right-click > Delete. Confirm for tagged clips. Use **Undo** or `Ctrl+Z` before hiding the popup. While pinned, Undo covers up to 20 deletions for up to 10 minutes. Deleting a clip does not erase backup copies.
 
 **Q: What happens when I reach the history limit?**
-A: The oldest clips that are not starred and have no tags are automatically removed to make room. Starred and tagged clips are never removed by the limit.
+A: Cleanup removes the least recently used unprotected clips first. Starred and tagged clips are never removed by the limit.
 
 **Q: Can I use multiple AI providers?**
 A: You can configure keys for all providers, but only one is active at a time. Switch between them in Settings > AI. Your keys are saved for each provider.
@@ -1123,14 +1105,14 @@ A: Right-click the system tray icon and select "Quit". To prevent it from starti
 A: Yes. Windows 10 and Windows 11 are both supported. The Mica window effect is only available on Windows 11; Acrylic and Solid work on both.
 
 **Q: What keyboard layouts are supported?**
-A: Beetroot detects your active keyboard layout in real-time and adapts hotkeys accordingly. QWERTY, AZERTY, QWERTZ, and layouts with AltGr dead keys are all supported. If the default `Ctrl+`` doesn't work on your layout, you can record any key combination in Settings > Shortcuts.
+A: Start typing immediately after the hotkey, including with Chinese, Japanese and Korean input methods. Search supports accents, AltGr and dead keys. Change the default `` Ctrl+` `` in Settings > Shortcuts if needed.
 
 **Q: Can I export my clipboard history?**
-A: Not directly from the UI. Your data is stored in a standard SQLite database that you can access with any SQLite tool if needed.
+A: Quit Beetroot from the tray and copy the entire selected history folder, including images and database sidecars. See the [backup instructions](../../PRIVACY.md#exporting-clipboard-history).
 
 **Q: How do I report a bug?**
 A: Go to Settings > About and click "Report issue" to open a GitHub issue. Include what you were doing, what you expected, and what happened instead.
 
 ---
 
-_Last updated: 2026-09-08_
+_Last updated: 2026-12-17_

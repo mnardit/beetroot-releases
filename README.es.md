@@ -1,92 +1,38 @@
-<p align="center">
-  <img src="docs/screenshots/main-dark.png" alt="Beetroot — gestor de portapapeles para Windows" width="700" />
-</p>
+# Beetroot
 
-<h1 align="center">Beetroot</h1>
+[English](README.md) · [Deutsch](README.de.md) · [Español](README.es.md) · [Русский](README.ru.md) · [中文](README.zh.md) · [日本語](README.ja.md)
 
-<p align="center">
-  <a href="https://github.com/mnardit/beetroot-releases">Código fuente</a> · <a href="CONTRIBUTING.md">Contribuir</a> · <a href="https://max.nardit.com">Max Nardit</a>
-</p>
+**[Beetroot 1.6.8](https://github.com/mnardit/beetroot-releases/releases/tag/v1.6.8)** · [Descargar para Windows](https://github.com/mnardit/beetroot-releases/releases/latest) · [Microsoft Store](https://apps.microsoft.com/detail/9ng50mkds58x) · [Sitio web](https://max.nardit.com/beetroot)
 
-<p align="center">
-  El gestor de portapapeles que Windows debería haber incluido.<br/>
-  Transformaciones con IA, OCR y búsqueda difusa en todo el historial — a un atajo de distancia.
-</p>
+Soy [Max Nardit](https://max.nardit.com). Creé Beetroot para gestionar el portapapeles de Windows. Es gratis y de código abierto.
 
-<p align="center">
-  <a href="https://github.com/mnardit/beetroot-releases/releases/latest"><img src="https://img.shields.io/github/v/release/mnardit/beetroot-releases?label=version" alt="Versión"></a>
-  <a href="https://github.com/mnardit/beetroot-releases/releases"><img src="https://img.shields.io/github/downloads/mnardit/beetroot-releases/total" alt="Descargas"></a>
-  <img src="https://img.shields.io/badge/platform-Windows%2010%2F11-0078D4" alt="Windows 10/11">
-  <img src="https://img.shields.io/badge/price-free-brightgreen" alt="Gratis">
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache%202.0-blue" alt="Apache 2.0"></a>
-</p>
+Win+V viene bien para recuperar algo que acabas de copiar. ¿Y si buscas un comando que copiaste el martes pasado? En Beetroot puedes escribir la parte que recuerdes, filtrar por la aplicación de origen y pulsar Intro para pegarlo. El historial se conserva al reiniciar el equipo.
 
-<p align="center">
-  <a href="https://github.com/mnardit/beetroot-releases/releases/latest"><strong>Descargar Beetroot (gratis)</strong></a> · <a href="https://apps.microsoft.com/detail/9ng50mkds58x">Microsoft Store</a> · <a href="https://max.nardit.com/beetroot">Sitio web</a> · <a href="https://github.com/mnardit/beetroot-releases/releases">Changelog</a>
-</p>
+## Novedades de la versión 1.6.8
 
-<p align="center">
-  <a href="README.md">English</a> · <a href="README.de.md">Deutsch</a> · <b>Español</b> · <a href="README.ru.md">Русский</a> · <a href="README.zh.md">中文</a> · <a href="README.ja.md">日本語</a>
-</p>
+**Etiquetas.** Pulsa `Alt+G` para etiquetar un clip. Para filtrar por etiqueta, pulsa `Ctrl+G` o escribe `#work` en el buscador. Si aún no tienes etiquetas, Beetroot añade cuatro de ejemplo (`work`, `personal`, `code` e `ideas`). Puedes cambiarles el nombre o borrarlas. La limpieza automática conserva los clips con estrella o etiqueta.
 
-> **Beetroot ahora es de código abierto bajo [Apache 2.0](LICENSE).** Explore el código, informe de errores o participe en el desarrollo. Creado por [Max Nardit](https://max.nardit.com).
->
-> **La versión 1.6.7 ya está disponible:** pegado e historial más fiables, con las claves de IA guardadas en el Administrador de credenciales de Windows. [Descarga y notas de la versión](https://github.com/mnardit/beetroot-releases/releases/tag/v1.6.7). Microsoft Store y los gestores de paquetes se actualizan por separado.
+**Escribe en tu idioma.** Ya puedes escribir en chino, japonés o coreano nada más abrir Beetroot. También corregí problemas con los acentos, las teclas muertas y AltGr en los teclados en español, francés, alemán y polaco. Gracias por avisarme de los fallos.
 
----
-
-## ¿Por qué no Win+V?
-
-| Función                   | Win+V                             | Beetroot                                                                                     |
-| ------------------------- | --------------------------------- | -------------------------------------------------------------------------------------------- |
-| Historial                 | 25 clips, se pierden al reiniciar | Ilimitado, persistente entre reinicios                                                       |
-| Búsqueda                  | No                                | Difusa + regex                                                                               |
-| Transformaciones IA       | No                                | 4 proveedores cloud + modelos locales, 10 de texto + 5 de visión integradas + personalizadas |
-| AI Vision                 | No                                | Leer texto, describir, extraer datos de imágenes con IA                                      |
-| Seguimiento de app origen | No                                | Icono, nombre y título de ventana por clip                                                   |
-| OCR                       | No                                | Motor nativo de Windows, local                                                               |
-| Historial de imágenes     | Solo miniaturas                   | Imágenes completas, almacenadas localmente                                                   |
-| Temas                     | No                                | 9 temas + modo Auto + color de acento                                                        |
-| Pegar como texto plano    | No                                | Atajo dedicado                                                                               |
-| Multi-monitor             | No                                | La ventana sigue al cursor                                                                   |
-| Fijar arriba              | No                                | Fijar + arrastrar a cualquier lugar                                                          |
-| Notas                     | No                                | Anotaciones con búsqueda                                                                     |
-
----
+**Una interfaz más clara.** Rediseñé la lista de clips, la configuración y la guía de bienvenida. Ahora es más fácil encontrar los atajos.
 
 ## Capturas de pantalla
 
 <p align="center">
-  <img src="docs/screenshots/search.png" alt="Beetroot — búsqueda difusa en el historial del portapapeles" width="600">
+  <img src="docs/screenshots/hero-dark.png" alt="Historial del portapapeles con el tema oscuro de Beetroot" width="700">
 </p>
 
-| Acciones de IA                                                                    | Apariencia                                                                        |
-| --------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
-| <img src="docs/screenshots/context-menu-ai.png" alt="Acciones de IA" width="400"> | <img src="docs/screenshots/settings-appearance.png" alt="Apariencia" width="400"> |
-
-<details>
-<summary>Más capturas de pantalla</summary>
-
-| Tema oscuro                               | Tema claro                                |
-| ----------------------------------------- | ----------------------------------------- |
-| ![Oscuro](docs/screenshots/main-dark.png) | ![Claro](docs/screenshots/main-light.png) |
-
-| Menú contextual e IA                                     | Vista previa de JSON                               |
-| -------------------------------------------------------- | -------------------------------------------------- |
-| ![Menú contextual](docs/screenshots/context-menu-ai.png) | ![Vista previa](docs/screenshots/preview-json.png) |
-
-</details>
-
----
+<p align="center">
+  <img src="docs/screenshots/tags.png" alt="Cómo editar las etiquetas de un clip" width="46%">
+  <img src="docs/screenshots/preview-image.png" alt="Una imagen ampliada en la vista previa" width="46%">
+</p>
 
 ## Instalación
 
-**[Descargue el último .exe desde GitHub Releases](https://github.com/mnardit/beetroot-releases/releases/latest)** o instálelo desde **[Microsoft Store](https://apps.microsoft.com/detail/9ng50mkds58x)**.
-
-O use un gestor de paquetes:
+Para Windows 10 y 11, descarga el [instalador x64 (.exe o .msi)](https://github.com/mnardit/beetroot-releases/releases/latest) o usa [Microsoft Store](https://apps.microsoft.com/detail/9ng50mkds58x). Si prefieres un gestor de paquetes, elige el bloque que le corresponda.
 
 ```powershell
-# Winget
+# WinGet
 winget install MNardit.Beetroot
 
 # Scoop
@@ -97,198 +43,73 @@ scoop install beetroot
 choco install beetroot
 ```
 
-**Requisitos:** Windows 10 o posterior.
+## Buscar y usar un clip
 
----
+Pulsa `` Ctrl+` `` (Ctrl y la tecla del acento grave) y empieza a escribir. Prueba con una palabra de una nota o pulsa `.*` para usar una expresión regular. Con `#work invoice` buscas «invoice» en los clips con la etiqueta `work`.
 
-## Características
+Haz Ctrl+clic en varios clips de texto para pegarlos juntos. Pulsa la barra espaciadora en la lista para ver código, añadir una nota o ampliar y desplazar una imagen. Para sacar el texto de una captura, haz clic derecho sobre ella y elige **Extraer texto (OCR)**. Windows lo hace en tu equipo.
 
-### Búsqueda y flujo de trabajo
-
-- **Búsqueda de 5 fases** — subcadena exacta → inicio de palabra → metadatos → difusa. Tolerancia a errores con resultados clasificados
-- **Modo regex** — `/pattern/` con resaltado de coincidencias
-- **Filtros** — texto, imágenes, favoritos, notas — un clic para filtrar
-- **Pegado rápido**: `Ctrl+1..9` selecciona un clip reciente con la lista de Beetroot activa; no es un atajo global cuando la ventana está oculta.
-- **Operaciones por lotes** — selección múltiple con `Ctrl+Click`, luego copiar (separador personalizable) o eliminar
-- **Detección de contenido** — badges automáticos para URLs, emails, código, JSON, colores. Detección de lenguajes de programación con ML (54 idiomas) para vista previa de código
-- **Instancia única** — abrir Beetroot de nuevo enfoca la ventana existente
-
-### Transformaciones IA
-
-- **4 proveedores en la nube + local** — OpenAI, Gemini, Claude, DeepSeek o local (LM Studio, Ollama), cambio con un clic
-- **Procesamiento en segundo plano** — haga clic en un prompt, el menú se cierra al instante, notificación cuando termine. Encole varias transformaciones
-- **Modelos de razonamiento** — Qwen3, DeepSeek R1 y similares funcionan directamente (elimina automáticamente las etiquetas `<think>`)
-- **10 prompts de texto** — corregir gramática, traducir, resumir, reescribir, extraer datos, formatear como código y más
-- **Prompts personalizados** — cree hasta 20 propios, accesibles desde el menú contextual
-- **BYOK** — use su propia clave de OpenAI, o prescinda de ella con un modelo local
-- **Rust nativo** — todas las llamadas a APIs de IA se ejecutan en código nativo, no en el motor del navegador. Sin problemas de CORS, funciona con la ventana oculta
-
-### AI Vision
-
-- **5 prompts de visión integrados** — Leer Texto, Describir Imagen, Extraer Datos, Resumir Imagen, Traducir Texto de Imagen
-- **Funciona con cualquier imagen del historial** — capturas de pantalla, fotos, escaneos, notas manuscritas
-- **Cloud + local** — GPT-6, Claude, Gemini o modelos locales (Ollama llava/bakllava/moondream, LM Studio)
-- **Prompts de visión personalizados** — cree los suyos en Configuración → IA → tipo "Imagen"
-- **Casos de uso:** leer recetas manuscritas, extraer datos de recibos, OCR de capturas en otros idiomas, describir gráficos y diagramas
-
-<details>
-<summary>Modelos locales recomendados para transformaciones de texto</summary>
-
-| Modelo                           | Tamaño  | Velocidad           | Ideal para                                  |
-| -------------------------------- | ------- | ------------------- | ------------------------------------------- |
-| **Qwen3 8B** (Q4_K)              | ~5 GB   | Rápido              | Gramática, traducción, reescritura          |
-| **Gemma 3 4B** (Q4_K)            | ~3 GB   | Muy rápido          | Corrección de errores, reescrituras simples |
-| **Phi-4 Mini 3.8B** (Q4_K)       | ~2.5 GB | Muy rápido          | Código y texto estructurado                 |
-| **Llama 3.1 8B** (Q4_K)          | ~5 GB   | Rápido              | Uso general                                 |
-| **Mistral Small 3.1 24B** (Q4_K) | ~14 GB  | Lento (16+ GB VRAM) | Calidad premium                             |
-| **DeepSeek R1 7B** (Q4_K)        | ~5 GB   | Rápido              | Reescrituras complejas, resúmenes           |
-
-Probado con [LM Studio](https://lmstudio.ai), [Ollama](https://ollama.com) y [llama.cpp](https://github.com/ggml-org/llama.cpp). Configure en Configuración → IA → LLM Local.
-
-</details>
-
-### Seguimiento de app origen
-
-- **Vea de dónde proviene cada clip** — icono de la app, nombre y título de ventana
-- **Filtre por app** — desplegable "Apps" con búsqueda, ordenar por último uso / más usado / alfabético
-- **Incluido en búsquedas** — la app origen y el título de ventana se incluyen en la búsqueda difusa y regex
-
-### OCR
-
-- **Extraer texto de imágenes** — clic derecho en cualquier imagen → OCR
-- **Motor nativo de Windows** — sin nube, sin subidas, totalmente offline
-- **Instantáneo** — asíncrono, nunca bloquea la interfaz
-
-### Personalización
-
-- **9 temas** — Beetroot Dark/Light, Tokyo Night Storm, Gruvbox, GitHub Light, Nord Snow, Cyberpunk Dark/Light, Pure Dark (OLED #000000), más modo Auto
-- **Efectos de ventana** — Mica, Acrylic o Solid; detectados automáticamente según la versión de Windows
-- **Tipografía** — 8 fuentes de interfaz, 5 fuentes de código, 6 tamaños predefinidos
-- **26 idiomas** — EN, RU, DE, ES, ZH, JA, FR, PT, KO, TR, IT, PL, NL, UK, TH, HI, ID, VI, CS, HU, RO, SV, DA, FI, NB, MS
-- **Fijar ventana** — siempre visible, arrastrar entre monitores, o modo seguir cursor
-- **Todos los atajos personalizables** — reasigne todo en Configuración → Atajos; compatible con AZERTY, QWERTZ y AltGr
-
-### Fiabilidad
-
-- **Copias de la base de datos**: hasta 3 copias rotativas y una instantánea antes de migrar la base. Las imágenes y la configuración requieren una copia aparte.
-- **Recuperación con aviso**: cuando es posible, restaura una base dañada desde una copia válida conservando el original; pueden faltar entradas recientes.
-- **Avisos de sincronización en la nube** — alerta si la carpeta de datos está en OneDrive, Dropbox o Google Drive
-- **Comprobación de unidad**: avisa sobre unidades extraíbles y carpetas sincronizadas; rechaza unidades de red para la base de datos.
-- **Auto-actualización** — actualizador integrado, o desactivar para operación completamente offline
-
----
+`Alt+T` abre el menú **Transformar**. Puedes ordenar líneas y eliminar duplicados sin conexión. Para traducir o resumir, configura OpenAI, Gemini, Anthropic, DeepSeek o un modelo local en **Configuración > AI**. [Configurar la IA](docs/public/AI_SETUP.md) · [Guía de uso](docs/public/USER_GUIDE.md)
 
 ## Atajos de teclado
 
-| Atajo        | Acción                     |
-| ------------ | -------------------------- |
-| `` Ctrl+` `` | Mostrar / ocultar Beetroot |
-| `Enter`      | Pegar clip seleccionado    |
-| `Ctrl+1..9`  | Pegado rápido              |
-| `Space`      | Vista previa               |
-| `Alt+T`      | Transformar con IA         |
-| `Alt+P`      | Fijar ventana arriba       |
-| `Alt+F`      | Modo seguir cursor         |
-| `Shift+F10`  | Menú contextual            |
-| `Ctrl+C`     | Copiar al portapapeles     |
-| `Alt+Del`    | Eliminar                   |
+El primer atajo funciona en cualquier aplicación. Los demás se usan con la lista de clips abierta.
 
-Todos los atajos son personalizables en **Configuración → Atajos**. Compatible con layouts AZERTY, QWERTZ y AltGr.
+| Teclas                  | Acción                                                  |
+| ----------------------- | ------------------------------------------------------- |
+| `` Ctrl+` ``            | Mostrar u ocultar Beetroot                              |
+| `↑` / `↓`               | Seleccionar un clip                                     |
+| `←` / `→`               | Cambiar de pestaña si el buscador está vacío            |
+| `Enter` / `Ctrl+C`      | Pegar / copiar                                          |
+| `Ctrl+1` a `Ctrl+9`     | Usar uno de los nueve primeros clips de la lista actual |
+| `Space`                 | Abrir o cerrar la vista previa                          |
+| `Alt+S`                 | Poner o quitar una estrella                             |
+| `Alt+G` / `Ctrl+G`      | Editar etiquetas / filtrar por etiqueta                 |
+| `Alt+T` / `Shift+F10`   | Abrir Transformar / el menú contextual                  |
+| `Alt+P` / `Alt+F`       | Fijar la ventana / abrirla junto al puntero             |
+| `Alt+Delete` / `Ctrl+Z` | Borrar / deshacer un borrado reciente                   |
+| `Esc`                   | Cerrar un menú, borrar la búsqueda u ocultar Beetroot   |
 
----
+En **Configuración > Atajos** puedes cambiar el atajo global, asignar uno para pegar sin formato y modificar los de fijar la ventana y seguir el cursor. [Todos los atajos](docs/public/KEYBOARD_SHORTCUTS.md)
 
-## FAQ
+## Preguntas frecuentes
 
-**¿Beetroot es gratis?**
-Sí. Gratis para uso personal y comercial — sin anuncios, sin pruebas, sin limitaciones, sin telemetría.
+**¿Qué se queda en mi equipo?** Beetroot no recoge telemetría. Guarda el historial y las etiquetas en una base de datos local sin cifrar, y las imágenes en archivos PNG. Si usas IA en la nube, el proveedor elegido recibe el texto completo o la imagen del clip, tu petición, una instrucción de Beetroot y los ajustes del modelo. No se adjuntan notas, etiquetas ni otros clips. [Privacidad](PRIVACY.md)
 
-**¿Beetroot envía los datos del portapapeles a algún lugar?**
-El historial se almacena localmente. La IA en la nube recibe solo el contenido seleccionado y el prompt cuando solicita una transformación. La IA local usa un servidor de loopback; sus registros y conexiones dependen de su configuración. Las actualizaciones y las pruebas de claves también realizan solicitudes. Consulte [PRIVACY.md](PRIVACY.md).
+**¿Y las contraseñas?** Beetroot omite lo que la aplicación de origen excluye de la supervisión o del historial del portapapeles de Windows. Oculta las posibles contraseñas y claves en la lista y la vista previa. Con **Mostrar** verás el original, que sigue guardado. Para excluir en adelante una aplicación, haz clic derecho en uno de sus clips y elige **No guardar de …**. También puedes pausar la supervisión antes de copiar.
 
-**¿Puede Beetroot leer texto en imágenes?**
-Sí. Haga clic derecho en cualquier imagen del historial → IA → Leer Texto. Funciona con proveedores en la nube (GPT-6, Claude, Gemini) y modelos de visión locales (Ollama llava, LM Studio). Para OCR simple sin IA, use la función de OCR integrada (motor nativo de Windows, completamente offline).
+**¿Dónde se guarda mi clave de API?** Pulsa **Guardar clave ahora** en **Configuración > AI** para guardarla en el Administrador de credenciales de Windows. Beetroot la usa para las transformaciones en la nube y al pulsar **Probar**. La prueba no envía ningún clip.
 
-**¿AI Vision funciona sin conexión?**
-Sí, con un modelo descargado en un servidor local. Beetroot se conecta mediante loopback; revise la configuración del servidor para trabajar sin internet.
+**¿Puedo trabajar sin conexión?** Sí. El historial, la búsqueda y el OCR de Windows funcionan sin internet. También puedes usar un modelo descargado en un servidor local. Comprueba qué registra y reenvía el servidor.
 
-**¿Dónde se almacena mi clave API?**
-En el Administrador de credenciales de Windows (Windows Credential Manager), separado de la configuración de la app. La clave se envía al proveedor de IA seleccionado cuando solicita una operación de IA o valida la clave guardada. Consulte [PRIVACY.md](PRIVACY.md) para los detalles de migración de claves antiguas.
+**¿Dónde están mis datos?** La carpeta predeterminada es `%APPDATA%\com.beetroot.desktop\`. En **Configuración > Datos** verás la que estás usando. Sal de Beetroot desde el icono del área de notificación antes de [copiar toda la carpeta](PRIVACY.md#exporting-clipboard-history). Los ajustes y las claves se guardan aparte.
 
-**¿Dónde se almacenan mis datos?**
-Por defecto en `%APPDATA%\com.beetroot.desktop\`; consulte la carpeta seleccionada en Configuración > Datos. Cierre Beetroot desde la bandeja antes de copiar toda la carpeta. La configuración y las claves API se guardan por separado. Siga las [instrucciones de copia](PRIVACY.md#exporting-clipboard-history).
-
-**¿Funciona la auto-actualización?**
-Sí, desde v1.0.6. Los usuarios de v1.0.5 o anterior necesitan [descargar manualmente](https://github.com/mnardit/beetroot-releases/releases/latest) una vez — después la auto-actualización funciona normalmente. Puede desactivarla en Configuración → General.
-
----
+**¿Cómo se actualiza?** La versión independiente busca actualizaciones en GitHub al iniciarse. Tú decides cuándo instalarlas. Puedes desactivar la búsqueda automática en **Configuración > General** o buscar a mano en **Acerca de**. Microsoft Store actualiza su propia versión.
 
 ## Solución de problemas
 
-**La auto-actualización no funciona (v1.0.5 o anterior)**
-Un cambio único en la clave de firma requiere [descargar la última versión manualmente](https://github.com/mnardit/beetroot-releases/releases/latest). Las actualizaciones futuras funcionarán automáticamente.
+**El atajo no responde.** Busca el icono de Beetroot en el área de notificación y prueba otro atajo en Configuración. Puede que otra aplicación ya use esa combinación.
 
-**OCR no funciona o baja calidad**
-OCR usa el motor nativo de Windows. Asegúrese de que el paquete de idioma correspondiente está instalado: Configuración → Hora e idioma → Idioma → Agregar un idioma → marque "Voz" o "Escritura básica".
+**El clip se copió, pero no se pegó.** Puede pasar si la ventana está fija, si elegiste «Solo copiar» o si se cerró el campo de destino. Haz clic donde quieras pegar y pulsa `Ctrl+V`. Windows también puede bloquear el pegado automático en aplicaciones con permisos de administrador.
 
-**Beetroot no abre o el atajo no funciona**
+**El OCR no reconoce el texto.** Comprueba que Windows tenga instalado el paquete de idioma. Prueba con una captura más nítida.
 
-- Verifique si otra app está usando el mismo atajo (ej. `Ctrl+``)
-- Compruebe que Beetroot y la aplicación de destino están en la misma sesión de Windows; un proceso normal no puede enviar entradas a una aplicación con privilegios elevados.
-- Reasigne el atajo en Configuración → Atajos
+**Falla la actualización o aparece SmartScreen.** Si usas la versión 1.0.5 o una anterior, actualiza a mano. Descarga el instalador de [GitHub Releases](https://github.com/mnardit/beetroot-releases/releases) y comprueba su procedencia antes de ejecutarlo. La firma de actualización de Tauri y la firma del editor de Windows son independientes. [Más respuestas](docs/public/FAQ.md)
 
-**Aviso de SmartScreen o antivirus**
-Windows puede mostrar SmartScreen para instaladores sin una reputación establecida del editor. Use la [página oficial de versiones](https://github.com/mnardit/beetroot-releases/releases/latest) y compruebe el origen del archivo antes de ejecutarlo. Las firmas del actualizador Tauri son distintas de Windows Authenticode.
+## Comentarios
 
----
+[Comunica un fallo o propón una función](https://github.com/mnardit/beetroot-releases/issues). Dime qué versiones de Beetroot (**Configuración > Acerca de**) y de Windows (`winver`) usas y cómo puedo reproducir el problema. Quita los clips privados y las claves de las capturas. Comunica los problemas de seguridad [en privado](SECURITY.md).
 
-## Comentarios y reportes de errores
+## Cómo colaborar
 
-¿Encontró un error o tiene una sugerencia? [Abra un issue](https://github.com/mnardit/beetroot-releases/issues).
+Agradezco las traducciones y las pequeñas correcciones. Si tienes en mente un cambio grande, háblalo conmigo primero. Para desarrollar la parte nativa necesitas Windows. Las comprobaciones de la interfaz también funcionan en Linux y macOS. No necesitas claves de firma.
 
-Por favor incluya:
+[Código fuente](https://github.com/mnardit/beetroot-releases) · [Cómo colaborar](CONTRIBUTING.md) · [Arquitectura](docs/architecture.md) · [Documentación](docs/public/index.md) · [Historial de cambios](CHANGELOG.md)
 
-- Versión de Beetroot (Configuración → Acerca de)
-- Versión de Windows (`winver`)
-- Pasos para reproducir
-- Captura de pantalla o mensaje de error si aplica
+## Licencia y créditos
 
----
+La [licencia Apache 2.0](LICENSE) permite el uso personal y comercial, la modificación y la redistribución conforme a sus condiciones. [Autoría](NOTICE) · [Licencias de terceros](THIRD_PARTY_NOTICES.md) · [Condiciones de uso](TERMS.md)
 
-## Desarrollo y contribuciones
+[Tauri 2](https://tauri.app/) · React 19 · TypeScript · Rust · SQLite
 
-[CONTRIBUTING.md](CONTRIBUTING.md) explica la preparación, las pruebas y el primer PR. El desarrollo nativo requiere Windows; las comprobaciones del frontend también funcionan en Linux y macOS. No se necesitan claves de firma para compilar localmente. Consulte la [arquitectura](docs/architecture.md) para orientarse en el código.
-
-Son bienvenidos los informes de errores, las traducciones y las correcciones concretas. Consulte primero las funciones grandes. Para vulnerabilidades, use el canal privado de [SECURITY.md](SECURITY.md), no un issue público.
-
----
-
-## Licencia
-
-Disponible bajo la [Apache License 2.0](LICENSE). Se permiten el uso personal y comercial, la modificación y la redistribución según sus términos. Atribución de autoría: [NOTICE](NOTICE). Los componentes de terceros conservan sus [respectivas licencias](THIRD_PARTY_NOTICES.md).
-
-[Privacy Policy](PRIVACY.md) · [Security Policy](SECURITY.md) · [Terms of Service](TERMS.md)
-
-<details>
-<summary>Fuentes de terceros y créditos</summary>
-
-**Fuentes** (SIL Open Font License 1.1):
-
-- [Inter](https://github.com/rsms/inter) — Copyright 2020 The Inter Project Authors
-- [Open Sans](https://github.com/googlefonts/opensans) — Copyright 2020 The Open Sans Project Authors
-- [Montserrat](https://github.com/JulietaUla/montserrat) — Copyright 2011 The Montserrat Project Authors
-- [Noto Sans](https://github.com/notofonts/latin-greek-cyrillic) — Copyright 2022 The Noto Project Authors
-- [JetBrains Mono](https://github.com/JetBrains/JetBrainsMono) — Copyright 2020 The JetBrains Mono Project Authors
-
-**Creado con:** [Tauri v2](https://tauri.app/) · React 19 · Rust · SQLite · TypeScript
-
-</details>
-
----
-
-<p align="center">
-  <a href="https://github.com/mnardit/beetroot-releases/releases/latest"><strong>Descargar Beetroot</strong></a> · ¿Te gusta? Una ⭐ ayuda a que otros lo descubran.
-</p>
-
-<p align="center">
-  Creado por <a href="https://max.nardit.com">Max Nardit</a>
-</p>
+[Fuentes y SIL Open Font License](src/fonts/OFL.txt) · [Inter](https://github.com/rsms/inter) · [Open Sans](https://github.com/googlefonts/opensans) · [Montserrat](https://github.com/JulietaUla/montserrat) · [Noto Sans](https://github.com/notofonts/latin-greek-cyrillic) · [JetBrains Mono](https://github.com/JetBrains/JetBrainsMono)

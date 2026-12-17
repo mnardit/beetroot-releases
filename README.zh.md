@@ -1,92 +1,38 @@
-<p align="center">
-  <img src="docs/screenshots/main-dark.png" alt="Beetroot — Windows 剪贴板管理器" width="700" />
-</p>
+# Beetroot
 
-<h1 align="center">Beetroot</h1>
+[English](README.md) · [Deutsch](README.de.md) · [Español](README.es.md) · [Русский](README.ru.md) · [中文](README.zh.md) · [日本語](README.ja.md)
 
-<p align="center">
-  <a href="https://github.com/mnardit/beetroot-releases">源代码</a> · <a href="CONTRIBUTING.md">参与开发</a> · <a href="https://max.nardit.com">Max Nardit</a>
-</p>
+**[Beetroot 1.6.8](https://github.com/mnardit/beetroot-releases/releases/tag/v1.6.8)** · [下载 Windows 版](https://github.com/mnardit/beetroot-releases/releases/latest) · [Microsoft Store](https://apps.microsoft.com/detail/9ng50mkds58x) · [官网](https://max.nardit.com/beetroot)
 
-<p align="center">
-  Windows 本该内置的剪贴板管理器。<br/>
-  AI 转换、OCR、模糊搜索全部历史记录 — 只需一个快捷键。
-</p>
+我是 [Max Nardit](https://max.nardit.com)。Beetroot 是我为 Windows 写的一款剪贴板管理器，免费、开源。
 
-<p align="center">
-  <a href="https://github.com/mnardit/beetroot-releases/releases/latest"><img src="https://img.shields.io/github/v/release/mnardit/beetroot-releases?label=version" alt="版本"></a>
-  <a href="https://github.com/mnardit/beetroot-releases/releases"><img src="https://img.shields.io/github/downloads/mnardit/beetroot-releases/total" alt="下载量"></a>
-  <img src="https://img.shields.io/badge/platform-Windows%2010%2F11-0078D4" alt="Windows 10/11">
-  <img src="https://img.shields.io/badge/price-free-brightgreen" alt="免费">
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache%202.0-blue" alt="Apache 2.0"></a>
-</p>
+找刚才复制的东西，按 Win+V 就挺方便。要是想找上周二复制的那条命令呢？打开 Beetroot，输入还记得的几个字，再选一下当时用的应用，找到后按回车就能粘贴。重启电脑后，历史记录也还在。
 
-<p align="center">
-  <a href="https://github.com/mnardit/beetroot-releases/releases/latest"><strong>下载 Beetroot（免费）</strong></a> · <a href="https://apps.microsoft.com/detail/9ng50mkds58x">Microsoft Store</a> · <a href="https://max.nardit.com/beetroot">官网</a> · <a href="https://github.com/mnardit/beetroot-releases/releases">更新日志</a>
-</p>
+## 1.6.8 有哪些变化
 
-<p align="center">
-  <a href="README.md">English</a> · <a href="README.de.md">Deutsch</a> · <a href="README.es.md">Español</a> · <a href="README.ru.md">Русский</a> · <b>中文</b> · <a href="README.ja.md">日本語</a>
-</p>
+**标签**。按 `Alt+G` 给剪贴项加标签，用 `Ctrl+G` 筛选，也可以直接搜索 `#work`。如果你还没有标签，Beetroot 会先加上 `work`、`personal`、`code` 和 `ideas` 这四个示例。可以改名，也可以删掉。自动清理时，标了星或加了标签的剪贴项都会保留。
 
-> **Beetroot 现已采用 [Apache 2.0](LICENSE) 开源。** 欢迎查看代码、报告问题或参与开发。作者：[Max Nardit](https://max.nardit.com)。
->
-> **1.6.7 版本现已发布：** 粘贴和历史记录更加可靠，AI 密钥存储在 Windows 凭据管理器中。[下载和发行说明](https://github.com/mnardit/beetroot-releases/releases/tag/v1.6.7)。Microsoft Store 和软件包管理器将另行更新。
+**用你习惯的输入法打字**。现在一打开 Beetroot 就能直接输入中文、日文或韩文了。我还修好了法语、德语、西班牙语和波兰语键盘布局下重音符号、死键和 AltGr 的一些问题。谢谢大家把这些问题告诉我。
 
----
-
-## 为什么不用 Win+V？
-
-| 功能         | Win+V                  | Beetroot                                                     |
-| ------------ | ---------------------- | ------------------------------------------------------------ |
-| 历史记录     | 25 条 clip，重启后丢失 | 无限制，跨重启永久保存                                       |
-| 搜索         | 无                     | 模糊搜索 + 正则表达式                                        |
-| AI 转换      | 无                     | 4 个云端提供商 + 本地模型，10 个文本 + 5 个视觉内置 + 自定义 |
-| AI 视觉      | 无                     | 用 AI 识别文字、描述内容、从图片中提取数据                   |
-| 来源应用追踪 | 无                     | 每条 clip 显示图标、应用名、窗口标题                         |
-| OCR          | 无                     | Windows 原生引擎，本地处理                                   |
-| 图片历史     | 仅缩略图               | 完整图片，本地存储                                           |
-| 主题         | 无                     | 9 个主题 + 自动模式 + 强调色                                 |
-| 纯文本粘贴   | 无                     | 专用快捷键                                                   |
-| 多显示器     | 无                     | 窗口跟随光标                                                 |
-| 置顶         | 无                     | 置顶 + 任意拖动                                              |
-| 备注         | 无                     | 可搜索的注释                                                 |
-
----
+**界面更清楚了**。我重新设计了剪贴列表、设置和欢迎指南。现在更容易找到快捷键提示了。
 
 ## 截图
 
 <p align="center">
-  <img src="docs/screenshots/search.png" alt="Beetroot — 剪贴板历史模糊搜索" width="600">
+  <img src="docs/screenshots/hero-dark.png" alt="Beetroot 深色主题下的剪贴板历史" width="700">
 </p>
 
-| AI 操作                                                                    | 外观                                                                        |
-| -------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
-| <img src="docs/screenshots/context-menu-ai.png" alt="AI 操作" width="400"> | <img src="docs/screenshots/settings-appearance.png" alt="外观" width="400"> |
-
-<details>
-<summary>更多截图</summary>
-
-| 深色主题                                | 浅色主题                                 |
-| --------------------------------------- | ---------------------------------------- |
-| ![深色](docs/screenshots/main-dark.png) | ![浅色](docs/screenshots/main-light.png) |
-
-| 右键菜单与 AI                                     | JSON 预览                                  |
-| ------------------------------------------------- | ------------------------------------------ |
-| ![右键菜单](docs/screenshots/context-menu-ai.png) | ![预览](docs/screenshots/preview-json.png) |
-
-</details>
-
----
+<p align="center">
+  <img src="docs/screenshots/tags.png" alt="编辑剪贴项的标签" width="46%">
+  <img src="docs/screenshots/preview-image.png" alt="在预览中放大图片" width="46%">
+</p>
 
 ## 安装
 
-**[从 GitHub Releases 下载最新 .exe](https://github.com/mnardit/beetroot-releases/releases/latest)**，或从 **[Microsoft Store](https://apps.microsoft.com/detail/9ng50mkds58x)** 安装。
-
-或使用包管理器：
+适用于 Windows 10 和 11。可以下载 [x64 安装程序（.exe 或 .msi）](https://github.com/mnardit/beetroot-releases/releases/latest)，也可以从 [Microsoft Store](https://apps.microsoft.com/detail/9ng50mkds58x) 安装。如果习惯用包管理器，选对应的一组命令即可。
 
 ```powershell
-# Winget
+# WinGet
 winget install MNardit.Beetroot
 
 # Scoop
@@ -97,198 +43,73 @@ scoop install beetroot
 choco install beetroot
 ```
 
-**系统要求：** Windows 10 或更高版本。
+## 查找和使用剪贴项
 
----
+按 `` Ctrl+` ``（Ctrl 加反引号键）就可以开始输入。试试搜索备注里的一个词，或者点 `.*` 用正则表达式搜索。输入 `#work invoice` 可以在带有 `work` 标签的剪贴项里查找 invoice。
 
-## 功能
+按住 Ctrl 依次点击多条文本，就能一起粘贴。在列表里按空格键打开预览，可以看代码、写备注，也可以放大或拖动图片。想复制截图里的文字，右键点击截图，选择「提取文本 (OCR)」。文字识别由 Windows 在本机完成。
 
-### 搜索与工作流
-
-- **5 阶段搜索** — 精确子串 → 词首匹配 → 元数据 → 模糊。容错搜索，结果按相关性排序
-- **正则模式** — `/pattern/` 支持匹配高亮
-- **过滤器** — 文本、图片、收藏、备注 — 一键筛选
-- **快速粘贴**：在 Beetroot 列表处于活动状态时，`Ctrl+1..9` 可选择最近的条目；窗口隐藏时它不是全局快捷键。
-- **批量操作** — `Ctrl+Click` 多选，然后复制（自定义分隔符）或删除
-- **内容检测** — 自动识别 URL、邮箱、代码、JSON、颜色。ML 驱动的编程语言检测（54 种语言），用于代码预览
-- **单实例** — 再次启动 Beetroot 将聚焦现有窗口
-
-### AI 转换
-
-- **4 个云端提供商 + 本地** — OpenAI、Gemini、Claude、DeepSeek 或本地（LM Studio、Ollama），一键切换
-- **后台处理** — 点击提示词后菜单立即关闭，处理完成后通知。支持多个转换排队
-- **推理模型** — Qwen3、DeepSeek R1 等开箱即用（自动去除 `<think>` 标签）
-- **10 个文本提示词** — 修正语法、翻译、摘要、改写、提取数据、格式化代码等
-- **自定义提示词** — 最多 20 个，可从右键菜单访问
-- **BYOK** — 使用您自己的 OpenAI 密钥，或使用本地模型无需密钥
-- **原生 Rust** — 所有 AI API 调用在原生代码中执行，不经过浏览器引擎。无 CORS 问题，窗口隐藏时也能正常工作
-
-### AI 视觉
-
-- **5 个内置视觉提示词** — 识别文字、描述图片、提取数据、总结图片内容、翻译图片文字
-- **适用于历史记录中的所有图片** — 截图、照片、扫描件、手写笔记
-- **云端 + 本地** — GPT-6、Claude、Gemini，或本地模型（Ollama llava/bakllava/moondream、LM Studio）
-- **自定义视觉提示词** — 在设置 → AI 中创建，类型选择"图片"
-- **应用场景：** 识别手写处方、从收据中提取数据、OCR 外语截图、描述图表和图示
-
-<details>
-<summary>推荐的本地文本转换模型</summary>
-
-| 模型                             | 大小    | 速度                 | 适用场景             |
-| -------------------------------- | ------- | -------------------- | -------------------- |
-| **Qwen3 8B** (Q4_K)              | ~5 GB   | 快                   | 语法修正、翻译、改写 |
-| **Gemma 3 4B** (Q4_K)            | ~3 GB   | 很快                 | 修正错别字、简单改写 |
-| **Phi-4 Mini 3.8B** (Q4_K)       | ~2.5 GB | 很快                 | 代码和结构化文本     |
-| **Llama 3.1 8B** (Q4_K)          | ~5 GB   | 快                   | 通用场景             |
-| **Mistral Small 3.1 24B** (Q4_K) | ~14 GB  | 慢（需 16+ GB 显存） | 高质量输出           |
-| **DeepSeek R1 7B** (Q4_K)        | ~5 GB   | 快                   | 复杂改写、摘要       |
-
-已通过 [LM Studio](https://lmstudio.ai)、[Ollama](https://ollama.com) 和 [llama.cpp](https://github.com/ggml-org/llama.cpp) 测试。在设置 → AI → Local LLM 中配置。
-
-</details>
-
-### 来源应用追踪
-
-- **查看每条 clip 的来源** — 应用图标、名称和窗口标题
-- **按应用过滤** — "应用"下拉菜单支持搜索，可按最近使用 / 最常使用 / 字母排序
-- **可搜索** — 来源应用和窗口标题包含在模糊搜索和正则搜索中
-
-### OCR
-
-- **从图片提取文字** — 右键点击图片 → OCR
-- **Windows 原生引擎** — 无云端、无上传，完全离线
-- **即时** — 异步运行，不阻塞界面
-
-### 自定义
-
-- **9 个主题** — Beetroot Dark/Light、Tokyo Night Storm、Gruvbox、GitHub Light、Nord Snow、Cyberpunk Dark/Light、Pure Dark（OLED #000000），以及自动模式
-- **窗口效果** — Mica、Acrylic 或 Solid；根据 Windows 版本自动检测
-- **字体** — 8 种 UI 字体、5 种代码字体、6 种大小预设
-- **26 种语言** — EN、RU、DE、ES、ZH、JA、FR、PT、KO、TR、IT、PL、NL、UK、TH、HI、ID、VI、CS、HU、RO、SV、DA、FI、NB、MS
-- **窗口置顶** — 始终显示在最前，可在显示器间拖动，或使用光标跟随模式
-- **所有快捷键可自定义** — 在设置 → 快捷键中重新映射；支持 AZERTY、QWERTZ、AltGr
-
-### 可靠性
-
-- **数据库备份**：最多保留 3 份轮换备份，并在数据库迁移前创建快照。图片和设置需要另行备份。
-- **恢复并提示**：在可恢复时，保留原始文件后从有效备份恢复数据库；最近的条目可能缺失。
-- **云同步警告** — 当数据文件夹位于 OneDrive、Dropbox 或 Google Drive 时发出警告
-- **驱动器检查**：对可移动驱动器和云同步文件夹发出警告；拒绝将数据库存放在网络驱动器上。
-- **自动更新** — 内置更新器，也可禁用以完全离线运行
-
----
+按 `Alt+T` 打开「转换」菜单。给文本行排序、去掉重复行都可以离线完成。要翻译或写摘要，可以在「设置 > AI」里配置 OpenAI、Gemini、Anthropic、DeepSeek 或本地模型。[AI 设置指南](docs/public/AI_SETUP.md) · [使用手册](docs/public/USER_GUIDE.md)
 
 ## 快捷键
 
-| 快捷键       | 操作                 |
-| ------------ | -------------------- |
-| `` Ctrl+` `` | 显示 / 隐藏 Beetroot |
-| `Enter`      | 粘贴选中项           |
-| `Ctrl+1..9`  | 快速粘贴             |
-| `Space`      | 预览                 |
-| `Alt+T`      | AI 转换              |
-| `Alt+P`      | 窗口置顶             |
-| `Alt+F`      | 光标跟随模式         |
-| `Shift+F10`  | 右键菜单             |
-| `Ctrl+C`     | 复制到剪贴板         |
-| `Alt+Del`    | 删除                 |
+第一组是全局快捷键，其余的在剪贴列表打开时使用。
 
-所有快捷键可在**设置 → 快捷键**中自定义。支持 AZERTY、QWERTZ 和 AltGr 键盘布局。
+| 按键                    | 操作                              |
+| ----------------------- | --------------------------------- |
+| `` Ctrl+` ``            | 显示或隐藏 Beetroot               |
+| `↑` / `↓`               | 选择剪贴项                        |
+| `←` / `→`               | 搜索框为空时切换标签页            |
+| `Enter` / `Ctrl+C`      | 粘贴 / 复制                       |
+| `Ctrl+1` 至 `Ctrl+9`    | 使用当前列表中的第 1 至第 9 项    |
+| `Space`                 | 打开或关闭预览                    |
+| `Alt+S`                 | 加星或取消星标                    |
+| `Alt+G` / `Ctrl+G`      | 编辑标签 / 按标签筛选             |
+| `Alt+T` / `Shift+F10`   | 打开转换菜单 / 右键菜单           |
+| `Alt+P` / `Alt+F`       | 置顶窗口 / 在鼠标指针旁打开窗口   |
+| `Alt+Delete` / `Ctrl+Z` | 删除 / 撤销最近的删除             |
+| `Esc`                   | 关闭菜单、清空搜索或隐藏 Beetroot |
 
----
+在「设置 > 快捷键」里可以修改全局快捷键，设置粘贴纯文本的快捷键，也可以修改窗口置顶和跟随光标的快捷键。[全部快捷键](docs/public/KEYBOARD_SHORTCUTS.md)
 
 ## 常见问题
 
-**Beetroot 是免费的吗？**
-是的。个人和商业使用均免费 — 无广告、无试用、无功能限制、无遥测。
+**哪些数据留在本机？** Beetroot 不收集遥测数据。历史记录和标签保存在本地数据库里，数据库没有加密。图片另存为 PNG 文件。使用云端 AI 时，你选择的服务商会收到这一条剪贴项的完整文本或图片、你的提示词、Beetroot 的内置指令和模型参数。请求不附带备注、标签或其他剪贴项。[隐私政策](PRIVACY.md)
 
-**Beetroot 会发送我的剪贴板数据吗？**
-历史记录保存在本地。仅在您请求转换时，云 AI 才会收到选中的内容和提示词。本地 AI 使用回环服务器，该服务器自身的日志和网络行为取决于其配置。更新和密钥测试也会发出请求。详见 [PRIVACY.md](PRIVACY.md)。
+**密码会被保存吗？** 如果来源应用明确禁止监控或禁止将内容加入 Windows 剪贴板历史，Beetroot 就会跳过这次复制。对于已经保存的内容，列表和预览会遮住疑似密码或密钥的文本。点「显示」就能看到保存的原文。要跳过某个应用今后复制的内容，右键点击它的一条记录，选择「不保存来自 … 的内容」。也可以在复制前暂停监控。
 
-**Beetroot 能识别图片中的文字吗？**
-可以。右键点击剪贴板历史中的图片 → AI → 识别文字。支持云端提供商（GPT-6、Claude、Gemini）和本地视觉模型（Ollama llava、LM Studio）。如果只需要简单 OCR 而不需要 AI，可以使用内置 OCR 功能（Windows 原生引擎，完全离线）。
+**API 密钥存在哪里？** 在「设置 > AI」里点「立即保存密钥」，密钥会保存到 Windows 凭据管理器。云端转换和「测试」都会用到这把密钥。测试时不发送剪贴项。
 
-**AI 视觉可以离线使用吗？**
-可以，需要在本地服务器中运行已下载的模型。Beetroot 通过回环连接访问服务器；请同时检查服务器自身的离线设置。
+**可以离线用吗？** 可以。历史记录、搜索和 Windows 文字识别都能离线使用。下载好的模型也可以在本地服务器上离线运行。记得检查服务器的日志和请求转发设置。
 
-**我的 API 密钥存储在哪里？**
-密钥保存在 Windows 凭据管理器（Windows Credential Manager）中，与应用设置分开存储。当您执行 AI 操作或验证已保存的密钥时，密钥会发送给所选的 AI 服务提供商。旧版密钥迁移详情请参阅 [PRIVACY.md](PRIVACY.md)。
+**数据在哪个文件夹？** 默认是 `%APPDATA%\com.beetroot.desktop\`。实际位置请看「设置 > 数据」。[备份整个文件夹](PRIVACY.md#exporting-clipboard-history)之前，请先从系统托盘退出 Beetroot。设置和密钥单独保存。
 
-**我的数据存储在哪里？**
-默认位于 `%APPDATA%\com.beetroot.desktop\`，当前文件夹可在设置 > 数据中查看。复制整个文件夹备份历史前，请先从托盘退出 Beetroot。设置与 API 密钥单独存储。请参阅[备份步骤](PRIVACY.md#exporting-clipboard-history)。
+**怎么更新？** 独立安装版启动后会去 GitHub 检查更新，由你决定何时安装。可以在「设置 > 通用」里关闭自动检查，也可以在「关于」里手动检查。商店版由 Microsoft Store 更新。
 
-**自动更新可用吗？**
-是的，v1.0.6 起可用。v1.0.5 及更早版本的用户需要[手动下载](https://github.com/mnardit/beetroot-releases/releases/latest)一次 — 之后自动更新正常工作。可在设置 → 通用中禁用自动更新。
+## 遇到问题时
 
----
+**按快捷键没反应。** 看看系统托盘里有没有 Beetroot 图标。其他应用可能占用了这个组合键，试试在设置里换一个。
 
-## 故障排除
+**复制了，却没有粘贴。** 窗口置顶、启用「仅复制」或原来的输入框已关闭时，都可能出现这种情况。点一下要粘贴的位置，再按 `Ctrl+V`。如果目标应用以管理员身份运行，Windows 也可能阻止自动粘贴。
 
-**自动更新不工作（v1.0.5 及更早版本）**
-由于一次性签名密钥更换，需要[手动下载最新版本](https://github.com/mnardit/beetroot-releases/releases/latest)。之后的更新将自动进行。
+**没识别出文字。** 检查 Windows 是否装了对应的语言包，或者换一张更清晰的截图。
 
-**OCR 不工作或质量差**
-OCR 使用 Windows 原生引擎。请确保安装了对应语言包：设置 → 时间和语言 → 语言 → 添加语言 → 勾选"语音"或"基本输入"。
+**更新失败，或出现 SmartScreen 提示。** 如果还在用 1.0.5 或更早的版本，请手动更新。从 [GitHub 发布页](https://github.com/mnardit/beetroot-releases/releases)下载安装程序，运行前先核实文件来源。Tauri 更新签名和 Windows 发布者签名是分开的。[更多解答](docs/public/FAQ.md)
 
-**Beetroot 无法打开或快捷键无响应**
+## 反馈
 
-- 检查是否有其他应用占用了相同快捷键（如 `Ctrl+``）
-- 确认 Beetroot 与目标应用位于同一 Windows 会话；普通进程无法向以管理员权限运行的应用发送输入。
-- 在设置 → 快捷键中重新映射
+欢迎[报告问题或提出建议](https://github.com/mnardit/beetroot-releases/issues)。请告诉我 Beetroot 版本（「设置 > 关于」）、Windows 版本（运行 `winver`）和复现步骤。发截图前请遮住私人内容和密钥。安全问题请[私下报告](SECURITY.md)。
 
-**SmartScreen 或杀毒软件警告**
-对于尚未建立发布者信誉的安装程序，Windows 可能显示 SmartScreen。请从[官方发布页面](https://github.com/mnardit/beetroot-releases/releases/latest)下载，并在运行前确认文件来源。Tauri 更新签名与 Windows Authenticode 是不同的机制。
+## 参与开发
 
----
+欢迎帮忙翻译或修正小问题。改动比较大的话，请先跟我聊聊。原生部分的开发需要 Windows，前端检查也可以在 Linux 和 macOS 上运行。无需签名密钥。
 
-## 反馈与错误报告
+[源代码](https://github.com/mnardit/beetroot-releases) · [贡献指南](CONTRIBUTING.md) · [架构](docs/architecture.md) · [文档](docs/public/index.md) · [更新日志](CHANGELOG.md)
 
-发现 bug 或有功能建议？[创建 issue](https://github.com/mnardit/beetroot-releases/issues)。
+## 许可和致谢
 
-请包含：
+遵守 [Apache 2.0 许可证](LICENSE)的条款即可用于个人和商业用途，也可以修改和再分发。[作者](NOTICE) · [第三方许可](THIRD_PARTY_NOTICES.md) · [使用条款](TERMS.md)
 
-- Beetroot 版本（设置 → 关于）
-- Windows 版本（`winver`）
-- 复现步骤
-- 截图或错误信息（如有）
+[Tauri 2](https://tauri.app/) · React 19 · TypeScript · Rust · SQLite
 
----
-
-## 开发与贡献
-
-[CONTRIBUTING.md](CONTRIBUTING.md) 介绍环境准备、测试及第一个 PR。本机应用开发需要 Windows，前端检查也可在 Linux 和 macOS 上运行。本地构建不需要签名密钥。可通过[架构文档](docs/architecture.md) 了解代码结构。
-
-欢迎提交问题、翻译及范围明确的修复。较大的功能请先讨论。安全漏洞请通过 [SECURITY.md](SECURITY.md) 中的私密渠道报告，不要提交公开 issue。
-
----
-
-## 许可证
-
-本项目采用 [Apache License 2.0](LICENSE)。遵循许可条款即可用于个人或商业用途、修改及再分发。作者署名见 [NOTICE](NOTICE)。第三方组件保留其[各自的许可证](THIRD_PARTY_NOTICES.md)。
-
-[Privacy Policy](PRIVACY.md) · [Security Policy](SECURITY.md) · [Terms of Service](TERMS.md)
-
-<details>
-<summary>第三方字体与致谢</summary>
-
-**字体**（SIL Open Font License 1.1）：
-
-- [Inter](https://github.com/rsms/inter) — Copyright 2020 The Inter Project Authors
-- [Open Sans](https://github.com/googlefonts/opensans) — Copyright 2020 The Open Sans Project Authors
-- [Montserrat](https://github.com/JulietaUla/montserrat) — Copyright 2011 The Montserrat Project Authors
-- [Noto Sans](https://github.com/notofonts/latin-greek-cyrillic) — Copyright 2022 The Noto Project Authors
-- [JetBrains Mono](https://github.com/JetBrains/JetBrainsMono) — Copyright 2020 The JetBrains Mono Project Authors
-
-**构建技术：** [Tauri v2](https://tauri.app/) · React 19 · Rust · SQLite · TypeScript
-
-</details>
-
----
-
-<p align="center">
-  <a href="https://github.com/mnardit/beetroot-releases/releases/latest"><strong>下载 Beetroot</strong></a> · 喜欢的话，点个 ⭐ 帮助更多人发现它。
-</p>
-
-<p align="center">
-  由 <a href="https://max.nardit.com">Max Nardit</a> 开发
-</p>
+[字体和 SIL Open Font License](src/fonts/OFL.txt) · [Inter](https://github.com/rsms/inter) · [Open Sans](https://github.com/googlefonts/opensans) · [Montserrat](https://github.com/JulietaUla/montserrat) · [Noto Sans](https://github.com/notofonts/latin-greek-cyrillic) · [JetBrains Mono](https://github.com/JetBrains/JetBrainsMono)

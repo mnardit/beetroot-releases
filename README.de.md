@@ -1,92 +1,38 @@
-<p align="center">
-  <img src="docs/screenshots/main-dark.png" alt="Beetroot — Zwischenablage-Manager für Windows" width="700" />
-</p>
+# Beetroot
 
-<h1 align="center">Beetroot</h1>
+[English](README.md) · [Deutsch](README.de.md) · [Español](README.es.md) · [Русский](README.ru.md) · [中文](README.zh.md) · [日本語](README.ja.md)
 
-<p align="center">
-  <a href="https://github.com/mnardit/beetroot-releases">Quellcode</a> · <a href="CONTRIBUTING.md">Mitwirken</a> · <a href="https://max.nardit.com">Max Nardit</a>
-</p>
+**[Beetroot 1.6.8](https://github.com/mnardit/beetroot-releases/releases/tag/v1.6.8)** · [Für Windows herunterladen](https://github.com/mnardit/beetroot-releases/releases/latest) · [Microsoft Store](https://apps.microsoft.com/detail/9ng50mkds58x) · [Website](https://max.nardit.com/beetroot)
 
-<p align="center">
-  Der Zwischenablage-Manager, den Windows längst hätte einbauen sollen.<br/>
-  KI-Transformationen, OCR und unscharfe Suche über die gesamte Historie — alles mit einer Tastenkombination.
-</p>
+Ich bin [Max Nardit](https://max.nardit.com). Ich habe Beetroot für Windows entwickelt. Damit kannst du den Verlauf deiner Zwischenablage durchsuchen. Beetroot ist kostenlos und der Quellcode ist offen.
 
-<p align="center">
-  <a href="https://github.com/mnardit/beetroot-releases/releases/latest"><img src="https://img.shields.io/github/v/release/mnardit/beetroot-releases?label=version" alt="Version"></a>
-  <a href="https://github.com/mnardit/beetroot-releases/releases"><img src="https://img.shields.io/github/downloads/mnardit/beetroot-releases/total" alt="Downloads"></a>
-  <img src="https://img.shields.io/badge/platform-Windows%2010%2F11-0078D4" alt="Windows 10/11">
-  <img src="https://img.shields.io/badge/price-free-brightgreen" alt="Kostenlos">
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache%202.0-blue" alt="Apache 2.0"></a>
-</p>
+Für die letzten paar Einträge reicht oft Win+V. Aber wie findest du den Befehl wieder, den du letzten Dienstag kopiert hast? Tipp ein, woran du dich noch erinnerst, wähle die App aus, aus der du kopiert hast, und drücke die Eingabetaste zum Einfügen. Der Verlauf bleibt auch nach einem Neustart erhalten.
 
-<p align="center">
-  <a href="https://github.com/mnardit/beetroot-releases/releases/latest"><strong>Beetroot herunterladen (kostenlos)</strong></a> · <a href="https://apps.microsoft.com/detail/9ng50mkds58x">Microsoft Store</a> · <a href="https://max.nardit.com/beetroot">Website</a> · <a href="https://github.com/mnardit/beetroot-releases/releases">Changelog</a>
-</p>
+## Neu in 1.6.8
 
-<p align="center">
-  <a href="README.md">English</a> · <b>Deutsch</b> · <a href="README.es.md">Español</a> · <a href="README.ru.md">Русский</a> · <a href="README.zh.md">中文</a> · <a href="README.ja.md">日本語</a>
-</p>
+**Tags.** Mit `Alt+G` gibst du einem Clip einen Tag. Mit `Ctrl+G` filterst du danach. Du kannst auch `#work` ins Suchfeld tippen. Falls du noch keine Tags hast, legt Beetroot einmalig vier Beispiele an (`work`, `personal`, `code` und `ideas`). Du kannst sie umbenennen oder löschen. Beim automatischen Aufräumen bleiben Clips mit Stern oder Tag erhalten.
 
-> **Beetroot ist jetzt Open Source unter [Apache 2.0](LICENSE).** Entdecke den Code, melde Fehler oder hilf bei der Entwicklung. Erstellt von [Max Nardit](https://max.nardit.com).
->
-> **Version 1.6.7 ist verfügbar:** zuverlässigeres Einfügen und ein robusterer Verlauf; KI-Schlüssel werden in der Windows-Anmeldeinformationsverwaltung gespeichert. [Download und Versionshinweise](https://github.com/mnardit/beetroot-releases/releases/tag/v1.6.7). Microsoft Store und Paketmanager werden separat aktualisiert.
+**Tippen in deiner Sprache.** Du kannst gleich nach dem Öffnen auf Chinesisch, Japanisch oder Koreanisch lostippen. Auch bei Akzenten, Tottasten und AltGr auf deutschen, französischen, spanischen und polnischen Tastaturen habe ich einiges korrigiert. Danke für die Fehlermeldungen.
 
----
-
-## Warum nicht Win+V?
-
-| Funktion            | Win+V                       | Beetroot                                                                   |
-| ------------------- | --------------------------- | -------------------------------------------------------------------------- |
-| Historie            | 25 Clips, nach Neustart weg | Unbegrenzt, bleibt über Neustarts erhalten                                 |
-| Suche               | Nein                        | Unscharf + Regex                                                           |
-| KI-Transformationen | Nein                        | 4 Cloud-Anbieter + lokale Modelle, 10 Text + 5 Vision + benutzerdefinierte |
-| KI-Vision           | Nein                        | Text lesen, beschreiben, Daten aus Bildern per KI extrahieren              |
-| Quell-App-Erkennung | Nein                        | Icon, Name und Fenstertitel pro Clip                                       |
-| OCR                 | Nein                        | Native Windows-Engine, lokal                                               |
-| Bildhistorie        | Nur Miniaturansichten       | Vollbilder, lokal gespeichert                                              |
-| Themes              | Nein                        | 9 Themes + Auto-Modus + Akzentfarbe                                        |
-| Nur-Text einfügen   | Nein                        | Eigene Tastenkombination                                                   |
-| Multi-Monitor       | Nein                        | Fenster folgt dem Cursor                                                   |
-| Anheften            | Nein                        | Anheften + überall hinziehen                                               |
-| Notizen             | Nein                        | Durchsuchbare Anmerkungen                                                  |
-
----
+**Mehr Übersicht.** Ich habe die Clipliste, die Einstellungen und die Einführung überarbeitet. Jetzt sind die Tastenkürzel leichter zu finden.
 
 ## Screenshots
 
 <p align="center">
-  <img src="docs/screenshots/search.png" alt="Beetroot — unscharfe Suche in der Zwischenablage-Historie" width="600">
+  <img src="docs/screenshots/hero-dark.png" alt="Der Verlauf im dunklen Design von Beetroot" width="700">
 </p>
 
-| KI-Aktionen                                                                    | Darstellung                                                                        |
-| ------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------- |
-| <img src="docs/screenshots/context-menu-ai.png" alt="KI-Aktionen" width="400"> | <img src="docs/screenshots/settings-appearance.png" alt="Darstellung" width="400"> |
-
-<details>
-<summary>Weitere Screenshots</summary>
-
-| Dunkles Theme                             | Helles Theme                             |
-| ----------------------------------------- | ---------------------------------------- |
-| ![Dunkel](docs/screenshots/main-dark.png) | ![Hell](docs/screenshots/main-light.png) |
-
-| Kontextmenü und KI                                   | JSON-Vorschau                                  |
-| ---------------------------------------------------- | ---------------------------------------------- |
-| ![Kontextmenü](docs/screenshots/context-menu-ai.png) | ![Vorschau](docs/screenshots/preview-json.png) |
-
-</details>
-
----
+<p align="center">
+  <img src="docs/screenshots/tags.png" alt="Tags eines Clips bearbeiten" width="46%">
+  <img src="docs/screenshots/preview-image.png" alt="Ein Bild in der Vorschau vergrößern" width="46%">
+</p>
 
 ## Installation
 
-**[Neueste .exe von GitHub Releases herunterladen](https://github.com/mnardit/beetroot-releases/releases/latest)** oder im **[Microsoft Store](https://apps.microsoft.com/detail/9ng50mkds58x)** installieren.
-
-Oder über einen Paketmanager:
+Für Windows 10 und 11 gibt es das [Installationsprogramm für x64 (.exe oder .msi)](https://github.com/mnardit/beetroot-releases/releases/latest) und die Version im [Microsoft Store](https://apps.microsoft.com/detail/9ng50mkds58x). Wenn du einen Paketmanager verwendest, wähle den passenden Befehlsblock.
 
 ```powershell
-# Winget
+# WinGet
 winget install MNardit.Beetroot
 
 # Scoop
@@ -97,198 +43,73 @@ scoop install beetroot
 choco install beetroot
 ```
 
-**Voraussetzungen:** Windows 10 oder neuer.
+## Clips finden und einfügen
 
----
+Drücke `` Ctrl+` `` (Strg und die Taste für den Gravis) und tipp los. Such nach einem Wort aus einer Notiz oder klicke für reguläre Ausdrücke auf `.*`. Mit `#work invoice` findest du „invoice“ in Clips mit dem Tag `work`.
 
-## Funktionen
+Mit Strg+Klick wählst du mehrere Textclips aus, um sie zusammen einzufügen. Die Leertaste öffnet die Vorschau. Dort kannst du Code lesen, eine Notiz ergänzen oder ein Bild vergrößern und verschieben. Für Text aus einem Screenshot klicke mit der rechten Maustaste darauf und wähle **Text extrahieren (OCR)**. Das erledigt Windows auf deinem PC.
 
-### Suche & Workflow
+Mit `Alt+T` öffnest du das Menü **Transformieren**. Zeilen sortieren und Duplikate entfernen geht offline. Für Übersetzungen und Zusammenfassungen kannst du unter **Einstellungen > AI** OpenAI, Gemini, Anthropic, DeepSeek oder ein lokales Modell einrichten. [KI einrichten](docs/public/AI_SETUP.md) · [Handbuch](docs/public/USER_GUIDE.md)
 
-- **5-Phasen-Suche** — exakter Substring → Wortanfang → Metadaten → unscharf. Tippfehlertoleranz mit gewichteten Ergebnissen
-- **Regex-Modus** — `/pattern/` mit Treffer-Hervorhebung
-- **Filter** — Text, Bilder, Favoriten, Notizen — ein Klick zum Eingrenzen
-- **Schnelles Einfügen**: `Ctrl+1..9` wählt einen der letzten Clips, während die Beetroot-Liste aktiv ist; bei verborgenem Fenster ist dies kein globales Kürzel.
-- **Stapeloperationen** — Mehrfachauswahl mit `Ctrl+Click`, dann kopieren (eigenes Trennzeichen) oder löschen
-- **Inhaltserkennung** — Auto-Badges für URLs, E-Mails, Code, JSON, Farben. ML-gestützte Programmiersprachenerkennung (54 Sprachen) für die Code-Vorschau
-- **Einzelinstanz** — erneutes Starten bringt das bestehende Fenster in den Vordergrund
+## Tastenkürzel
 
-### KI-Transformationen
+Das erste Kürzel funktioniert überall, die übrigen in der geöffneten Clipliste. Auf deutschen Tastaturen steht Strg für Ctrl.
 
-- **4 Cloud-Anbieter + lokal** — OpenAI, Gemini, Claude, DeepSeek oder lokal (LM Studio, Ollama), mit einem Klick wechselbar
-- **Hintergrundverarbeitung** — Prompt anklicken, Menü schließt sofort, Benachrichtigung bei Fertigstellung. Mehrere Transformationen in die Warteschlange stellen
-- **Reasoning-Modelle** — Qwen3, DeepSeek R1 und ähnliche funktionieren sofort (automatisches Entfernen von `<think>`-Tags)
-- **10 Text-Prompts** — Grammatik korrigieren, übersetzen, zusammenfassen, umschreiben, Daten extrahieren, als Code formatieren und mehr
-- **Eigene Prompts** — bis zu 20 eigene erstellen, erreichbar über das Rechtsklick-Menü
-- **BYOK** — eigenen OpenAI-Schlüssel verwenden, oder mit einem lokalen Modell ganz ohne Schlüssel arbeiten
-- **Natives Rust** — alle KI-API-Aufrufe laufen in nativem Code, nicht in der Browser-Engine. Keine CORS-Probleme, funktioniert auch bei verborgenem Fenster
+| Tasten                  | Aktion                                                |
+| ----------------------- | ----------------------------------------------------- |
+| `` Ctrl+` ``            | Beetroot ein- oder ausblenden                         |
+| `↑` / `↓`               | Clip auswählen                                        |
+| `←` / `→`               | Bei leerem Suchfeld den Tab wechseln                  |
+| `Enter` / `Ctrl+C`      | Einfügen / kopieren                                   |
+| `Ctrl+1` bis `Ctrl+9`   | Clip 1 bis 9 der aktuellen Liste verwenden            |
+| `Space`                 | Vorschau öffnen oder schließen                        |
+| `Alt+S`                 | Stern setzen oder entfernen                           |
+| `Alt+G` / `Ctrl+G`      | Tags bearbeiten / nach Tag filtern                    |
+| `Alt+T` / `Shift+F10`   | Transformieren / Kontextmenü öffnen                   |
+| `Alt+P` / `Alt+F`       | Fenster anheften / am Mauszeiger öffnen               |
+| `Alt+Delete` / `Ctrl+Z` | Löschen / Löschung rückgängig machen                  |
+| `Esc`                   | Menü schließen, Suche leeren oder Beetroot ausblenden |
 
-### KI-Vision
+Unter **Einstellungen > Tastenkürzel** kannst du das globale Kürzel ändern und Tasten für unformatiertes Einfügen, Anheften und Öffnen am Mauszeiger festlegen. [Alle Tastenkürzel](docs/public/KEYBOARD_SHORTCUTS.md)
 
-- **5 integrierte Vision-Prompts** — Text lesen, Bild beschreiben, Daten extrahieren, Bild zusammenfassen, Bildtext übersetzen
-- **Funktioniert mit jedem Bild in der Historie** — Screenshots, Fotos, Scans, handschriftliche Notizen
-- **Cloud + lokal** — GPT-6, Claude, Gemini oder lokale Modelle (Ollama llava/bakllava/moondream, LM Studio)
-- **Eigene Vision-Prompts** — unter Einstellungen → KI → Typ „Bild" erstellen
-- **Anwendungsfälle:** handschriftliche Rezepte lesen, Daten aus Quittungen extrahieren, fremdsprachige Screenshots per OCR erfassen, Diagramme und Grafiken beschreiben
+## Häufige Fragen
 
-<details>
-<summary>Empfohlene lokale Modelle für Text-Transformationen</summary>
+**Was bleibt auf meinem PC?** Beetroot hat keine Telemetrie. Verlauf und Tags liegen in einer lokalen, unverschlüsselten Datenbank, Bilder als PNG-Dateien. Bei einer KI-Anfrage in der Cloud erhält der gewählte Anbieter den vollständigen Text oder das Bild des Clips, deinen Prompt, eine eingebaute Anweisung und die Modelleinstellungen. Notizen, Tags und andere Clips werden nicht mitgeschickt. [Datenschutz](PRIVACY.md)
 
-| Modell                           | Größe   | Geschwindigkeit       | Ideal für                                         |
-| -------------------------------- | ------- | --------------------- | ------------------------------------------------- |
-| **Qwen3 8B** (Q4_K)              | ~5 GB   | Schnell               | Grammatik, Übersetzung, Umschreiben               |
-| **Gemma 3 4B** (Q4_K)            | ~3 GB   | Sehr schnell          | Tippfehler korrigieren, einfache Umformulierungen |
-| **Phi-4 Mini 3.8B** (Q4_K)       | ~2,5 GB | Sehr schnell          | Code und strukturierter Text                      |
-| **Llama 3.1 8B** (Q4_K)          | ~5 GB   | Schnell               | Allzweck                                          |
-| **Mistral Small 3.1 24B** (Q4_K) | ~14 GB  | Langsam (16+ GB VRAM) | Premium-Qualität                                  |
-| **DeepSeek R1 7B** (Q4_K)        | ~5 GB   | Schnell               | Komplexe Umformulierungen, Zusammenfassungen      |
+**Was passiert mit Passwörtern?** Beetroot überspringt Inhalte, die eine App von der Überwachung oder vom Windows-Zwischenablageverlauf ausschließt. Vermutete Passwörter und Schlüssel werden in Liste und Vorschau verdeckt. Mit **Anzeigen** siehst du das gespeicherte Original. Um künftig eine App auszunehmen, klicke mit der rechten Maustaste auf einen ihrer Clips und wähle **Nichts aus … speichern**. Du kannst die Überwachung auch vor dem Kopieren anhalten.
 
-Getestet mit [LM Studio](https://lmstudio.ai), [Ollama](https://ollama.com) und [llama.cpp](https://github.com/ggml-org/llama.cpp). Einrichtung unter Einstellungen → KI → Lokales LLM.
+**Wo liegt mein API-Schlüssel?** Klicke unter **Einstellungen > AI** auf **Schlüssel jetzt speichern**. Der Schlüssel landet in der Windows-Anmeldeinformationsverwaltung. Beetroot verwendet ihn für Cloud-Anfragen und beim **Testen**. Der Test sendet keinen Clip.
 
-</details>
+**Geht das auch offline?** Ja, der Verlauf, die Suche und die Windows-Texterkennung funktionieren offline. Das geht auch mit einem heruntergeladenen Modell auf einem lokalen Server. Prüfe, was der Server protokolliert und weiterleitet.
 
-### Quell-App-Erkennung
+**Wo liegen meine Daten?** Standardmäßig unter `%APPDATA%\com.beetroot.desktop\`. Den aktuellen Ordner siehst du unter **Einstellungen > Daten**. Beende Beetroot über das Symbol im Infobereich, bevor du [den ganzen Ordner sicherst](PRIVACY.md#exporting-clipboard-history). Einstellungen und Schlüssel liegen separat.
 
-- **Herkunft jedes Clips sehen** — App-Icon, Name und Fenstertitel
-- **Nach App filtern** — „Apps"-Dropdown mit Suche, sortierbar nach zuletzt / am häufigsten genutzt / alphabetisch
-- **Durchsuchbar** — Quell-App und Fenstertitel werden bei unscharfer und Regex-Suche berücksichtigt
+**Wie bekomme ich Updates?** Die direkt installierte Version sucht nach dem Start auf GitHub nach Updates. Du entscheidest, wann du sie installierst. Unter **Einstellungen > Allgemein** kannst du die automatische Suche abschalten, unter **Über** manuell suchen. Die Store-Version aktualisiert der Microsoft Store.
 
-### OCR
+## Wenn etwas nicht klappt
 
-- **Text aus Bildern extrahieren** — Rechtsklick auf ein Bild → OCR
-- **Native Windows-Engine** — keine Cloud, kein Upload, komplett offline
-- **Sofort** — asynchron, blockiert die Oberfläche nicht
+**Das Kürzel reagiert nicht.** Schau im Infobereich nach dem Beetroot-Symbol. Probiere in den Einstellungen ein anderes Kürzel aus. Vielleicht verwendet eine andere App diese Kombination.
 
-### Anpassung
+**Der Clip wurde nur kopiert.** Das passiert bei angeheftetem Fenster, im Modus „Nur kopieren“ oder wenn das ursprüngliche Eingabefeld weg ist. Klicke ins Zielfeld und drücke `Ctrl+V`. Windows kann automatisches Einfügen in Apps mit Administratorrechten blockieren.
 
-- **9 Themes** — Beetroot Dark/Light, Tokyo Night Storm, Gruvbox, GitHub Light, Nord Snow, Cyberpunk Dark/Light, Pure Dark (OLED #000000), plus Auto-Modus
-- **Fenstereffekte** — Mica, Acrylic oder Solid; automatisch nach Windows-Version erkannt
-- **Typografie** — 8 UI-Schriftarten, 5 Code-Schriftarten, 6 Größenstufen
-- **26 Sprachen** — EN, RU, DE, ES, ZH, JA, FR, PT, KO, TR, IT, PL, NL, UK, TH, HI, ID, VI, CS, HU, RO, SV, DA, FI, NB, MS
-- **Fenster anheften** — immer im Vordergrund, zwischen Monitoren ziehen oder Cursor-Folgemodus
-- **Alle Shortcuts anpassbar** — alles neu belegen unter Einstellungen → Tastenkombinationen; AZERTY, QWERTZ, AltGr unterstützt
+**Die Texterkennung findet nichts.** Prüfe, ob das Sprachpaket in Windows installiert ist. Versuche es mit einem schärferen Screenshot.
 
-### Zuverlässigkeit
+**Das Update schlägt fehl oder SmartScreen meldet sich.** Bis einschließlich 1.0.5 aktualisierst du manuell. Lade das Installationsprogramm von [GitHub Releases](https://github.com/mnardit/beetroot-releases/releases) und prüfe vor dem Start die Herkunft. Die Tauri-Updatesignatur und die Windows-Herausgebersignatur sind voneinander unabhängig. [Weitere Antworten](docs/public/FAQ.md)
 
-- **Datenbank-Backups**: bis zu 3 rotierende Kopien und ein Snapshot vor einer Datenbankmigration. Bilder und Einstellungen müssen separat gesichert werden.
-- **Wiederherstellung mit Hinweis**: stellt eine beschädigte Datenbank nach Möglichkeit aus einem gültigen Backup wieder her und bewahrt das Original. Neueste Einträge können fehlen.
-- **Cloud-Sync-Warnungen** — warnt, wenn der Datenordner in OneDrive, Dropbox oder Google Drive liegt
-- **Laufwerksprüfung**: warnt bei Wechseldatenträgern und Cloud-Ordnern; Netzlaufwerke werden als Datenbankort abgelehnt.
-- **Auto-Update** — integrierter Updater, oder deaktivierbar für komplett offline Betrieb
+## Rückmeldungen
 
----
+[Melde einen Fehler oder schlage eine Funktion vor](https://github.com/mnardit/beetroot-releases/issues). Schreib mir bitte die Beetroot-Version (**Einstellungen > Über**), die Windows-Version (`winver`) und die Schritte, mit denen ich den Fehler nachstellen kann. Entferne private Clips und Schlüssel aus Screenshots. Sicherheitsprobleme bitte [vertraulich melden](SECURITY.md).
 
-## Tastenkombinationen
+## Mitmachen
 
-| Kürzel       | Aktion                        |
-| ------------ | ----------------------------- |
-| `` Ctrl+` `` | Beetroot anzeigen / verbergen |
-| `Enter`      | Ausgewählten Clip einfügen    |
-| `Ctrl+1..9`  | Schnelles Einfügen            |
-| `Space`      | Vorschau                      |
-| `Alt+T`      | KI-Transformation             |
-| `Alt+P`      | Fenster anheften              |
-| `Alt+F`      | Cursor-Folgemodus             |
-| `Shift+F10`  | Kontextmenü                   |
-| `Ctrl+C`     | In Zwischenablage kopieren    |
-| `Alt+Del`    | Löschen                       |
+Über Übersetzungen und kleine Korrekturen freue ich mich. Sprich größere Änderungen bitte vorher mit mir ab. Für die native Entwicklung brauchst du Windows. Die Frontend-Prüfungen laufen auch unter Linux und macOS. Du brauchst keine Signaturschlüssel.
 
-Alle Tastenkombinationen sind anpassbar unter **Einstellungen → Tastenkombinationen**. Funktioniert mit AZERTY, QWERTZ und AltGr-Layouts.
+[Quellcode](https://github.com/mnardit/beetroot-releases) · [Mitmachen](CONTRIBUTING.md) · [Architektur](docs/architecture.md) · [Dokumentation](docs/public/index.md) · [Änderungsprotokoll](CHANGELOG.md)
 
----
+## Lizenz und Mitwirkende
 
-## FAQ
+Die [Apache-Lizenz 2.0](LICENSE) erlaubt unter ihren Bedingungen private und gewerbliche Nutzung, Änderungen und Weitergabe. [Urheber](NOTICE) · [Drittlizenzen](THIRD_PARTY_NOTICES.md) · [Nutzungsbedingungen](TERMS.md)
 
-**Ist Beetroot kostenlos?**
-Ja. Kostenlos für private und gewerbliche Nutzung — keine Werbung, keine Testversionen, keine Funktionseinschränkungen, keine Telemetrie.
+[Tauri 2](https://tauri.app/) · React 19 · TypeScript · Rust · SQLite
 
-**Sendet Beetroot meine Zwischenablage-Daten irgendwohin?**
-Die Historie wird lokal gespeichert. Cloud-KI erhält nur ausgewählte Inhalte und den Prompt, wenn du eine Transformation anforderst. Lokale KI nutzt einen Loopback-Server; dessen Protokollierung und Netzwerkverhalten hängen von seiner Konfiguration ab. Updates und Schlüsseltests senden ebenfalls Anfragen. Siehe [PRIVACY.md](PRIVACY.md).
-
-**Kann Beetroot Text aus Bildern lesen?**
-Ja. Rechtsklick auf ein Bild in der Zwischenablage-Historie → KI → Text lesen. Funktioniert mit Cloud-Anbietern (GPT-6, Claude, Gemini) und lokalen Vision-Modellen (Ollama llava, LM Studio). Für einfache Texterkennung ohne KI gibt es die integrierte OCR-Funktion (native Windows-Engine, komplett offline).
-
-**Funktioniert KI-Vision offline?**
-Ja, mit einem heruntergeladenen Modell auf einem lokalen Server. Beetroot verbindet sich über Loopback; prüfe die Einstellungen des Servers für den Offline-Betrieb.
-
-**Wo wird mein API-Schlüssel gespeichert?**
-In der Windows-Anmeldeinformationsverwaltung (Windows Credential Manager), getrennt von den App-Einstellungen. Der Schlüssel wird an den ausgewählten KI-Anbieter gesendet, wenn du eine KI-Funktion aufrufst oder den gespeicherten Schlüssel prüfst. Details zur Migration älterer Schlüssel findest du in [PRIVACY.md](PRIVACY.md).
-
-**Wo werden meine Daten gespeichert?**
-Standardmäßig in `%APPDATA%\com.beetroot.desktop\`; den gewählten Ordner findest du unter Einstellungen > Daten. Beende Beetroot über das Tray-Menü, bevor du den gesamten Ordner sicherst. Einstellungen und API-Schlüssel liegen separat. Siehe die [Backup-Anleitung](PRIVACY.md#exporting-clipboard-history).
-
-**Funktioniert Auto-Update?**
-Ja, ab v1.0.6. Nutzer von v1.0.5 oder früher müssen einmal [manuell herunterladen](https://github.com/mnardit/beetroot-releases/releases/latest) — danach funktioniert Auto-Update normal. Auto-Update kann unter Einstellungen → Allgemein deaktiviert werden.
-
----
-
-## Fehlerbehebung
-
-**Auto-Update funktioniert nicht (v1.0.5 und früher)**
-Eine einmalige Änderung des Signaturschlüssels erfordert das [manuelle Herunterladen der neuesten Version](https://github.com/mnardit/beetroot-releases/releases/latest). Zukünftige Updates funktionieren dann automatisch.
-
-**OCR funktioniert nicht oder schlechte Qualität**
-OCR nutzt die native Windows-Engine. Stelle sicher, dass das entsprechende Sprachpaket installiert ist: Einstellungen → Zeit und Sprache → Sprache → Sprache hinzufügen → „Sprache" oder „Einfache Eingabe" aktivieren.
-
-**Beetroot öffnet sich nicht oder Hotkey funktioniert nicht**
-
-- Prüfe, ob eine andere App den gleichen Hotkey nutzt (z.B. `Ctrl+``)
-- Prüfe, ob Beetroot in derselben Windows-Sitzung wie die Ziel-App läuft; ein normaler Prozess kann keine Eingaben an eine App mit erhöhten Rechten senden.
-- Ändere den Hotkey unter Einstellungen → Tastenkombinationen
-
-**SmartScreen- oder Antivirus-Warnung**
-Windows kann bei Installern ohne etablierte Herausgeberreputation eine SmartScreen-Warnung zeigen. Nutze die [offizielle Release-Seite](https://github.com/mnardit/beetroot-releases/releases/latest) und prüfe die Herkunft der Datei vor dem Start. Tauri-Update-Signaturen sind nicht dasselbe wie Windows Authenticode.
-
----
-
-## Feedback & Fehlerberichte
-
-Fehler gefunden oder Feature-Wunsch? [Erstelle ein Issue](https://github.com/mnardit/beetroot-releases/issues).
-
-Bitte gib folgendes an:
-
-- Beetroot-Version (Einstellungen → Über)
-- Windows-Version (`winver`)
-- Schritte zur Reproduktion
-- Screenshot oder Fehlermeldung, falls vorhanden
-
----
-
-## Entwicklung & Beiträge
-
-[CONTRIBUTING.md](CONTRIBUTING.md) beschreibt Einrichtung, Tests und den ersten PR. Native Entwicklung benötigt Windows; Frontend-Prüfungen laufen auch unter Linux und macOS. Für lokale Builds sind keine Signaturschlüssel nötig. Die [Architektur](docs/architecture.md) zeigt die Zuständigkeiten im Code.
-
-Fehlermeldungen, Übersetzungen und gezielte Korrekturen sind willkommen. Größere Funktionen bitte zuerst besprechen. Sicherheitslücken über den privaten Kanal in [SECURITY.md](SECURITY.md) melden, nicht in öffentlichen Issues.
-
----
-
-## Lizenz
-
-Lizenziert unter der [Apache License 2.0](LICENSE). Private und gewerbliche Nutzung, Änderungen und Weiterverbreitung sind unter den Lizenzbedingungen erlaubt. Angaben zur Urheberschaft: [NOTICE](NOTICE). Für Drittanbieterkomponenten gelten ihre [jeweiligen Lizenzen](THIRD_PARTY_NOTICES.md).
-
-[Privacy Policy](PRIVACY.md) · [Security Policy](SECURITY.md) · [Terms of Service](TERMS.md)
-
-<details>
-<summary>Drittanbieter-Schriftarten & Credits</summary>
-
-**Schriftarten** (SIL Open Font License 1.1):
-
-- [Inter](https://github.com/rsms/inter) — Copyright 2020 The Inter Project Authors
-- [Open Sans](https://github.com/googlefonts/opensans) — Copyright 2020 The Open Sans Project Authors
-- [Montserrat](https://github.com/JulietaUla/montserrat) — Copyright 2011 The Montserrat Project Authors
-- [Noto Sans](https://github.com/notofonts/latin-greek-cyrillic) — Copyright 2022 The Noto Project Authors
-- [JetBrains Mono](https://github.com/JetBrains/JetBrainsMono) — Copyright 2020 The JetBrains Mono Project Authors
-
-**Erstellt mit:** [Tauri v2](https://tauri.app/) · React 19 · Rust · SQLite · TypeScript
-
-</details>
-
----
-
-<p align="center">
-  <a href="https://github.com/mnardit/beetroot-releases/releases/latest"><strong>Beetroot herunterladen</strong></a> · Gefällt es dir? Ein ⭐ hilft anderen, es zu finden.
-</p>
-
-<p align="center">
-  Erstellt von <a href="https://max.nardit.com">Max Nardit</a>
-</p>
+[Schriften und SIL Open Font License](src/fonts/OFL.txt) · [Inter](https://github.com/rsms/inter) · [Open Sans](https://github.com/googlefonts/opensans) · [Montserrat](https://github.com/JulietaUla/montserrat) · [Noto Sans](https://github.com/notofonts/latin-greek-cyrillic) · [JetBrains Mono](https://github.com/JetBrains/JetBrainsMono)
