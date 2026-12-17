@@ -1,23 +1,11 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import * as db from "../db";
-import {
-  getAllItems,
-  upsertItem,
-  deleteItem,
-  batchDeleteItems,
-  toggleStar,
-  clearUnstarred,
-  deleteOlderThan,
-  pruneOldItems,
-} from "../db";
+import { getAllItems, upsertItem, toggleStar, deleteOlderThan, pruneOldItems } from "../db";
 
 // Mock all tauri DB wrappers
 const mockDbGetAllItems = vi.fn().mockResolvedValue([]);
 const mockDbUpsertItem = vi.fn().mockResolvedValue(undefined);
-const mockDbDeleteItem = vi.fn().mockResolvedValue(undefined);
-const mockDbBatchDeleteItems = vi.fn().mockResolvedValue(undefined);
 const mockDbToggleStar = vi.fn().mockResolvedValue(undefined);
-const mockDbClearUnstarred = vi.fn().mockResolvedValue(undefined);
 const mockDbDeleteOlderThan = vi.fn().mockResolvedValue(0);
 const mockDbUpdateNote = vi.fn().mockResolvedValue(undefined);
 const mockDbPruneOldItems = vi.fn().mockResolvedValue(undefined);
@@ -25,11 +13,8 @@ const mockDbPruneOldItems = vi.fn().mockResolvedValue(undefined);
 vi.mock("../tauri", () => ({
   dbGetAllItems: (...args: unknown[]) => mockDbGetAllItems(...args),
   dbUpsertItem: (...args: unknown[]) => mockDbUpsertItem(...args),
-  dbDeleteItem: (...args: unknown[]) => mockDbDeleteItem(...args),
-  dbBatchDeleteItems: (...args: unknown[]) => mockDbBatchDeleteItems(...args),
   dbToggleStar: (...args: unknown[]) => mockDbToggleStar(...args),
   dbUpdateNote: (...args: unknown[]) => mockDbUpdateNote(...args),
-  dbClearUnstarred: (...args: unknown[]) => mockDbClearUnstarred(...args),
   dbDeleteOlderThan: (...args: unknown[]) => mockDbDeleteOlderThan(...args),
   dbPruneOldItems: (...args: unknown[]) => mockDbPruneOldItems(...args),
 }));
@@ -103,25 +88,6 @@ describe("db", () => {
     expect(db).not.toHaveProperty("upsertImageItem");
   });
 
-  describe("deleteItem", () => {
-    it("calls dbDeleteItem with id", async () => {
-      await deleteItem(42);
-      expect(mockDbDeleteItem).toHaveBeenCalledWith(42);
-    });
-  });
-
-  describe("batchDeleteItems", () => {
-    it("calls dbBatchDeleteItems with ids", async () => {
-      await batchDeleteItems([1, 2, 3]);
-      expect(mockDbBatchDeleteItems).toHaveBeenCalledWith([1, 2, 3]);
-    });
-
-    it("skips call for empty array", async () => {
-      await batchDeleteItems([]);
-      expect(mockDbBatchDeleteItems).not.toHaveBeenCalled();
-    });
-  });
-
   describe("toggleStar", () => {
     it("calls dbToggleStar with id and true", async () => {
       await toggleStar(1, true);
@@ -131,13 +97,6 @@ describe("db", () => {
     it("calls dbToggleStar with id and false", async () => {
       await toggleStar(1, false);
       expect(mockDbToggleStar).toHaveBeenCalledWith(1, false);
-    });
-  });
-
-  describe("clearUnstarred", () => {
-    it("calls dbClearUnstarred", async () => {
-      await clearUnstarred();
-      expect(mockDbClearUnstarred).toHaveBeenCalled();
     });
   });
 
@@ -166,11 +125,6 @@ describe("db", () => {
     it("upsertItem propagates errors", async () => {
       mockDbUpsertItem.mockRejectedValueOnce(new Error("insert failed"));
       await expect(upsertItem("text", "hash")).rejects.toThrow("insert failed");
-    });
-
-    it("deleteItem propagates errors", async () => {
-      mockDbDeleteItem.mockRejectedValueOnce(new Error("delete failed"));
-      await expect(deleteItem(1)).rejects.toThrow("delete failed");
     });
   });
 });

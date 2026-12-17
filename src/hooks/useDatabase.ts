@@ -1,9 +1,9 @@
 import { useState, useEffect, useCallback, useRef } from "react";
+import { getTranslation, type TranslationKey } from "../lib/i18n";
 import * as db from "../lib/db";
-import { dbRestoreItem, dbSaveImageItem } from "../lib/tauri";
+import { dbSaveImageItem } from "../lib/tauri";
 import { createLogger, timed } from "../lib/log";
 import { PERF_SLOW_THRESHOLD_MS } from "../lib/constants";
-import type { ClipboardEntry } from "../types/clipboard";
 
 const log = createLogger("database");
 
@@ -42,8 +42,8 @@ export function useDatabase(
     autoDeleteRef.current = autoDeleteDays;
   });
 
-  function reportError(label: string, e: unknown) {
-    const msg = `${label}: ${e instanceof Error ? e.message : String(e)}`;
+  function reportError(label: TranslationKey, e: unknown) {
+    const msg = `${getTranslation(label)}: ${e instanceof Error ? e.message : String(e)}`;
     log.error(msg);
     onErrorRef.current?.(msg);
   }
@@ -62,7 +62,7 @@ export function useDatabase(
           bump();
         }
       } catch (e) {
-        reportError("Auto-cleanup failed", e);
+        reportError("error.cleanup", e);
       }
     }
 
@@ -105,7 +105,7 @@ export function useDatabase(
         );
         if (saved) bump();
       } catch (e) {
-        reportError("Failed to save clip", e);
+        reportError("error.saveClip", e);
       }
     },
     [bump],
@@ -134,87 +134,20 @@ export function useDatabase(
         );
         if (saved) bump();
       } catch (e) {
-        reportError("Failed to save image", e);
+        reportError("error.saveImage", e);
       }
     },
     [bump],
   );
 
-  // Mutations below re-throw after reporting so callers can skip their
-  // "success" toasts when the DB write actually failed. Previously they
-  // swallowed errors, which produced misleading feedback (error toast
-  // from reportError PLUS a success toast from the caller).
-  const removeItem = useCallback(
-    async (id: number): Promise<void> => {
-      try {
-        await db.deleteItem(id);
-        bump();
-      } catch (e) {
-        reportError("Failed to delete item", e);
-        throw e;
-      }
-    },
-    [bump],
-  );
-
-  const batchRemoveItems = useCallback(
-    async (ids: number[]): Promise<void> => {
-      try {
-        await db.batchDeleteItems(ids);
-        bump();
-      } catch (e) {
-        reportError("Failed to batch delete items", e);
-        throw e;
-      }
-    },
-    [bump],
-  );
-
-  // For image entries, `imageBase64` re-saves the file before the DB row —
-  // the backend delete path also removes the PNG from disk, so without a
-  // snapshot undo would point at a missing file.
-  const restoreItem = useCallback(
-    async (entry: ClipboardEntry, imageBase64?: string) => {
-      try {
-        if (entry.content_type === "image") {
-          if (!imageBase64) throw new Error("Image snapshot is unavailable");
-        }
-        await dbRestoreItem(entry, imageBase64);
-        bump();
-      } catch (e) {
-        reportError("Failed to restore item", e);
-        throw e;
-      }
-    },
-    [bump],
-  );
-
-  const restoreBatchItems = useCallback(
-    async (entries: ClipboardEntry[], imageSnapshots?: Map<number, string>) => {
-      try {
-        for (const entry of entries) {
-          const snapshot = imageSnapshots?.get(entry.id);
-          if (entry.content_type === "image") {
-            if (!snapshot) throw new Error("Image snapshot is unavailable");
-          }
-          await dbRestoreItem(entry, snapshot);
-        }
-        bump();
-      } catch (e) {
-        reportError("Failed to restore items", e);
-        throw e;
-      }
-    },
-    [bump],
-  );
-
+  // Report and rethrow so callers only show success after the write.
   const starItem = useCallback(
     async (id: number, starred: boolean) => {
       try {
         await db.toggleStar(id, starred);
         bump();
       } catch (e) {
-        reportError("Failed to toggle star", e);
+        reportError("error.starClip", e);
         throw e;
       }
     },
@@ -227,7 +160,7 @@ export function useDatabase(
         await db.touchItem(id);
         bump();
       } catch (e) {
-        reportError("Failed to touch item", e);
+        reportError("error.touchClip", e);
       }
     },
     [bump],
@@ -239,7 +172,7 @@ export function useDatabase(
         await db.updateNote(id, note);
         bump();
       } catch (e) {
-        reportError("Failed to update note", e);
+        reportError("error.updateNote", e);
       }
     },
     [bump],
@@ -250,10 +183,6 @@ export function useDatabase(
     bump,
     addItem,
     addImageItem,
-    removeItem,
-    batchRemoveItems,
-    restoreItem,
-    restoreBatchItems,
     starItem,
     touchItem,
     updateNote,

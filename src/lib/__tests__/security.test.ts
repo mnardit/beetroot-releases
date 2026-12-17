@@ -88,14 +88,17 @@ describe("security: theme id injection", () => {
   });
 });
 
-describe("security: CSS variable values are safe hex colors", () => {
-  it("all theme color values are valid hex only", () => {
-    const hexRegex = /^#[0-9a-fA-F]{6}$/;
+describe("security: CSS variable values are safe colors", () => {
+  it("allows only six-digit hex or numeric rgba theme colors", () => {
+    const hex = /^#[0-9a-f]{6}$/i;
+    const rgba = /^rgba\((\d{1,3}), (\d{1,3}), (\d{1,3}), (?:0(?:\.\d+)?|1)\)$/;
     for (const theme of themes) {
       for (const [key, value] of Object.entries(theme.colors)) {
+        if (hex.test(value)) continue;
+        const channels = rgba.exec(value)?.slice(1);
         expect(
-          hexRegex.test(value),
-          `${theme.id}.${key} = "${value}" is not a valid hex color`,
+          channels?.every((c) => Number(c) <= 255),
+          `${theme.id}.${key} = "${value}"`,
         ).toBe(true);
       }
     }

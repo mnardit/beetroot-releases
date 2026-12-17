@@ -4,13 +4,13 @@ import { getActiveModel, isAIReady, type AIConfig } from "../openai";
 const mkConfig = (overrides?: Partial<AIConfig>): AIConfig => ({
   provider: "openai",
   hasKey: { openai: true, gemini: false, anthropic: false, deepseek: false },
-  openaiModel: "gpt-5.4-nano",
+  openaiModel: "gpt-6-luna",
 
-  geminiModel: "gemini-2.5-flash-lite",
+  geminiModel: "gemini-3.5-flash-lite",
 
-  anthropicModel: "claude-haiku-4-5",
+  anthropicModel: "claude-haiku-5-5",
 
-  deepseekModel: "deepseek-chat",
+  deepseekModel: "deepseek-flash",
   localEndpoint: "",
   localModel: "",
   ...overrides,
@@ -18,10 +18,10 @@ const mkConfig = (overrides?: Partial<AIConfig>): AIConfig => ({
 
 describe("getActiveModel", () => {
   it("returns openai model", () => {
-    expect(getActiveModel(mkConfig())).toBe("gpt-5.4-nano");
+    expect(getActiveModel(mkConfig())).toBe("gpt-6-luna");
   });
   it("returns gemini model", () => {
-    expect(getActiveModel(mkConfig({ provider: "gemini" }))).toBe("gemini-2.5-flash-lite");
+    expect(getActiveModel(mkConfig({ provider: "gemini" }))).toBe("gemini-3.5-flash-lite");
   });
   it("preserves an empty local model for backend auto-detection", () => {
     expect(getActiveModel(mkConfig({ provider: "local" }))).toBe("");

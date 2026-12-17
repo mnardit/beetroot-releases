@@ -1,14 +1,19 @@
+import { useEscapeLayer } from "../lib/escape-layers";
 import { useState, useRef, useEffect, useCallback, useMemo, memo } from "react";
 import {
-  IconChevronDown,
+  IconApps,
+  IconCheck,
   IconSortAscendingLetters,
   IconSortDescendingNumbers,
   IconClock,
   IconX,
   IconSparkles,
 } from "@tabler/icons-react";
+import { activateForOverlay, consumeExpectedFocus } from "../lib/activation";
+import { FilterTrigger } from "./FilterTrigger";
 import { useTranslation } from "../lib/i18n";
 import type { AppIconData } from "../hooks/useAppIcons";
+import { Tooltip } from "./Tooltip";
 
 type AppSortMode = "last_used" | "most_used" | "alpha";
 
@@ -49,6 +54,9 @@ export const AppFilterDropdown = memo(function AppFilterDropdown({
     triggerRef.current?.focus();
   }, []);
 
+  // Escape from the keyboard hook (no-focus mode) closes the list, not the window.
+  useEscapeLayer(open, close);
+
   useEffect(() => {
     if (!open) return;
     function handleClick(e: MouseEvent) {
@@ -57,8 +65,17 @@ export const AppFilterDropdown = memo(function AppFilterDropdown({
         setSearch("");
       }
     }
+    function handleBlur() {
+      if (consumeExpectedFocus()) return;
+      setOpen(false);
+      setSearch("");
+    }
     document.addEventListener("mousedown", handleClick);
-    return () => document.removeEventListener("mousedown", handleClick);
+    window.addEventListener("blur", handleBlur);
+    return () => {
+      document.removeEventListener("mousedown", handleClick);
+      window.removeEventListener("blur", handleBlur);
+    };
   }, [open]);
 
   // Focus search input when dropdown opens
@@ -70,13 +87,21 @@ export const AppFilterDropdown = memo(function AppFilterDropdown({
 
   const handleKeyDown = useCallback(
     (e: React.KeyboardEvent) => {
-      if (e.key === "Escape") {
+      e.stopPropagation();
+      if (e.key === "Tab") {
         e.preventDefault();
-        e.stopPropagation();
-        close();
+        const stops = Array.from(
+          e.currentTarget.querySelectorAll<HTMLElement>(
+            ".app-filter__search, .app-filter__sort-btn",
+          ),
+        );
+        if (e.shiftKey) stops.reverse();
+        const index = stops.indexOf(e.target as HTMLElement);
+        stops[(index + 1) % stops.length]?.focus();
         return;
       }
-      if (e.key === "Tab") {
+      if (e.key === "Escape") {
+        e.preventDefault();
         close();
         return;
       }
@@ -106,10 +131,12 @@ export const AppFilterDropdown = memo(function AppFilterDropdown({
           }
           break;
         case "Home":
+          if (focused === searchRef.current) break;
           e.preventDefault();
           items[0].focus();
           break;
         case "End":
+          if (focused === searchRef.current) break;
           e.preventDefault();
           items[items.length - 1].focus();
           break;
@@ -165,31 +192,43 @@ export const AppFilterDropdown = memo(function AppFilterDropdown({
 
   return (
     <div className="app-filter" ref={ref}>
-      <button
+      <FilterTrigger
         ref={triggerRef}
-        className={`filter-bar__chip ${appFilter ? "filter-bar__chip--active" : ""}`}
-        onClick={() => setOpen((v) => !v)}
-        aria-haspopup="menu"
-        aria-expanded={open}
+        label={activeLabel}
+        groupName={appFilter ? t("filter.appActive", { name: activeLabel }) : undefined}
+        buttonName={appFilter ? t("filter.changeApp", { name: activeLabel }) : t("filter.byApp")}
+        open={open}
+        onToggle={() => {
+          if (open) close();
+          else {
+            activateForOverlay();
+            setOpen(true);
+          }
+        }}
+        clearLabel={appFilter ? t("filter.clearApp", { name: activeLabel }) : undefined}
+        onClear={() => {
+          setAppFilter(null);
+          close();
+        }}
       >
-        {appFilter &&
-          (appFilter === "AI" ? (
-            <IconSparkles size={14} className="app-filter__chip-icon app-filter__chip-icon--ai" />
-          ) : appIcons[appFilter]?.iconBase64 ? (
-            <img
-              src={`data:image/png;base64,${appIcons[appFilter].iconBase64}`}
-              alt=""
-              className="app-filter__chip-icon"
-            />
-          ) : null)}
-        {activeLabel}
-        <IconChevronDown size={12} />
-      </button>
+        {appFilter === "AI" ? (
+          <IconSparkles className="bar-icon-sm" aria-hidden="true" />
+        ) : appFilter && appIcons[appFilter]?.iconBase64 ? (
+          <img
+            src={`data:image/png;base64,${appIcons[appFilter].iconBase64}`}
+            alt=""
+            className="bar-icon-sm"
+          />
+        ) : (
+          <IconApps className="bar-icon-sm" aria-hidden="true" />
+        )}
+      </FilterTrigger>
       {open && (
         <div
           className="app-filter__dropdown"
-          role="menu"
-          aria-label={t("filter.apps")}
+          tabIndex={-1}
+          role="dialog"
+          aria-label={t("filter.byApp")}
           onKeyDown={handleKeyDown}
         >
           <div className="app-filter__toolbar">
@@ -199,52 +238,63 @@ export const AppFilterDropdown = memo(function AppFilterDropdown({
                 type="text"
                 className="app-filter__search"
                 placeholder={t("filter.searchApps")}
+                aria-label={t("filter.searchApps")}
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 onKeyDown={(e) => {
-                  if (e.key === "Escape") {
-                    if (search) {
-                      e.stopPropagation();
-                      setSearch("");
-                    }
+                  if (e.nativeEvent.isComposing || e.keyCode === 229) {
+                    e.stopPropagation();
+                  } else if (e.key === "Escape" && search) {
+                    e.stopPropagation();
+                    setSearch("");
                   }
                 }}
               />
               {search && (
-                <button
-                  className="app-filter__search-clear"
-                  type="button"
-                  tabIndex={-1}
-                  onClick={() => {
-                    setSearch("");
-                    searchRef.current?.focus();
-                  }}
-                >
-                  <IconX size={12} />
-                </button>
+                <Tooltip text={t("search.clear")}>
+                  <button
+                    className="bar-button bar-button--ghost app-filter__search-clear"
+                    type="button"
+                    tabIndex={-1}
+                    aria-label={t("search.clear")}
+                    onClick={() => {
+                      setSearch("");
+                      searchRef.current?.focus();
+                    }}
+                  >
+                    <IconX className="bar-icon-sm" aria-hidden="true" />
+                  </button>
+                </Tooltip>
               )}
             </div>
             <div className="app-filter__sort-buttons">
               {sortOptions.map(({ mode, icon: Icon, title }) => (
-                <button
-                  key={mode}
-                  className={`app-filter__sort-btn ${sortMode === mode ? "app-filter__sort-btn--active" : ""}`}
-                  title={title}
-                  aria-label={title}
-                  aria-pressed={sortMode === mode}
-                  onClick={() => handleSetSortMode(mode)}
-                  type="button"
-                >
-                  <Icon size={14} />
-                </button>
+                <Tooltip key={mode} text={title}>
+                  <button
+                    className="bar-button bar-button--ghost app-filter__sort-btn"
+                    aria-label={title}
+                    aria-pressed={sortMode === mode}
+                    onClick={() => handleSetSortMode(mode)}
+                    type="button"
+                  >
+                    <Icon className="bar-icon-sm" aria-hidden="true" />
+                  </button>
+                </Tooltip>
               ))}
             </div>
           </div>
-          <div className="app-filter__list">
+          <div
+            className="app-filter__list"
+            role="listbox"
+            aria-label={t("filter.apps")}
+            aria-hidden={!appFilter && apps.length === 0}
+          >
             {appFilter && (
               <button
                 className="app-filter__item"
-                role="menuitem"
+                role="option"
+                aria-selected={false}
+                tabIndex={-1}
                 onClick={() => {
                   setAppFilter(null);
                   close();
@@ -255,34 +305,49 @@ export const AppFilterDropdown = memo(function AppFilterDropdown({
             )}
             {apps.map(([exeName, count]) => {
               const icon = appIcons[exeName];
-              const displayName = icon?.displayName || exeName.replace(/\.exe$/i, "");
+              const displayName =
+                exeName === "AI"
+                  ? t("filter.aiTransform")
+                  : icon?.displayName || exeName.replace(/\.exe$/i, "");
               return (
-                <button
-                  key={exeName}
-                  className={`app-filter__item ${appFilter === exeName ? "app-filter__item--active" : ""}`}
-                  role="menuitemradio"
-                  aria-checked={appFilter === exeName}
-                  onClick={() => {
-                    setAppFilter(exeName);
-                    close();
-                  }}
-                >
-                  {exeName === "AI" ? (
-                    <IconSparkles size={16} className="app-filter__icon app-filter__icon--ai" />
-                  ) : icon?.iconBase64 ? (
-                    <img
-                      src={`data:image/png;base64,${icon.iconBase64}`}
-                      alt=""
-                      className="app-filter__icon"
-                    />
-                  ) : null}
-                  <span className="app-filter__name">
-                    {exeName === "AI" ? t("filter.aiTransform") : displayName}
-                  </span>
-                  <span className="app-filter__count">{count}</span>
-                </button>
+                <Tooltip key={exeName} text={displayName} overflowOnly describe>
+                  <button
+                    className="app-filter__item"
+                    role="option"
+                    tabIndex={-1}
+                    aria-selected={appFilter === exeName}
+                    onClick={() => {
+                      setAppFilter(exeName);
+                      close();
+                    }}
+                  >
+                    {exeName === "AI" ? (
+                      <IconSparkles
+                        aria-hidden="true"
+                        className="app-filter__icon app-filter__icon--ai"
+                      />
+                    ) : icon?.iconBase64 ? (
+                      <img
+                        src={`data:image/png;base64,${icon.iconBase64}`}
+                        alt=""
+                        className="app-filter__icon"
+                      />
+                    ) : null}
+                    <span className="app-filter__name" data-tooltip-label>
+                      {displayName}
+                    </span>
+                    <span className="app-filter__count tabular-nums">{count}</span>
+                    <span className="app-filter__check">
+                      {appFilter === exeName && (
+                        <IconCheck className="bar-icon-sm" aria-hidden="true" />
+                      )}
+                    </span>
+                  </button>
+                </Tooltip>
               );
             })}
+          </div>
+          <div role="status">
             {apps.length === 0 && search && (
               <div className="app-filter__empty">{t("filter.noAppsFound")}</div>
             )}

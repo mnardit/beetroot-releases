@@ -1,6 +1,8 @@
+import { readFileSync } from "node:fs";
 import { invoke } from "@tauri-apps/api/core";
 import { en } from "../../lib/i18n";
 import {
+  SETTINGS_KEY,
   MAX_CUSTOM_PROMPTS,
   MAX_QUICK_ACCESS_PROMPTS,
   type CustomAIPrompt,
@@ -15,10 +17,10 @@ const noop = () => {};
 const baseProps = {
   ...keySettingsProps(),
   aiProvider: "openai" as const,
-  openaiModel: "gpt-5.4-nano" as const,
-  geminiModel: "gemini-2.5-flash-lite" as const,
-  anthropicModel: "claude-haiku-4-5" as const,
-  deepseekModel: "deepseek-chat" as const,
+  openaiModel: "gpt-6-luna" as const,
+  geminiModel: "gemini-3.5-flash-lite" as const,
+  anthropicModel: "claude-haiku-5-5" as const,
+  deepseekModel: "deepseek-flash" as const,
   localEndpoint: "http://127.0.0.1:1234",
   localModel: "",
   customAIPrompts: [],
@@ -33,6 +35,18 @@ const baseProps = {
 };
 
 describe("SettingsAI a11y", () => {
+  it("keeps provider choices on a single locally scrollable track", () => {
+    const { getByRole } = render(
+      <>
+        <style>{readFileSync("src/styles/Settings.css", "utf8")}</style>
+        <SettingsAI {...baseProps} />
+      </>,
+    );
+    const group = getByRole("radiogroup", { name: "AI provider" });
+    expect(getComputedStyle(group).flexWrap).not.toBe("wrap");
+    expect(getComputedStyle(group).overflowX).toBe("auto");
+  });
+
   it("provider chips render as a radiogroup with 5 radios and aria-checked", () => {
     const { getAllByRole } = render(<SettingsAI {...baseProps} />);
     const groups = getAllByRole("radiogroup");
@@ -61,16 +75,22 @@ describe("SettingsAI behavior", () => {
   });
 
   it.each([
-    ["openai", "openaiModel", "onModelChange", "gpt-5.4-nano", "gpt-5.4-mini"],
-    ["gemini", "geminiModel", "onGeminiModelChange", "gemini-2.5-flash-lite", "gemini-2.5-flash"],
+    ["openai", "openaiModel", "onModelChange", "gpt-6-luna", "gpt-6.1-terra"],
+    ["gemini", "geminiModel", "onGeminiModelChange", "gemini-3.5-flash-lite", "gemini-3.8-flash"],
     [
       "anthropic",
       "anthropicModel",
       "onAnthropicModelChange",
-      "claude-haiku-4-5",
-      "claude-sonnet-4-6",
+      "claude-haiku-5-5",
+      "claude-sonnet-5-5",
     ],
-    ["deepseek", "deepseekModel", "onDeepSeekModelChange", "deepseek-chat", "deepseek-reasoner"],
+    [
+      "deepseek",
+      "deepseekModel",
+      "onDeepSeekModelChange",
+      "deepseek-flash",
+      "deepseek-flash-thinking",
+    ],
   ] as const)(
     "selects models for %s without touching credentials",
     (provider, field, callback, first, second) => {
@@ -89,6 +109,42 @@ describe("SettingsAI behavior", () => {
         "true",
       );
       expect(vi.mocked(invoke)).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each(["local", "openai"] as const)(
+    "recovers every pending key with %s selected",
+    (aiProvider) => {
+      localStorage.setItem(
+        SETTINGS_KEY,
+        JSON.stringify({ geminiKey: "invalid key", deepseekKey: "keep" }),
+      );
+      try {
+        const onRetryKeys = vi.fn();
+        const { container } = render(
+          <SettingsAI
+            {...baseProps}
+            aiProvider={aiProvider}
+            keysReady={false}
+            keysError
+            onRetryKeys={onRetryKeys}
+          />,
+        );
+        const ui = within(container);
+        expect(ui.getByText(en["settings.aiMigrationError"])).toBeInTheDocument();
+        expect(container.textContent).not.toContain("invalid key");
+        fireEvent.click(ui.getByRole("button", { name: en["settings.aiRetryKeys"] }));
+        expect(onRetryKeys).toHaveBeenCalledOnce();
+        expect(ui.getAllByRole("button", { name: "Discard old key" })).toHaveLength(2);
+        const gemini = within(ui.getByRole("group", { name: "Google Gemini" }));
+        fireEvent.click(gemini.getByRole("button", { name: "Discard old key" }));
+        expect(JSON.parse(localStorage.getItem(SETTINGS_KEY)!)).toHaveProperty("geminiKey");
+        fireEvent.click(gemini.getByRole("button", { name: "Confirm discard" }));
+        expect(JSON.parse(localStorage.getItem(SETTINGS_KEY)!)).toEqual({ deepseekKey: "keep" });
+        expect(onRetryKeys).toHaveBeenCalledTimes(2);
+      } finally {
+        localStorage.removeItem(SETTINGS_KEY);
+      }
     },
   );
 
@@ -131,14 +187,15 @@ describe("SettingsAI behavior", () => {
     fireEvent.change(within(userRow).getByLabelText(en["settings.aiPromptName"]), {
       target: { value: "Renamed" },
     });
-    expect(onPromptsChange).toHaveBeenLastCalledWith([
-      prompts[0],
-      { ...prompts[1], name: "Renamed" },
-      prompts[2],
-    ]);
+    fireEvent.blur(within(userRow).getByLabelText(en["settings.aiPromptName"]));
+    expect(onPromptsChange).toHaveBeenLastCalledWith(
+      [prompts[0], { ...prompts[1], name: "Renamed" }, prompts[2]],
+      true,
+    );
     fireEvent.change(within(userRow).getByLabelText(en["settings.aiPromptText"]), {
       target: { value: "New instruction" },
     });
+    fireEvent.blur(within(userRow).getByLabelText(en["settings.aiPromptText"]));
     expect(onPromptsChange.mock.lastCall![0][1].prompt).toBe("New instruction");
     fireEvent.change(within(userRow).getByLabelText(en["settings.promptType"]), {
       target: { value: "image" },
@@ -163,13 +220,15 @@ describe("SettingsAI behavior", () => {
       id: i < 6 ? "builtin-" + i : "user-" + i,
       name: "Prompt " + i,
       prompt: "Text",
-      quickAccess: i < MAX_QUICK_ACCESS_PROMPTS,
+      quickAccess: i < MAX_QUICK_ACCESS_PROMPTS || i === 6,
       type: i === 6 ? "image" : "text",
     }));
     const onPromptsChange = vi.fn();
     const { container } = render(
       <SettingsAI {...baseProps} customAIPrompts={prompts} onPromptsChange={onPromptsChange} />,
     );
+    expect(container).toHaveTextContent("Quick · Text 5/5 · Image 1/5");
+    expect(within(container).getByText(en["settings.promptType"])).toBeInTheDocument();
     const checks = within(container).getAllByRole("checkbox");
     expect(checks[0]).not.toBeDisabled();
     expect(checks[5]).toBeDisabled();
@@ -178,6 +237,13 @@ describe("SettingsAI behavior", () => {
     expect(add).toBeDisabled();
     fireEvent.click(add);
     expect(onPromptsChange).not.toHaveBeenCalled();
+    fireEvent.change(within(container).getAllByLabelText(en["settings.promptType"])[0], {
+      target: { value: "text" },
+    });
+    expect(onPromptsChange.mock.lastCall![0][6]).toMatchObject({
+      type: "text",
+      quickAccess: false,
+    });
   });
 
   it("switches local presets and forwards manual endpoint/model edits", () => {
@@ -197,14 +263,35 @@ describe("SettingsAI behavior", () => {
     expect(onLocalEndpointChange).toHaveBeenLastCalledWith("http://127.0.0.1:1234");
     fireEvent.click(within(container).getByRole("radio", { name: en["settings.localCustom"] }));
     expect(onLocalEndpointChange).toHaveBeenLastCalledWith("");
-    fireEvent.change(within(container).getByLabelText(en["settings.localEndpoint"]), {
-      target: { value: "localhost:4321" },
-    });
-    expect(onLocalEndpointChange).toHaveBeenLastCalledWith("localhost:4321");
-    fireEvent.change(within(container).getByLabelText(en["settings.localModel"]), {
-      target: { value: "local-fixture" },
-    });
-    expect(onLocalModelChange).toHaveBeenLastCalledWith("local-fixture");
+    rerender(
+      <SettingsAI
+        {...baseProps}
+        aiProvider="local"
+        localEndpoint=""
+        onLocalEndpointChange={onLocalEndpointChange}
+        onLocalModelChange={onLocalModelChange}
+      />,
+    );
+    fireEvent.change(
+      within(container).getByLabelText(en["settings.localEndpoint"], { selector: "input,select" }),
+      {
+        target: { value: "localhost:4321" },
+      },
+    );
+    fireEvent.blur(
+      within(container).getByLabelText(en["settings.localEndpoint"], { selector: "input,select" }),
+    );
+    expect(onLocalEndpointChange).toHaveBeenLastCalledWith("localhost:4321", true);
+    fireEvent.change(
+      within(container).getByLabelText(en["settings.localModel"], { selector: "input,select" }),
+      {
+        target: { value: "local-fixture" },
+      },
+    );
+    fireEvent.blur(
+      within(container).getByLabelText(en["settings.localModel"], { selector: "input,select" }),
+    );
+    expect(onLocalModelChange).toHaveBeenLastCalledWith("local-fixture", true);
     rerender(<SettingsAI {...baseProps} aiProvider="local" localEndpoint="" />);
     expect(
       within(container).getByRole("button", { name: en["settings.localTestConnect"] }),
@@ -234,7 +321,9 @@ describe("SettingsAI behavior", () => {
       endpoint: "http://localhost:1234",
     });
     expect(onLocalModelChange).toHaveBeenCalledWith("detected-model");
-    expect(container.textContent).toContain(en["settings.localConnectedShort"]);
+    expect(within(container).getByRole("status")).toHaveTextContent(
+      en["settings.localConnectedShort"],
+    );
     await act(async () => {
       vi.advanceTimersByTime(3000);
     });
@@ -249,12 +338,15 @@ describe("SettingsAI behavior", () => {
       if (mode === "rejected") vi.mocked(invoke).mockRejectedValue("offline");
       else vi.mocked(invoke).mockResolvedValue({ ok: false });
       const { container } = render(<SettingsAI {...baseProps} aiProvider="local" />);
+      const status = within(container).getByRole("status");
+      const test = within(container).getByRole("button", { name: en["settings.localTestConnect"] });
+      expect(status).toBeEmptyDOMElement();
       await act(async () => {
-        fireEvent.click(
-          within(container).getByRole("button", { name: en["settings.localTestConnect"] }),
-        );
+        fireEvent.click(test);
       });
-      expect(container.textContent).toContain(en["settings.localFailed"]);
+      expect(status).toHaveTextContent(en["settings.localFailed"]);
+      expect(test).toHaveAttribute("aria-busy", "false");
+      expect(test.querySelector("svg")).toHaveAttribute("aria-hidden", "true");
     },
   );
 
@@ -286,6 +378,11 @@ describe("SettingsAI behavior", () => {
           within(container).getByRole("button", { name: en["settings.localTestConnect"] }),
         );
       });
+      if (stage === "test") {
+        expect(
+          within(container).getByRole("button", { name: en["settings.aiKeyTesting"] }),
+        ).toHaveAttribute("aria-busy", "true");
+      }
       unmount();
       await act(async () => {
         resolve(stage === "test" ? { ok: true, model: "first-model" } : ["first-model"]);
@@ -330,7 +427,7 @@ describe("SettingsAI behavior", () => {
       within(container)
         .getAllByRole("option")
         .map((option) => option.textContent),
-    ).toEqual(["new-model"]);
+    ).toEqual(["missing", "new-model"]);
   });
 
   it("lists Ollama models and syncs a stale selection after connection", async () => {
@@ -353,7 +450,7 @@ describe("SettingsAI behavior", () => {
       within(select)
         .getAllByRole("option")
         .map((option) => option.textContent),
-    ).toEqual(["model-a", "model-b"]);
+    ).toEqual(["stale", "model-a", "model-b"]);
     fireEvent.change(select, { target: { value: "model-b" } });
     expect(onLocalModelChange).toHaveBeenLastCalledWith("model-b");
     await act(async () => {

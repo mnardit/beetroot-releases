@@ -14,7 +14,21 @@ vi.mock("tauri-plugin-clipboard-api", () => ({
 }));
 
 vi.mock("../tauri", () => ({
-  pasteSelectedItem: () => mockPasteSelectedItem(),
+  pasteSelectedItem: (...args: unknown[]) => mockPasteSelectedItem(...args),
+  writePasteClipboard: async ({
+    text,
+    html,
+    image,
+  }: {
+    text?: string;
+    html?: string;
+    image?: string;
+  }) => {
+    if (image) await mockWriteImageBase64(image);
+    else if (html) await mockWriteHtmlAndText(html, text);
+    else await mockWriteText(text);
+    return 42;
+  },
   readImageBase64: (...args: unknown[]) => mockReadImageBase64(...args),
 }));
 
@@ -35,6 +49,42 @@ describe("pasteItem", () => {
     checkAndResetSuppress();
   });
 
+  it("stops at copy if the popup hid during the write", async () => {
+    let current = true;
+    mockWriteText.mockImplementationOnce(async () => {
+      current = false;
+    });
+    await pasteItem(textEntry, true, "plain", () => current);
+    expect(mockPasteSelectedItem).not.toHaveBeenCalled();
+  });
+
+  it("holds later job and explicit copies until native paste returns, skipping stale gestures", async () => {
+    let finish!: () => void;
+    mockPasteSelectedItem.mockImplementationOnce(
+      () =>
+        new Promise<void>((resolve) => {
+          finish = resolve;
+        }),
+    );
+    const paste = pasteItem(textEntry, true, "plain", () => true, 7);
+    await vi.waitFor(() =>
+      expect(mockPasteSelectedItem).toHaveBeenCalledWith({ generation: 7 }, 42),
+    );
+    const job = copyToClipboard({ ...textEntry, content: "AI answer" });
+    const copy = copyToClipboard(imageEntry);
+    let current = true;
+    const stale = pasteItem(textEntry, true, "plain", () => current, 7);
+    await Promise.resolve();
+    expect(mockWriteText).toHaveBeenCalledExactlyOnceWith("hello");
+    expect(mockWriteImageBase64).not.toHaveBeenCalled();
+    current = false;
+    finish();
+    await Promise.all([paste, job, copy, stale]);
+    expect(mockWriteText.mock.calls).toEqual([["hello"], ["AI answer"]]);
+    expect(mockWriteImageBase64).toHaveBeenCalledTimes(1);
+    expect(mockPasteSelectedItem).toHaveBeenCalledTimes(1);
+  });
+
   it("writes text to clipboard for text entries", async () => {
     await pasteItem(textEntry);
     expect(mockWriteText).toHaveBeenCalledWith("hello");
@@ -48,10 +98,19 @@ describe("pasteItem", () => {
     expect(mockWriteText).not.toHaveBeenCalled();
   });
 
-  it("calls pasteSelectedItem after writing to clipboard", async () => {
-    await pasteItem(textEntry);
-    expect(mockPasteSelectedItem).toHaveBeenCalledTimes(1);
+  it("leaves the clipboard alone if the popup closed while loading an image", async () => {
+    await pasteItem(imageEntry, true, "plain", () => false);
+    expect(mockWriteImageBase64).not.toHaveBeenCalled();
+    expect(mockPasteSelectedItem).not.toHaveBeenCalled();
   });
+
+  it.each([textEntry, imageEntry, { ...textEntry, html_content: "<b>hello</b>" }])(
+    "passes the native write sequence to paste for $content_type",
+    async (item) => {
+      await pasteItem(item, true, "original", undefined, 7);
+      expect(mockPasteSelectedItem).toHaveBeenCalledExactlyOnceWith({ generation: 7 }, 42);
+    },
+  );
 
   it("sets suppress flag before writing to clipboard", async () => {
     await pasteItem(textEntry);

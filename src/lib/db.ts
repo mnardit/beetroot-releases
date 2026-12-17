@@ -1,12 +1,9 @@
 import {
   dbGetAllItems,
   dbUpsertItem,
-  dbDeleteItem,
-  dbBatchDeleteItems,
   dbToggleStar,
   dbTouchItem,
   dbUpdateNote,
-  dbClearUnstarred,
   dbDeleteOlderThan,
   dbPruneOldItems,
 } from "./tauri";
@@ -38,17 +35,6 @@ export async function upsertItem(
   );
 }
 
-/** Delete a single clipboard item by ID. */
-export async function deleteItem(id: number): Promise<void> {
-  return timed(log, "deleteItem", () => dbDeleteItem(id), PERF_SLOW_THRESHOLD_MS);
-}
-
-/** Delete multiple clipboard items by IDs. */
-export async function batchDeleteItems(ids: number[]): Promise<void> {
-  if (ids.length === 0) return;
-  return timed(log, "batchDeleteItems", () => dbBatchDeleteItems(ids), PERF_SLOW_THRESHOLD_MS);
-}
-
 /** Set the starred state of a clipboard item. */
 export async function toggleStar(id: number, starred: boolean): Promise<void> {
   return timed(log, "toggleStar", () => dbToggleStar(id, starred), PERF_SLOW_THRESHOLD_MS);
@@ -62,11 +48,6 @@ export async function touchItem(id: number): Promise<void> {
 /** Update the note on a clipboard item. Empty string clears it. */
 export async function updateNote(id: number, note: string): Promise<void> {
   return timed(log, "updateNote", () => dbUpdateNote(id, note), PERF_SLOW_THRESHOLD_MS);
-}
-
-/** Delete all unstarred clipboard items. */
-export async function clearUnstarred(): Promise<void> {
-  return timed(log, "clearUnstarred", () => dbClearUnstarred(), PERF_SLOW_THRESHOLD_MS);
 }
 
 /** Delete unstarred items older than the given number of days. */

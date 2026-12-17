@@ -2,6 +2,7 @@ import { useState } from "react";
 import { act, fireEvent, render, renderHook, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { invoke } from "@tauri-apps/api/core";
+import { useDeleteHistory } from "../useDeleteHistory";
 import { useDatabase } from "../useDatabase";
 import { useClipboardActions } from "../useClipboardActions";
 import { useBatchOperations } from "../useBatchOperations";
@@ -37,10 +38,10 @@ const image = makeEntry(3, {
 const aiConfig: AIConfig = {
   provider: "local",
   hasKey: { openai: false, gemini: false, anthropic: false, deepseek: false },
-  openaiModel: "gpt-5.4-nano",
-  geminiModel: "gemini-2.5-flash-lite",
-  anthropicModel: "claude-haiku-4-5",
-  deepseekModel: "deepseek-chat",
+  openaiModel: "gpt-6-luna",
+  geminiModel: "gemini-3.5-flash-lite",
+  anthropicModel: "claude-haiku-5-5",
+  deepseekModel: "deepseek-flash",
   localEndpoint: "http://127.0.0.1:1234",
   localModel: "fixture",
 };
@@ -52,7 +53,14 @@ function setup(filtered: ClipboardEntry[] = [preview]) {
     const db = useDatabase(0, showError);
     const [previewItem, setPreviewItem] = useState<ClipboardEntry | null>(null);
     const [transformItem, setTransformItem] = useState<ClipboardEntry | null>(null);
+    const history = useDeleteHistory(
+      false,
+      db.bump,
+      (key) => key,
+      () => () => {},
+    );
     const deps = {
+      deleteClips: history.deleteClips,
       ...db,
       settings: defaultSettings({ pasteMode: "copy" }),
       previewItem,
@@ -67,6 +75,7 @@ function setup(filtered: ClipboardEntry[] = [preview]) {
     return {
       ...db,
       ...useClipboardActions(deps),
+      ...history,
       batch: useBatchOperations({ ...deps, filtered }),
       previewItem,
       transformItem,
@@ -86,46 +95,39 @@ describe("full-row consuming workflows", () => {
         if (!row) throw new Error("Row not found");
         return row;
       }
-      if (command === "read_image_base64") return "image-snapshot";
+      if (command === "db_undo_delete") return 1;
       return undefined;
     });
   });
 
   it.each(["single", "batch"])(
-    "%s delete/undo sends a complete row through the restore IPC",
+    "%s delete and undo leave image bytes and full rows in storage",
     async (mode) => {
-      const { result, showInfo } = setup();
-      if (mode === "batch") act(() => result.current.batch.handleToggleMultiSelect(1));
+      const { result } = setup([preview, image]);
+      const ids = mode === "single" ? [3] : [1, 3];
+      act(() => result.current.batch.setMultiSelected(new Set(ids)));
       await act(async () => {
-        if (mode === "single") await result.current.handleDelete(preview);
+        if (mode === "single") await result.current.deleteClips(ids);
         else await result.current.batch.handleBatchDelete();
       });
-      expect(invoke).toHaveBeenCalledWith("db_get_item", { id: 1 });
+      expect(invoke).toHaveBeenCalledWith("db_stage_delete", { ids, token: expect.any(String) });
+      const token = (
+        vi.mocked(invoke).mock.calls.find(([name]) => name === "db_stage_delete")![1] as {
+          token: string;
+        }
+      ).token;
       await act(async () => {
-        await showInfo.mock.calls[0][1].onClick();
+        result.current.undo();
       });
-      expect(invoke).toHaveBeenCalledWith("db_restore_item", {
-        entry: full,
-        imageBase64: undefined,
+      expect(invoke).toHaveBeenCalledWith("db_undo_delete", { token });
+      await act(async () => {
+        await result.current.finishSession();
       });
-      expect(invoke).not.toHaveBeenCalledWith("db_upsert_item", expect.anything());
+      expect(invoke).toHaveBeenCalledWith("db_commit_deletes", { tokens: [token] });
+      expect(invoke).not.toHaveBeenCalledWith("db_get_item", expect.anything());
+      expect(invoke).not.toHaveBeenCalledWith("read_image_base64", expect.anything());
     },
   );
-
-  it("image undo sends metadata and bytes together, not a separately saved path", async () => {
-    const { result, showInfo } = setup([image]);
-    await act(async () => {
-      await result.current.handleDelete(image);
-    });
-    await act(async () => {
-      await showInfo.mock.calls[0][1].onClick();
-    });
-    expect(invoke).toHaveBeenCalledWith("db_restore_item", {
-      entry: image,
-      imageBase64: "image-snapshot",
-    });
-    expect(invoke).not.toHaveBeenCalledWith("save_image", expect.anything());
-  });
 
   it("new image capture persists bytes and row in one IPC operation", async () => {
     const { result } = setup();
@@ -142,22 +144,7 @@ describe("full-row consuming workflows", () => {
     expect(invoke).not.toHaveBeenCalledWith("db_upsert_image_item", expect.anything());
   });
 
-  it.each(["single", "batch"])("%s delete aborts if a full row cannot be read", async (mode) => {
-    vi.mocked(invoke).mockRejectedValue(new Error("Row unavailable"));
-    const { result, showInfo, showError } = setup();
-    act(() => result.current.batch.handleToggleMultiSelect(1));
-    await act(async () => {
-      if (mode === "single") await result.current.handleDelete(preview);
-      else await result.current.batch.handleBatchDelete();
-    });
-    expect(invoke).not.toHaveBeenCalledWith("db_delete_item", expect.anything());
-    expect(invoke).not.toHaveBeenCalledWith("db_batch_delete_items", expect.anything());
-    expect(showInfo).not.toHaveBeenCalled();
-    expect(showError).toHaveBeenCalledWith("toast.loadFailed");
-    expect(result.current.batch.multiSelected.has(1)).toBe(true);
-  });
-
-  it("batch copy loads full text, keeps display order and reports skipped images", async () => {
+  it("batch copy loads full text, keeps display order and reports the skipped image", async () => {
     const { result, showInfo } = setup([
       preview,
       image,
@@ -170,29 +157,28 @@ describe("full-row consuming workflows", () => {
     expect(pasteItem).toHaveBeenCalledWith(
       expect.objectContaining({ content: full.content + "\n---\n" + second.content }),
       false,
+      "plain",
+      expect.any(Function),
+      0,
     );
-    expect(showInfo).toHaveBeenCalledWith("toast.pastedItemsSkipped");
+    expect(showInfo).toHaveBeenCalledWith("toast.copiedItemsSkipped");
     expect(result.current.batch.multiSelected.size).toBe(0);
   });
 
-  it.each(["delete", "copy"])(
-    "batch %s does not partially consume when a later row is missing",
-    async (operation) => {
-      const { result, showError, showInfo } = setup([preview, makeEntry(99)]);
-      act(() => [1, 99].forEach((id) => result.current.batch.handleToggleMultiSelect(id)));
-      await act(async () => {
-        if (operation === "delete") await result.current.batch.handleBatchDelete();
-        else await result.current.batch.handleBatchCopy("\n");
-      });
-      expect(invoke).toHaveBeenCalledWith("db_get_item", { id: 1 });
-      expect(invoke).toHaveBeenCalledWith("db_get_item", { id: 99 });
-      expect(invoke).not.toHaveBeenCalledWith("db_batch_delete_items", expect.anything());
-      expect(pasteItem).not.toHaveBeenCalled();
-      expect(showInfo).not.toHaveBeenCalled();
-      expect(showError).toHaveBeenCalledWith("toast.loadFailed");
-      expect([...result.current.batch.multiSelected]).toEqual([1, 99]);
-    },
-  );
+  it("batch copy does not partially consume when a later row is missing", async () => {
+    const { result, showError, showInfo } = setup([preview, makeEntry(99)]);
+    act(() => [1, 99].forEach((id) => result.current.batch.handleToggleMultiSelect(id)));
+    await act(async () => {
+      await result.current.batch.handleBatchCopy("\n");
+    });
+    expect(invoke).toHaveBeenCalledWith("db_get_item", { id: 1 });
+    expect(invoke).toHaveBeenCalledWith("db_get_item", { id: 99 });
+    expect(invoke).not.toHaveBeenCalledWith("db_stage_delete", expect.anything());
+    expect(pasteItem).not.toHaveBeenCalled();
+    expect(showInfo).not.toHaveBeenCalled();
+    expect(showError).toHaveBeenCalledWith("toast.loadFailed");
+    expect([...result.current.batch.multiSelected]).toEqual([1, 99]);
+  });
 
   it.each(["handleSelect", "handleCopyToClipboard"] as const)(
     "%s consumes full content and HTML",
@@ -201,7 +187,8 @@ describe("full-row consuming workflows", () => {
       await act(async () => {
         await result.current[action](preview);
       });
-      if (action === "handleSelect") expect(pasteItem).toHaveBeenCalledWith(full, false, "plain");
+      if (action === "handleSelect")
+        expect(pasteItem).toHaveBeenCalledWith(full, false, "plain", expect.any(Function), 0);
       else expect(copyToClipboard).toHaveBeenCalledWith(full, "plain");
     },
   );

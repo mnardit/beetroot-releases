@@ -6,10 +6,22 @@ export interface PasteResult {
   status: "pasted" | "copied";
 }
 
-/** Paste the selected item. A closed target returns "copied" without hiding
- *  the popup, so feedback remains visible. Later focus/modifier failures also copy only. */
-export function pasteSelectedItem(): Promise<PasteResult> {
-  return invoke<PasteResult>("paste_selected_item");
+type PasteTarget = { generation: number } | { requestId: number };
+
+export async function writePasteClipboard(
+  clip:
+    | { generation: number; text: string; html?: string }
+    | { generation: number; image: string }
+    | { requestId: number; sourceSequence: number; text: string },
+): Promise<number> {
+  const sequence = await invoke<number>("write_paste_clipboard", clip);
+  if (!sequence) throw new Error("Clipboard sequence unavailable");
+  return sequence;
+}
+
+/** Paste only the verified clipboard into the target of this gesture. */
+export function pasteSelectedItem(target: PasteTarget, sequence: number): Promise<PasteResult> {
+  return invoke<PasteResult>("paste_selected_item", { ...target, sequence });
 }
 
 /** Re-register the global shortcut with a new key combination */
@@ -18,8 +30,12 @@ export function changeHotkey(shortcutStr: string): Promise<void> {
 }
 
 /** Replace or clear a hotkey and return its actual predecessor for compensation. */
-export function replaceHotkey(action: "main" | "plain_text", shortcutStr: string): Promise<string> {
-  return invoke<string>("replace_hotkey", { action, shortcutStr });
+export function replaceHotkey(
+  action: "main" | "plain_text",
+  shortcutStr: string,
+  mode: "assign" | "restore" = "assign",
+): Promise<string> {
+  return invoke<string>("replace_hotkey", { action, shortcutStr, restore: mode === "restore" });
 }
 
 /** Register a plain text paste hotkey (handled in Rust, emits "plain-text-paste" event) */
@@ -54,6 +70,15 @@ export function checkCloudSync(path: string): Promise<string | null> {
   return invoke<string | null>("check_cloud_sync", { path });
 }
 
+/** Check the selected folder without creating files or changing the active profile. */
+export function isDataFolderEmpty(path: string): Promise<boolean> {
+  return invoke("is_data_folder_empty", { path });
+}
+
+export function validateMoveTarget(path: string): Promise<void> {
+  return invoke("validate_move_target", { path });
+}
+
 /** Copy data to a new directory and restart the app */
 export function changeDataPath(newPath: string): Promise<void> {
   return invoke("change_data_path", { newPath });
@@ -74,18 +99,32 @@ export function readImageBase64(path: string): Promise<string> {
   return invoke<string>("read_image_base64", { path });
 }
 
+export interface ImageThumbnail {
+  src: string;
+  width: number;
+  height: number;
+}
+
 /**
- * Read an image file as a downscaled thumbnail (PNG, base64 data URL).
+ * Read a downscaled PNG data URL and the original image dimensions.
  * `maxDim` is the bounding-box dimension in pixels; aspect ratio is preserved.
  * For full-size preview use `readImageBase64`.
  */
-export function readImageThumbnail(path: string, maxDim: number): Promise<string> {
-  return invoke<string>("read_image_thumbnail", { path, maxDim });
+export function readImageThumbnail(
+  path: string,
+  maxDim: number,
+  maxHeight?: number,
+): Promise<ImageThumbnail> {
+  return invoke<ImageThumbnail>("read_image_thumbnail", { path, maxDim, maxHeight });
 }
 
-/** Read an arbitrary image file from disk as base64 (for Explorer clipboard copies) */
-export function readClipboardImageFile(path: string): Promise<string> {
-  return invoke<string>("read_clipboard_image_file", { path });
+/** Read the original bytes and detected image type for an Explorer clipboard copy. */
+export function readClipboardImageFile(path: string): Promise<{ base64: string; mime: string }> {
+  return invoke("read_clipboard_image_file", { path });
+}
+
+export function openImageExternal(id: number): Promise<void> {
+  return invoke("open_image_external", { id });
 }
 
 /** Open Explorer with the image file selected */
@@ -197,14 +236,20 @@ export function dbUpsertItem(
   });
 }
 
-/** Delete a clipboard item by ID */
-export function dbDeleteItem(id: number): Promise<void> {
-  return invoke("db_delete_item", { id });
+export function dbStageDelete(
+  ids: number[],
+  token: string,
+  confirmedTagged?: number[],
+): Promise<void> {
+  return invoke("db_stage_delete", { ids, token, confirmedTagged });
 }
 
-/** Delete multiple clipboard items by IDs */
-export function dbBatchDeleteItems(ids: number[]): Promise<void> {
-  return invoke("db_batch_delete_items", { ids });
+export function dbUndoDelete(token: string): Promise<number> {
+  return invoke("db_undo_delete", { token });
+}
+
+export function dbCommitDeletes(tokens: string[]): Promise<void> {
+  return invoke("db_commit_deletes", { tokens });
 }
 
 /** Toggle star state of a clipboard item */
@@ -222,9 +267,9 @@ export function dbUpdateNote(id: number, note: string): Promise<void> {
   return invoke("db_update_note", { id, note });
 }
 
-/** Delete all unstarred clipboard items */
-export function dbClearUnstarred(): Promise<void> {
-  return invoke("db_clear_unstarred");
+/** Finalise pending deletes and clear the confirmed selection. */
+export function dbClearHistory(includeProtected: boolean, throughId: number): Promise<void> {
+  return invoke("db_clear_history", { includeProtected, throughId });
 }
 
 /** Delete unstarred items older than N days, return count deleted */
@@ -239,10 +284,15 @@ export function dbPruneOldItems(maxItems: number): Promise<void> {
 
 /** Database statistics */
 export interface DbStats {
+  through_id: number;
+  /** Distinct starred or tagged clips. */
+  protected_items: number;
   total_items: number;
   text_items: number;
   image_items: number;
   starred_items: number;
+  /** Clips with at least one tag. */
+  tagged_items: number;
   db_size_bytes: number;
   images_dir_size_bytes: number;
 }
@@ -254,20 +304,23 @@ export function dbGetStats(): Promise<DbStats> {
 
 // --- Search command (backed by Rust 5-phase search engine) ---
 
-export interface SearchRequest {
+interface SearchRequest {
   query: string;
   search_mode: string;
   type_filter: string;
   app_filter: string | null;
+  tag_filter: string | null;
   limit: number;
 }
 
-export interface FieldMatch {
+interface FieldMatch {
   field: string;
   indices: [number, number][];
+  excerpt?: { text: string; before: string; after: string };
 }
 
-export interface SearchResultItem extends ClipboardEntry {
+interface SearchResultItem extends ClipboardEntry {
+  mask_context?: string;
   matches: FieldMatch[];
 }
 
@@ -285,10 +338,80 @@ export interface SearchResponse {
   filter_counts: FilterCounts;
   app_counts: Record<string, number>;
   app_last_used: Record<string, string>;
+  tag_counts: Record<string, number>;
   regex_error: boolean;
 }
 
+// --- Tags ---
+
+export interface TagInfo {
+  name: string;
+  /** Number of clips with this tag. */
+  count: number;
+  /** Index into the 8 tag colours (`--tag-0`..`--tag-7`); null until the user picks one. */
+  color?: number | null;
+}
+
+/** All tags, sorted by name. */
+export function dbListTags(): Promise<TagInfo[]> {
+  return invoke<TagInfo[]>("db_list_tags");
+}
+
+/** Add and remove tags on clips. Names in `add` that do not exist yet create tags. */
+export function dbSetClipTags(ids: number[], add: string[], remove: string[]): Promise<void> {
+  return invoke("db_set_clip_tags", { ids, add, remove });
+}
+
+/** Create a tag that no clip has yet. An existing tag stays as it is. */
+export function dbCreateTag(name: string): Promise<void> {
+  return dbSetClipTags([], [name], []);
+}
+
+/** Merge `source` into `target`: its clips get `target`, then `source` is deleted. */
+export function dbMergeTags(source: string, target: string): Promise<void> {
+  return invoke("db_merge_tags", { source, target });
+}
+
+/** Set a tag's colour (0..7), or clear it with null. */
+export function dbSetTagColor(name: string, color: number | null): Promise<void> {
+  return invoke("db_set_tag_color", { name, color });
+}
+
+export function dbRenameTag(old: string, newName: string): Promise<void> {
+  return invoke("db_rename_tag", { old, new: newName });
+}
+
+/** Returns the current clip count if deletion needs confirmation. */
+export function dbDeleteTag(name: string, confirmedCount: number): Promise<number | null> {
+  return invoke("db_delete_tag", { name, confirmedCount });
+}
+
 // --- Window management ---
+
+/** The window size the user chose earlier (logical pixels): the next show uses it. */
+export function setPreferredWindowSize(width: number, height: number): Promise<void> {
+  return invoke("set_preferred_window_size", { width, height });
+}
+
+export function confirmNoFocus(generation: number, autoPaste: boolean): Promise<void> {
+  return invoke("confirm_no_focus", { generation, autoPaste });
+}
+
+/** The top view whose extra navigation keys the no-focus hook may take. */
+export function setNoFocusView(
+  view:
+    | "list"
+    | "image"
+    | "image-viewer"
+    | "none"
+    | "undo"
+    | "no-undo"
+    | "block-search"
+    | "allow-search",
+  generation?: number,
+): Promise<void> {
+  return invoke("set_no_focus_view", generation === undefined ? { view } : { view, generation });
+}
 
 /** Activate the Beetroot window (remove no-focus mode, bring to foreground) */
 export function activateWindow(): Promise<void> {
@@ -300,6 +423,51 @@ export function hideWindow(): Promise<void> {
   return invoke("hide_window");
 }
 
+// The standalone overlay has no app stylesheet. Send only the tokens it uses,
+// resolved against the current theme and font settings on each copy.
+const OVERLAY_TOKENS = [
+  "--pill-surface",
+  "--pill-border",
+  "--pill-ink",
+  "--pill-check",
+  "--shadow-md",
+  "--pill-h",
+  "--pill-max-w",
+  "--radius-pill",
+  "--hairline-w",
+  "--icon-sm",
+  "--sp-4",
+  "--sp-6",
+  "--sp-8",
+  "--sp-12",
+  "--font-ui-system",
+  "--text-label-strong-size",
+  "--text-label-strong-line-height",
+  "--text-label-strong-weight",
+];
+
+// Measure the visible pill for cursor placement. Use the same system stack
+// in both windows since the standalone page doesn't load the app's webfonts.
+function measureCopyPill(label: string): [number, number] {
+  const pill = document.createElement("span");
+  pill.textContent = label;
+  pill.style.cssText = `
+    position: fixed; visibility: hidden; white-space: nowrap; box-sizing: border-box;
+    width: max-content; max-width: var(--pill-max-w); min-height: var(--pill-h);
+    padding-inline: calc(var(--sp-8) + var(--icon-sm) + var(--sp-6)) var(--sp-12);
+    border: var(--hairline-w) solid transparent;
+    font: var(--text-label-strong-weight) var(--text-label-strong-size) /
+      var(--text-label-strong-line-height) var(--font-ui-system);
+  `;
+  document.body.append(pill);
+  const { width, height } = pill.getBoundingClientRect();
+  pill.remove();
+  if (!Number.isFinite(width) || !Number.isFinite(height) || width <= 0 || height <= 0) {
+    return [204, 28];
+  }
+  return [width, height];
+}
+
 /** Show a brief "Copied" overlay */
 export function showCopyOverlay(
   label: string,
@@ -307,15 +475,15 @@ export function showCopyOverlay(
   durationMs: number,
   animation: string,
 ): Promise<void> {
-  const style = getComputedStyle(document.documentElement);
-  const bg = style.getPropertyValue("--bg-panel").trim() || "#141416";
-  const fg = style.getPropertyValue("--text-primary").trim() || "#fff";
-  const accent = style.getPropertyValue("--accent-main").trim() || "#4ADE80";
+  const root = document.documentElement;
+  const style = getComputedStyle(root);
+  const tokens = Object.fromEntries(
+    OVERLAY_TOKENS.map((name) => [name, style.getPropertyValue(name).trim()]),
+  );
   return invoke("show_copy_overlay", {
     label,
-    bg,
-    fg,
-    accent,
+    tokens: { ...tokens, lang: root.lang, dir: root.dir },
+    pillSize: measureCopyPill(label),
     position,
     durationMs,
     animation,
@@ -325,14 +493,6 @@ export function showCopyOverlay(
 /** Fetch a single clipboard item with full content (for paste/preview/transform) */
 export function dbGetItem(id: number): Promise<ClipboardEntry> {
   return invoke<ClipboardEntry>("db_get_item", { id });
-}
-
-/** Restore an undo snapshot without changing a concurrently re-added row. */
-export function dbRestoreItem(
-  entry: ClipboardEntry,
-  imageBase64?: string,
-): Promise<ClipboardEntry> {
-  return invoke<ClipboardEntry>("db_restore_item", { entry, imageBase64 });
 }
 
 /** Save image bytes and insert the row under the same backend lock as cleanup. */
@@ -355,6 +515,15 @@ export function searchItems(request: SearchRequest): Promise<SearchResponse> {
   return invoke<SearchResponse>("search_items", { request });
 }
 
+export interface SearchKeys {
+  dead: Record<string, string>;
+  pairs: Record<string, Record<string, string>>;
+}
+
+export function getSearchKeys(): Promise<SearchKeys> {
+  return invoke("get_search_keys");
+}
+
 /** Get display characters for all key codes on the current keyboard layout */
 export function getKeyLabels(): Promise<Record<string, string>> {
   return invoke<Record<string, string>>("get_key_labels");
@@ -370,12 +539,28 @@ export function getOsBuild(): Promise<number> {
   return invoke<number>("get_os_build");
 }
 
+interface WrapperSource {
+  display_name: string;
+  exe_file: string;
+  icon_base64: string | null;
+  exe_path: string;
+}
+
+export function cacheWrapperSource(source: WrapperSource): Promise<void> {
+  return invoke("cache_wrapper_source", { source });
+}
+
 /** Get the source application that owns the current clipboard content */
 export function getClipboardSource(): Promise<{
+  has_owner: boolean;
   app: string;
   title: string;
+  /** Clip source key: program file name, or a display name for apps inside a runtime. */
   exe_name: string;
   exe_path: string;
+  /** Program file name used for exclusion, after resolving shared browser and UWP hosts. */
+  exe_file: string;
+  wrapper: WrapperSource | null;
 }> {
   return invoke("get_clipboard_source");
 }
@@ -401,6 +586,13 @@ export function getAllAppIcons(): Promise<
   }[]
 > {
   return invoke("get_all_app_icons");
+}
+
+/** Clip sources from history and the icon cache with their program file names (no icons). */
+export function getKnownApps(): Promise<
+  { source_app: string; exe_file: string; display_name: string | null }[]
+> {
+  return invoke("get_known_apps");
 }
 
 /** Test connection to a local OpenAI-compatible endpoint (proxied via Rust to bypass mixed-content) */

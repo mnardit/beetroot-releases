@@ -33,16 +33,12 @@ pub fn is_store_build() -> bool {
 
 /// Show a brief "Copied" overlay with a localized label.
 /// Must run on main thread because WebviewWindowBuilder::build() requires it.
-// TODO: refactor to OverlayConfig struct (8 args > 7 threshold).
-// IPC contract is per-arg, but internal calls can adopt a struct.
-#[allow(clippy::too_many_arguments)]
 #[tauri::command]
 pub async fn show_copy_overlay(
     app: tauri::AppHandle,
     label: String,
-    bg: String,
-    fg: String,
-    accent: String,
+    tokens: std::collections::HashMap<String, String>,
+    pill_size: (f64, f64),
     position: String,
     duration_ms: u64,
     animation: String,
@@ -52,9 +48,8 @@ pub async fn show_copy_overlay(
         crate::window::show_copy_overlay(
             &app2,
             &label,
-            &bg,
-            &fg,
-            &accent,
+            &tokens,
+            pill_size,
             &position,
             duration_ms,
             &animation,
@@ -64,7 +59,19 @@ pub async fn show_copy_overlay(
 
 /// Hide the window and clear no-focus state.
 #[tauri::command]
-pub fn hide_window(app: tauri::AppHandle) -> Result<(), AppError> {
+pub fn hide_window(app: tauri::AppHandle, generation: Option<u64>) -> Result<(), AppError> {
+    use std::sync::atomic::Ordering;
+    // A delayed Escape fallback must not hide a reopened or activated popup.
+    if generation.is_some_and(|expected| {
+        expected != crate::NOFOCUS_GENERATION.load(Ordering::SeqCst)
+            || !crate::NO_FOCUS_ACTIVE.load(Ordering::SeqCst)
+    }) {
+        return Ok(());
+    }
+    // A late blur timer must not advance the generation again during paste.
+    if !crate::WINDOW_VISIBLE.load(Ordering::SeqCst) {
+        return Ok(());
+    }
     if let Some(win) = app.get_webview_window("main") {
         crate::window::hide_and_clear_state(&win);
     }
@@ -158,8 +165,12 @@ fn apply_window_mode(
     set_topmost: impl FnOnce(bool),
 ) {
     // Activation reads this state to distinguish explicit pinning from temporary TOPMOST.
-    *current.0.lock() = mode;
     let pinned = mode == WindowMode::Pinned;
+    {
+        let mut current = current.0.lock();
+        *current = mode;
+        crate::WINDOW_PINNED.store(pinned, std::sync::atomic::Ordering::SeqCst);
+    }
     if pinned {
         activate();
     }
@@ -238,4 +249,17 @@ mod mode_transition_tests {
 #[tauri::command]
 pub fn is_isolated_build() -> bool {
     crate::build_profile::isolated()
+}
+
+/// The size the user chose in an earlier session (logical pixels), saved by the frontend.
+/// Used on the next show; invalid values are ignored.
+#[tauri::command]
+pub fn set_preferred_window_size(
+    width: f64,
+    height: f64,
+    preferred: tauri::State<'_, crate::PreferredWindowSize>,
+) {
+    if width.is_finite() && height.is_finite() && width > 0.0 && height > 0.0 {
+        *preferred.0.lock() = Some((width, height));
+    }
 }

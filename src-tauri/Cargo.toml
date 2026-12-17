@@ -1,6 +1,6 @@
 [package]
 name = "beetroot"
-version = "1.6.7"
+version = "1.6.8-dev"
 edition = "2021"
 license = "Apache-2.0"
 
@@ -19,7 +19,6 @@ tauri = { version = "2.10", features = ["tray-icon", "image-png"] }
 tauri-plugin-clipboard = "2.1"
 keyboard-types = "0.7"
 tauri-plugin-autostart = "2.5"
-tauri-plugin-positioner = { version = "2.3", features = ["tray-icon"] }
 tauri-plugin-dialog = "2.6"
 tauri-plugin-updater = "2"
 tauri-plugin-process = "2"
@@ -43,8 +42,11 @@ windows = { version = "0.58", features = [
     "Storage_Streams",
     "Win32_System_Com",
     "Win32_System_DataExchange",
+    "Win32_System_Memory",
     "Win32_Foundation",
     "Win32_System_Threading",
+    "Win32_UI_Accessibility",
+    "Win32_UI_Input_Ime",
     "Win32_UI_Input_KeyboardAndMouse",
     "Win32_UI_WindowsAndMessaging",
     "Win32_UI_Shell",

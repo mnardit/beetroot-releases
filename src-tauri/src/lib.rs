@@ -28,6 +28,7 @@ pub mod startup_task;
 mod tray;
 pub mod validation;
 mod window;
+pub mod window_size;
 
 pub struct DataDir(pub PathBuf);
 
@@ -53,6 +54,10 @@ pub enum WindowMode {
 
 pub struct CurrentWindowMode(pub parking_lot::Mutex<WindowMode>);
 
+/// Mirror the configured mode for the low-level hook. Native TOPMOST is also
+/// used temporarily when showing an unpinned window.
+pub(crate) static WINDOW_PINNED: AtomicBool = AtomicBool::new(false);
+
 /// Window position on the monitor, set by the frontend via `set_window_position` IPC.
 #[derive(Clone, Debug, PartialEq)]
 pub enum WindowPosition {
@@ -64,6 +69,10 @@ pub enum WindowPosition {
 }
 
 pub struct CurrentWindowPosition(pub parking_lot::Mutex<WindowPosition>);
+
+/// The window size the user chose by resizing (logical pixels), or None for the default.
+/// The show path fits it to the destination monitor; that fit never replaces it.
+pub struct PreferredWindowSize(pub parking_lot::Mutex<Option<(f64, f64)>>);
 
 /// Original application and any transient classic Edit used for paste safety.
 pub(crate) struct PreviousForegroundWindow(pub parking_lot::Mutex<window::PasteTarget>);
@@ -161,21 +170,29 @@ fn configure_pragmas(conn: &rusqlite::Connection) -> rusqlite::Result<()> {
     Ok(())
 }
 
+/// Return the configured connection and whether it was restored by recovery.
 fn prepare_database(
     conn: rusqlite::Connection,
     db_path: &std::path::Path,
     force_recovery: bool,
-) -> Result<rusqlite::Connection, error::AppError> {
+) -> Result<(rusqlite::Connection, bool), error::AppError> {
     let needs_recovery = if force_recovery {
         true
     } else {
-        let check = configure_pragmas(&conn).and_then(|()| {
+        // A nonempty SQLite file can still be uninitialized. Quarantine it before
+        // WAL setup or migrations can turn it into a plausible empty profile.
+        let has_images = db_path.with_file_name("images").try_exists()?;
+        let check = (|| {
+            if has_images && !backup::has_clipboard_table(&conn)? {
+                return Ok(false);
+            }
+            configure_pragmas(&conn)?;
             if backup::is_first_launch_of_version(db_path) {
                 backup::full_integrity_check(&conn)
             } else {
                 backup::integrity_ok(&conn)
             }
-        });
+        })();
         match check {
             Ok(healthy) => !healthy,
             Err(rusqlite::Error::SqliteFailure(e, _))
@@ -192,12 +209,58 @@ fn prepare_database(
         let recovered = rusqlite::Connection::open(db_path)?;
         configure_pragmas(&recovered)?;
         backup::clear_force_recovery(db_path);
-        Ok(recovered)
+        Ok((recovered, true))
     } else {
         let _ = conn.execute_batch("PRAGMA wal_checkpoint(PASSIVE)");
-        backup::backup_rotate(db_path, &conn);
-        Ok(conn)
+        Ok((conn, false))
     }
+}
+
+// A 1.6.7 database has no pending_delete column. An already migrated
+// database can still lack a version snapshot after a crash or a Move.
+fn has_pending_deletes(conn: &rusqlite::Connection) -> rusqlite::Result<bool> {
+    let supported: bool = conn.query_row(
+        "SELECT EXISTS(SELECT 1 FROM pragma_table_info('clipboard_items') WHERE name = 'pending_delete')",
+        [],
+        |row| row.get(0),
+    )?;
+    if !supported {
+        return Ok(false);
+    }
+    conn.query_row(
+        "SELECT EXISTS(SELECT 1 FROM clipboard_items WHERE pending_delete IS NOT NULL)",
+        [],
+        |row| row.get(0),
+    )
+}
+
+fn startup_backup(
+    conn: &rusqlite::Connection,
+    db_path: &std::path::Path,
+    recovered: bool,
+    finalised: bool,
+) {
+    if !finalised {
+        warn!("skipping startup backup, pending deletes will be retried at next startup");
+        return;
+    }
+    // Preserve the recovery source until the restored profile has been used.
+    if !recovered {
+        backup::backup_rotate(db_path, conn);
+    }
+}
+
+// A background app.restart() waits for RunEvent::Exit. Only one of the
+// profile command and Exit may own shutdown or Exit could wait on its lock.
+fn begin_db_shutdown(app: &tauri::AppHandle) -> bool {
+    static STARTED: AtomicBool = AtomicBool::new(false);
+    if STARTED.swap(true, std::sync::atomic::Ordering::SeqCst) {
+        return false;
+    }
+    if let Some(manager) = app.try_state::<jobs::JobManager>() {
+        manager.stop();
+    }
+    true
 }
 
 /// Returns the default data directory for the app.
@@ -310,6 +373,15 @@ pub fn run() {
     }
 
     let mut builder = tauri::Builder::default()
+        .on_page_load(|webview, payload| {
+            if webview.label() == "main"
+                && matches!(payload.event(), tauri::webview::PageLoadEvent::Started)
+            {
+                // Revoke the old document immediately. The hotkey timer dismisses
+                // a no-focus popup whose session has ended.
+                keyboard_hook::end_session();
+            }
+        })
         .manage(commands::PlainTextShortcut(parking_lot::Mutex::new(
             String::new(),
         )))
@@ -319,6 +391,7 @@ pub fn run() {
         .manage(CurrentWindowPosition(parking_lot::Mutex::new(
             WindowPosition::Center,
         )))
+        .manage(PreferredWindowSize(parking_lot::Mutex::new(None)))
         .manage(PreviousForegroundWindow(parking_lot::Mutex::new(
             window::PasteTarget::default(),
         )))
@@ -334,7 +407,6 @@ pub fn run() {
         }))
         .plugin(tauri_plugin_clipboard::init())
         .plugin(tauri_plugin_notification::init())
-        .plugin(tauri_plugin_positioner::init())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_process::init())
         .plugin(tauri_plugin_opener::init());
@@ -352,17 +424,22 @@ pub fn run() {
 
     builder.setup(|app| {
             // Plugins initialize first: a second instance must exit before touching the profile.
+            commands::clean_viewer_copies(&commands::viewer_dir());
             let data_dir = resolve_data_dir();
             info!(path = %data_dir.display(), "resolved data directory");
             let db_path = data_dir.join("clipboard.db");
 
             // A damaged header may prevent opening the DB, so check the marker first.
             let force_recovery = backup::check_force_recovery(&db_path);
+            let missing = commands::keep_images_if_database_is_missing(&data_dir)
+                .unwrap_or_else(|e| fatal(&format!("Cannot check database and images: {e}")));
             let conn = open_db_with_retry(&db_path, "startup");
-            let mut conn = prepare_database(conn, &db_path, force_recovery)
+            let (mut conn, recovered) = prepare_database(conn, &db_path, force_recovery || missing)
                 .unwrap_or_else(|e| fatal(&format!("Database startup failed: {e}")));
 
-            backup::backup_before_migration(&db_path, &conn);
+            if backup::is_first_launch_of_version(&db_path) {
+                backup::backup_before_migration(&db_path, &conn);
+            }
             if let Err(e) = migrations::run_migrations(&mut conn) {
                 fatal(&format!("Database migrations failed: {e}"));
             }
@@ -370,8 +447,9 @@ pub fn run() {
             #[cfg(target_os = "windows")]
             seed_own_app_icon(&conn);
 
-            commands::cleanup_broken_image_records(&conn);
-            commands::reconcile_orphaned_images(&conn, &data_dir);
+            // Finish pending deletes through the image-safe path, then back up.
+            let finalised = commands::reconcile_images_at_startup(&mut conn, &data_dir);
+            startup_backup(&conn, &db_path, recovered, finalised);
             app.manage(DataDir(data_dir));
             app.manage(DbPool(parking_lot::Mutex::new(conn)));
 
@@ -420,10 +498,21 @@ pub fn run() {
             // Keep app running when window is closed
             if let Some(main_window) = app.get_webview_window("main") {
                 let close_window = main_window.clone();
-                main_window.on_window_event(move |event| {
-                    if let tauri::WindowEvent::CloseRequested { api, .. } = event {
+                main_window.on_window_event(move |event| match event {
+                    tauri::WindowEvent::Destroyed => {
+                        use std::sync::atomic::Ordering;
+                        WINDOW_VISIBLE.store(false, Ordering::SeqCst);
+                        NO_FOCUS_ACTIVE.store(false, Ordering::SeqCst);
+                        keyboard_hook::end_session();
+                        #[cfg(target_os = "windows")]
+                        window::unlock_foreground();
+                    }
+                    tauri::WindowEvent::CloseRequested { api, .. } => {
                         window::close_to_tray(|| api.prevent_close(), || window::hide_and_clear_state(&close_window));
                     }
+                    tauri::WindowEvent::Resized(size) => window::note_resize(&close_window, *size),
+                    tauri::WindowEvent::ScaleFactorChanged { .. } => window::note_programmatic_resize(),
+                    _ => {}
                 });
             } else {
                 warn!("main window not found during setup");
@@ -432,27 +521,34 @@ pub fn run() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            commands::write_paste_clipboard,
             commands::paste_selected_item,
             commands::change_hotkey,
             commands::replace_hotkey,
             commands::register_plain_text_hotkey,
             commands::unregister_plain_text_hotkey,
             commands::retry_no_focus_navigation,
+            commands::set_no_focus_view,
+            commands::confirm_no_focus,
             commands::delete_image,
             commands::read_clipboard_image_file,
             commands::read_image_base64,
             commands::read_image_thumbnail,
+            commands::open_image_external,
             commands::show_in_explorer,
             commands::pick_folder,
             commands::get_data_path,
             commands::check_data_path_drive,
             commands::check_cloud_sync,
+            commands::validate_move_target,
             commands::change_data_path,
+            commands::is_data_folder_empty,
             commands::switch_data_path,
             commands::ocr_image,
             commands::get_clipboard_formats,
             commands::get_clipboard_sequence,
             commands::get_key_labels,
+            commands::get_search_keys,
             commands::set_window_mode,
             commands::set_window_position,
             commands::check_recovery_notice,
@@ -460,6 +556,7 @@ pub fn run() {
             // Window management
             commands::activate_window,
             commands::hide_window,
+            commands::set_preferred_window_size,
             commands::show_copy_overlay,
             commands::is_store_build,
             commands::is_isolated_build,
@@ -473,22 +570,30 @@ pub fn run() {
             commands::search_items,
             // Database commands
             commands::db_get_item,
-            commands::db_restore_item,
             commands::db_save_image_item,
             commands::db_get_all_items,
             commands::db_upsert_item,
-            commands::db_delete_item,
-            commands::db_batch_delete_items,
+            commands::db_stage_delete,
+            commands::db_undo_delete,
+            commands::db_commit_deletes,
             commands::db_toggle_star,
             commands::db_touch_item,
             commands::db_update_note,
-            commands::db_clear_unstarred,
+            commands::db_clear_history,
             commands::db_delete_older_than,
             commands::db_prune_old_items,
             commands::db_get_stats,
+            commands::db_list_tags,
+            commands::db_set_clip_tags,
+            commands::db_rename_tag,
+            commands::db_merge_tags,
+            commands::db_set_tag_color,
+            commands::db_delete_tag,
             commands::get_clipboard_source,
+            commands::cache_wrapper_source,
             commands::get_app_icon,
             commands::get_all_app_icons,
+            commands::get_known_apps,
             commands::test_local_endpoint,
             commands::list_local_models,
             commands::submit_job,
@@ -508,12 +613,16 @@ pub fn run() {
             }
             tauri::RunEvent::Exit => {
                 keyboard_hook::shutdown();
-                if let Some(m) = app_handle.try_state::<jobs::JobManager>() {
-                    m.stop();
+                if !begin_db_shutdown(app_handle) {
+                    return;
                 }
                 if let Some(pool) = app_handle.try_state::<DbPool>() {
                     {
-                        let conn = pool.0.lock();
+                        let mut conn = pool.0.lock();
+                        let images = app_handle.state::<DataDir>().0.join("images");
+                        if let Err(e) = commands::commit_deletes_core(&mut conn, &images, None) {
+                            error!(error = %e, "shutdown could not finalise pending deletes");
+                        }
                         if let Err(e) =
                             conn.execute_batch("PRAGMA wal_checkpoint(TRUNCATE)")
                         {
@@ -531,6 +640,146 @@ mod startup_recovery_tests {
     use super::*;
 
     #[test]
+    fn startup_rotation_excludes_crashed_deletes_and_preserves_pre_migration_snapshot() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("clipboard.db");
+        let mut conn = rusqlite::Connection::open(&path).unwrap();
+        migrations::run_migrations(&mut conn).unwrap();
+        conn.execute_batch(
+            "DROP TRIGGER clip_tags_on_clip_delete;
+             DROP TABLE clip_tags;
+             DROP TABLE tags;
+             DROP TABLE app_executables;
+             ALTER TABLE clipboard_items DROP COLUMN pending_delete;
+             DELETE FROM _migrations WHERE version > 13;
+             INSERT INTO clipboard_items (content, content_hash) VALUES ('keep', 'live');",
+        )
+        .unwrap();
+        assert!(!has_pending_deletes(&conn).unwrap());
+        backup::backup_before_migration(&path, &conn);
+        migrations::run_migrations(&mut conn).unwrap();
+        conn.execute_batch(
+            "INSERT INTO clipboard_items (content, content_hash, pending_delete)
+             VALUES ('sensitive', 'pending', 'crash');",
+        )
+        .unwrap();
+        drop(conn);
+
+        let (mut conn, recovered) =
+            prepare_database(rusqlite::Connection::open(&path).unwrap(), &path, false).unwrap();
+        migrations::run_migrations(&mut conn).unwrap();
+        let finalised = commands::reconcile_images_at_startup(&mut conn, dir.path());
+        startup_backup(&conn, &path, recovered, finalised);
+        let mut versions = Vec::new();
+        for entry in fs::read_dir(dir.path()).unwrap() {
+            let entry = entry.unwrap();
+            let file = entry.path();
+            if file.extension().is_some_and(|ext| ext == "backup") {
+                let db = rusqlite::Connection::open(&file).unwrap();
+                let clips: String = db
+                    .query_row(
+                        "SELECT group_concat(content) FROM clipboard_items",
+                        [],
+                        |r| r.get(0),
+                    )
+                    .unwrap();
+                assert_eq!(clips, "keep");
+                let version: i64 = db
+                    .query_row("SELECT max(version) FROM _migrations", [], |r| r.get(0))
+                    .unwrap();
+                let name = entry.file_name();
+                assert_eq!(name.to_string_lossy().contains(".pre-v"), version == 13);
+                versions.push(version);
+            }
+        }
+        versions.sort_unstable();
+        assert_eq!(versions, [13, 18]);
+    }
+
+    #[test]
+    fn startup_skips_rotation_on_failed_or_all_pending_deletes() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("clipboard.db");
+        let mut conn = rusqlite::Connection::open(&path).unwrap();
+        migrations::run_migrations(&mut conn).unwrap();
+        conn.execute_batch(
+            "INSERT INTO clipboard_items (content, content_hash, pending_delete)
+             VALUES ('sensitive', 'pending', 'crash');
+             CREATE TRIGGER busy BEFORE DELETE ON clipboard_items
+             BEGIN SELECT RAISE(ABORT, 'busy'); END;",
+        )
+        .unwrap();
+        assert!(has_pending_deletes(&conn).unwrap());
+        let previous = path.with_extension("db.backup");
+        fs::write(&previous, b"previous").unwrap();
+        let (mut conn, recovered) = prepare_database(conn, &path, false).unwrap();
+        let finalised = commands::reconcile_images_at_startup(&mut conn, dir.path());
+        assert!(!finalised);
+        conn.execute_batch("DROP TRIGGER busy").unwrap();
+        startup_backup(&conn, &path, recovered, finalised);
+        assert!(has_pending_deletes(&conn).unwrap());
+        assert_eq!(fs::read(&previous).unwrap(), b"previous");
+        let finalised = commands::reconcile_images_at_startup(&mut conn, dir.path());
+        startup_backup(&conn, &path, recovered, finalised);
+        assert_eq!(fs::read(&previous).unwrap(), b"previous");
+        assert!(!has_pending_deletes(&conn).unwrap());
+    }
+
+    #[test]
+    fn empty_profiles_restore_a_real_backup_and_keep_images_across_restarts() {
+        for state in ["missing", "zero", "uninitialized", "marker failure"] {
+            let dir = tempfile::tempdir().unwrap();
+            let root = dir.path();
+            let path = root.join("clipboard.db");
+            fs::create_dir(root.join("images")).unwrap();
+            let png = root.join("images/0123456789abcdef.png");
+            fs::File::create(&png)
+                .unwrap()
+                .set_modified(std::time::SystemTime::UNIX_EPOCH)
+                .unwrap();
+            match state {
+                "zero" => fs::write(&path, []).unwrap(),
+                "uninitialized" => rusqlite::Connection::open(&path)
+                    .unwrap()
+                    .execute_batch("PRAGMA user_version = 1")
+                    .unwrap(),
+                "marker failure" => fs::create_dir(root.join("KEEP_IMAGES.txt")).unwrap(),
+                _ => {}
+            }
+            fs::write(root.join("clipboard.2026-03-05T07.00.backup"), []).unwrap();
+            let mut backup = rusqlite::Connection::open(root.join("clipboard.db.backup")).unwrap();
+            migrations::run_migrations(&mut backup).unwrap();
+            backup
+                .execute(
+                    "INSERT INTO clipboard_items (content, content_hash) VALUES ('kept', 'hash')",
+                    [],
+                )
+                .unwrap();
+            drop(backup);
+
+            for first in [true, false] {
+                let missing = commands::keep_images_if_database_is_missing(root).unwrap();
+                if first && state == "marker failure" {
+                    fs::remove_dir(root.join("KEEP_IMAGES.txt")).unwrap();
+                }
+                let (mut conn, recovered) =
+                    prepare_database(rusqlite::Connection::open(&path).unwrap(), &path, missing)
+                        .unwrap();
+                assert_eq!(recovered, first, "{state}");
+                migrations::run_migrations(&mut conn).unwrap();
+                commands::reconcile_images_at_startup(&mut conn, root);
+                assert_eq!(
+                    conn.query_row("SELECT content FROM clipboard_items", [], |r| r
+                        .get::<_, String>(0))
+                        .unwrap(),
+                    "kept"
+                );
+                assert!(png.exists(), "{state}");
+            }
+        }
+    }
+
+    #[test]
     fn damaged_header_recovers_with_or_without_backup_and_preserves_original() {
         for has_backup in [true, false] {
             let dir = tempfile::tempdir().unwrap();
@@ -540,18 +789,20 @@ mod startup_recovery_tests {
                     rusqlite::Connection::open(dir.path().join("clipboard.db.backup")).unwrap();
                 backup
                     .execute_batch(
-                        "CREATE TABLE sentinel(value TEXT); INSERT INTO sentinel VALUES ('kept');",
+                        "CREATE TABLE clipboard_items(value TEXT); INSERT INTO clipboard_items VALUES ('kept');",
                     )
                     .unwrap();
             }
             let damaged = vec![0xA5; 4096];
             fs::write(&path, &damaged).unwrap();
-            let conn =
+            let (conn, recovered) =
                 prepare_database(rusqlite::Connection::open(&path).unwrap(), &path, false).unwrap();
+            assert!(recovered);
             assert!(backup::full_integrity_check(&conn).unwrap());
             if has_backup {
                 assert_eq!(
-                    conn.query_row("SELECT value FROM sentinel", [], |r| r.get::<_, String>(0))
+                    conn.query_row("SELECT value FROM clipboard_items", [], |r| r
+                        .get::<_, String>(0))
                         .unwrap(),
                     "kept"
                 );

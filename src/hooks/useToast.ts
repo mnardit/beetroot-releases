@@ -1,30 +1,45 @@
-import { useState, useCallback, useEffect, useRef, createContext, useContext } from "react";
-import { TOAST_DISMISS_MS } from "../lib/constants";
+import { useState, useMemo, createContext, useContext } from "react";
 
 interface ToastAction {
   label: string;
+  shortcut?: string;
   onClick: () => void;
 }
 
 interface ToastMessage {
   id: number;
   text: string;
-  type: "error" | "info";
+  type: "error" | "info" | "success" | "warning" | "working";
   action?: ToastAction;
-  exiting?: boolean;
+  passiveCopy?: boolean;
 }
 
+/** Returns the toast id, for `dismiss`. */
+type ShowToast = (text: string, action?: ToastAction) => number;
+
 interface ToastContextValue {
-  showError: (text: string) => void;
-  showInfo: (text: string, action?: ToastAction) => void;
+  showError: ShowToast;
+  showInfo: ShowToast;
+  showCopy: (text: string) => number;
+  dismissCopies: () => void;
+  showSuccess: ShowToast;
+  showWarning: ShowToast;
+  showWorking: ShowToast;
+  dismiss: (id: number) => void;
 }
 
 export const ToastContext = createContext<ToastContextValue>({
-  showError: () => {},
-  showInfo: () => {},
+  showError: () => -1,
+  showSuccess: () => -1,
+  showWarning: () => -1,
+  showWorking: () => -1,
+  showInfo: () => -1,
+  showCopy: () => -1,
+  dismissCopies: () => {},
+  dismiss: () => {},
 });
 
-export type { ToastAction, ToastMessage };
+export type { ToastMessage };
 
 export function useToast() {
   return useContext(ToastContext);
@@ -35,66 +50,33 @@ let nextId = 0;
 
 export function useToastProvider() {
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
-  const timersRef = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
 
-  useEffect(() => {
-    const timers = timersRef.current;
-    return () => {
-      timers.forEach((t) => clearTimeout(t));
-      timers.clear();
+  const actions = useMemo(() => {
+    function createToast(type: ToastMessage["type"], passiveCopy = false): ShowToast {
+      return (text, action) => {
+        const id = nextId++;
+        setToasts((prev) => [...prev, { id, text, type, action, passiveCopy }].slice(-MAX_TOASTS));
+        return id;
+      };
+    }
+
+    return {
+      showError: createToast("error"),
+      showInfo: createToast("info"),
+      showCopy: createToast("info", true),
+      dismissCopies() {
+        setToasts((prev) =>
+          prev.some((t) => t.passiveCopy) ? prev.filter((t) => !t.passiveCopy) : prev,
+        );
+      },
+      showSuccess: createToast("success"),
+      showWarning: createToast("warning"),
+      showWorking: createToast("working"),
+      dismiss(id: number) {
+        setToasts((prev) => prev.filter((t) => t.id !== id));
+      },
     };
   }, []);
 
-  const dismissToast = useCallback((id: number) => {
-    setToasts((prev) => prev.filter((t) => t.id !== id));
-    const timer = timersRef.current.get(`${id}`);
-    if (timer) {
-      clearTimeout(timer);
-      timersRef.current.delete(`${id}`);
-    }
-  }, []);
-
-  const startExit = useCallback(
-    (id: number) => {
-      setToasts((prev) => prev.map((t) => (t.id === id ? { ...t, exiting: true } : t)));
-      const removeTimer = setTimeout(() => {
-        dismissToast(id);
-      }, 200);
-      timersRef.current.set(`${id}-exit`, removeTimer);
-    },
-    [dismissToast],
-  );
-
-  const addToast = useCallback(
-    (text: string, type: "error" | "info", action?: ToastAction) => {
-      const id = nextId++;
-      setToasts((prev) => {
-        const next = [...prev, { id, text, type, action }];
-        // Remove oldest toasts beyond the limit
-        while (next.length > MAX_TOASTS) {
-          const removed = next.shift()!;
-          const oldTimer = timersRef.current.get(`${removed.id}`);
-          if (oldTimer) {
-            clearTimeout(oldTimer);
-            timersRef.current.delete(`${removed.id}`);
-          }
-        }
-        return next;
-      });
-      const dismissMs = action ? 5000 : TOAST_DISMISS_MS;
-      const timer = setTimeout(() => {
-        startExit(id);
-      }, dismissMs);
-      timersRef.current.set(`${id}`, timer);
-    },
-    [startExit],
-  );
-
-  const showError = useCallback((text: string) => addToast(text, "error"), [addToast]);
-  const showInfo = useCallback(
-    (text: string, action?: ToastAction) => addToast(text, "info", action),
-    [addToast],
-  );
-
-  return { toasts, dismissToast, startExit, showError, showInfo };
+  return { toasts, ...actions };
 }

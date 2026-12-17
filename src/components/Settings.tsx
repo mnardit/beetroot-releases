@@ -1,23 +1,32 @@
-import { useState, useRef, useCallback, useEffect } from "react";
+import { inlineStep } from "../lib/direction";
+import { ChoiceStrip } from "./ChoiceStrip";
+import { useState, useRef, useCallback, useEffect, useLayoutEffect } from "react";
 import { useFocusTrap } from "../hooks/useFocusTrap";
+import { useEscapeLayer } from "../lib/escape-layers";
 import { useRestoreFocus } from "../hooks/useRestoreFocus";
-import { IconX, IconGripHorizontal } from "@tabler/icons-react";
+import { IconX, IconGripHorizontal, IconAlertCircle } from "@tabler/icons-react";
 import "../styles/Settings.css";
-import type {
-  AppSettings,
-  OverlayPosition,
-  OverlayDuration,
-  OverlayAnimation,
-} from "../lib/settings";
+import type { AppSettings } from "../lib/settings";
+import {
+  SettingsRow,
+  SettingsSwitch,
+  SettingsSelect,
+  SettingsSegments,
+  SettingsStatuses,
+  type RowStatuses,
+  type RowStatus,
+} from "./SettingsRow";
 import type { TranslationKey } from "../lib/i18n";
 import { useTranslation, LANGUAGES } from "../lib/i18n";
-import { applyTheme } from "../lib/themes";
+import { getTheme, resolveThemeId } from "../lib/themes";
+import { customAccent } from "../lib/accent";
 import {
-  FONT_SIZE_PX,
-  resolveUIFontFamily,
-  resolveCodeFontFamily,
+  acquireAutostart,
   normalizeLocalEndpoint,
+  normalizeLocalModel,
+  validPrompts,
 } from "../lib/settings";
+import { displayHotkey, isUndoHotkey, RESERVED_POPUP_CHORD } from "../lib/hotkey-utils";
 import {
   replaceHotkey,
   enableAutostart,
@@ -32,10 +41,26 @@ import type { UpdateStatus } from "../hooks/useUpdater";
 
 import { SettingsAppearance } from "./SettingsAppearance";
 import { SettingsAI, type KeySettingsProps } from "./SettingsAI";
+import { SettingsTags } from "./SettingsTags";
+
+import { SettingsExcludedApps } from "./SettingsExcludedApps";
+import { activateForOverlay } from "../lib/activation";
+import { Tooltip } from "./Tooltip";
+import { Kbd } from "./Kbd";
 import { SettingsData } from "./SettingsData";
 import { SettingsShortcuts } from "./SettingsShortcuts";
 
-type SettingsTab = "general" | "shortcuts" | "language" | "appearance" | "ai" | "data" | "about";
+/** Fields that take typed text. */
+const TEXT_FIELDS =
+  "input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]), textarea, [contenteditable='true']";
+/**
+ * Controls that need keyboard focus: text fields, dropdowns (arrow keys, and a popup that
+ * must not count as a click outside), shortcut recorders and buttons that open a field
+ * (tag rename). Pressing any of them activates the window first.
+ */
+const KEY_CONTROLS = `${TEXT_FIELDS}, select, button`;
+
+type SettingsTab = "general" | "shortcuts" | "appearance" | "ai" | "tags" | "data" | "about";
 
 interface SettingsUpdater {
   status: UpdateStatus;
@@ -52,6 +77,14 @@ interface SettingsProps extends KeySettingsProps {
   onClose: () => void;
   onShowOnboarding?: () => void;
   updater?: SettingsUpdater;
+  /** Called when data shown in the list changed here (tags renamed or deleted). */
+  onDataChanged?: () => void;
+  /** A tag was renamed here; the list's tag filter follows it. */
+  onTagRenamed?: (old: string, name: string) => void;
+  /** A tag was deleted here; the list drops a filter on it. */
+  onTagDeleted?: (name: string) => void;
+  /** Leave Settings and show the clips with this tag. */
+  onOpenTag?: (name: string) => void;
 }
 
 const AUTO_DELETE_KEYS: { key: TranslationKey; value: number }[] = [
@@ -71,14 +104,20 @@ const HISTORY_OPTIONS: { label: string; value: number }[] = [
 const TABS: { id: SettingsTab; labelKey: TranslationKey }[] = [
   { id: "general", labelKey: "settings.tabGeneral" },
   { id: "shortcuts", labelKey: "settings.tabShortcuts" },
-  { id: "language", labelKey: "settings.tabLanguage" },
   { id: "appearance", labelKey: "settings.tabAppearance" },
   { id: "ai", labelKey: "settings.tabAI" },
+  { id: "tags", labelKey: "settings.tags" },
   { id: "data", labelKey: "settings.tabData" },
   { id: "about", labelKey: "settings.tabAbout" },
 ];
 
-type DraftSettings = AppSettings;
+const shortcuts = [
+  "hotkey",
+  "plainTextHotkey",
+  "shortcutPinWindow",
+  "shortcutFollowCursor",
+] as const;
+const reserved = ["Alt+KeyS", "Alt+KeyT", "Alt+KeyG", "Alt+Delete", "Ctrl+KeyC", "Ctrl+KeyG"];
 
 /** Opens a URL externally via tauri-plugin-opener and prevents in-app navigation. */
 function tauriLink(url: string) {
@@ -91,16 +130,16 @@ function tauriLink(url: string) {
   };
 }
 
-function initDraft(s: AppSettings): DraftSettings {
-  return { ...s, customAIPrompts: s.customAIPrompts.map((prompt) => ({ ...prompt })) };
-}
-
 export function Settings({
   settings,
   onSave,
   onClose,
   onShowOnboarding,
   updater,
+  onDataChanged,
+  onTagRenamed,
+  onTagDeleted,
+  onOpenTag,
   keyStatuses,
   keysReady,
   keysError,
@@ -109,19 +148,43 @@ export function Settings({
 }: SettingsProps) {
   const t = useTranslation();
   const [activeTab, setActiveTab] = useState<SettingsTab>("general");
-  const [draft, setDraft] = useState<DraftSettings>(() => initDraft(settings));
+  const [current, setCurrent] = useState(settings);
+  const saved = useRef(settings);
+  // Drafts are displayed in their fields only. Other saves always start from saved.current.
+  const [drafts, setDrafts] = useState<Partial<AppSettings>>({});
+  const hasDraft = Object.keys(drafts).length > 0;
+  useLayoutEffect(() => {
+    saved.current = settings;
+    setCurrent(settings);
+  }, [settings]);
   const [saving, setSaving] = useState(false);
-  const savingRef = useRef(false);
-  const [rollbackFailed, setRollbackFailed] = useState(false);
+  const saveQueue = useRef<Promise<void> | null>(null);
+  const pendingFocus = useRef<HTMLElement | null>(null);
+  useEffect(() => {
+    if (!saving && pendingFocus.current) {
+      if (!pendingFocus.current.isConnected) closeRef.current?.focus();
+      else if (document.activeElement === document.body) pendingFocus.current.focus();
+      pendingFocus.current = null;
+    }
+  });
+  const rollbackFailed = useRef(false);
   const [error, setError] = useState("");
-  const [autostartError, setAutostartError] = useState<string | null>(null);
-  const updateDraft = useCallback(
-    <K extends keyof DraftSettings>(key: K, value: DraftSettings[K]) => {
-      if (savingRef.current) return;
-      setDraft((prev) => ({ ...prev, [key]: value }));
-    },
-    [],
-  );
+  const [statuses, setStatuses] = useState<RowStatuses>({});
+  const timers = useRef(new Map<keyof AppSettings, ReturnType<typeof setTimeout>>());
+  useEffect(() => {
+    const pending = timers.current;
+    return () => pending.forEach(clearTimeout);
+  }, []);
+  function report(key: keyof AppSettings, status?: RowStatus) {
+    clearTimeout(timers.current.get(key));
+    setStatuses((prev) => ({ ...prev, [key]: status }));
+    if (status === "saved")
+      timers.current.set(
+        key,
+        setTimeout(() => report(key), 2000),
+      );
+  }
+  const tabsRef = useRef<HTMLDivElement>(null);
   const settingsRef = useRef<HTMLDivElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
   const trapFocus = useFocusTrap(settingsRef);
@@ -172,388 +235,370 @@ export function Settings({
     };
   }, []);
 
-  const handleCancel = useCallback(() => {
-    if (savingRef.current) return;
-    // Revert live-previewed visual settings to original values
-    applyTheme(settings.theme, settings.accentColor, settings.windowEffect);
-    const origPx = FONT_SIZE_PX[settings.fontSize ?? "default"] ?? FONT_SIZE_PX.default;
-    document.documentElement.style.setProperty("--font-size", `${origPx}px`);
-    document.documentElement.style.setProperty(
-      "--font-ui",
-      resolveUIFontFamily(settings.uiFont ?? "inter"),
-    );
-    document.documentElement.style.setProperty(
-      "--font-code",
-      resolveCodeFontFamily(settings.codeFont ?? "jetbrains-mono"),
-    );
-    onClose();
-  }, [onClose, settings]);
+  const handleEscape = useCallback(() => {
+    if (saveQueue.current) return;
+    if (!hasDraft) return onClose();
+    setStatuses((prev) => {
+      const next = { ...prev };
+      for (const key of Object.keys(drafts) as (keyof AppSettings)[]) delete next[key];
+      return next;
+    });
+    setDrafts({});
+  }, [drafts, hasDraft, onClose]);
+
+  // The window can be in no-focus mode again after a hotkey reopen with Settings still open;
+  // a field then shows a caret but gets no keys. Pressing such a control takes focus first.
+  const handleFieldPointerDown = useCallback((e: React.PointerEvent) => {
+    if ((e.target as HTMLElement).closest(KEY_CONTROLS)) activateForOverlay();
+  }, []);
 
   const handleKeyDown = useCallback(
     (e: React.KeyboardEvent) => {
-      if (e.key === "Escape") {
-        handleCancel();
+      // Escape during IME composition cancels the composition, not Settings.
+      if (e.key === "Escape" && !e.nativeEvent.isComposing && e.keyCode !== 229) {
+        // Handled: the list's Escape below must not also hide the window.
+        e.preventDefault();
+        e.stopPropagation();
+        handleEscape();
         return;
       }
       trapFocus(e);
     },
-    [handleCancel, trapFocus],
+    [handleEscape, trapFocus],
   );
+  // Escape from the keyboard hook (no-focus mode) closes Settings the same way.
+  useEscapeLayer(true, handleEscape);
+  // After a click on plain text, or on a control that then disappears, focus is on the page
+  // itself and keys never pass through Settings. Escape there still closes it.
+  useEffect(() => {
+    function handleWindowKey(e: KeyboardEvent) {
+      if (e.key !== "Escape" || e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
+      if (e.target !== document.body && e.target !== document.documentElement) return;
+      e.preventDefault();
+      handleEscape();
+    }
+    window.addEventListener("keydown", handleWindowKey);
+    return () => window.removeEventListener("keydown", handleWindowKey);
+  }, [handleEscape]);
 
-  async function handleSave() {
-    if (savingRef.current || rollbackFailed) return;
-    setSaving(true);
-    setError("");
-
-    if (draft.plainTextHotkey && draft.plainTextHotkey === draft.hotkey) {
-      setError(t("settings.plainTextHotkeyConflict"));
-      setSaving(false);
+  function prepare<K extends keyof AppSettings>(
+    key: K,
+    value: AppSettings[K],
+    shortcut: boolean,
+    typed: boolean,
+  ): Partial<AppSettings> | null | undefined {
+    const previous = saved.current;
+    const next = { ...previous, [key]: value };
+    report(key);
+    if (shortcut && value) {
+      if (next.hotkey === next.plainTextHotkey) {
+        report(key, { message: t("settings.plainTextHotkeyConflict") });
+        return;
+      }
+      if (
+        shortcuts.some((field) => field !== key && next[field] === value) ||
+        RESERVED_POPUP_CHORD.test(String(value)) ||
+        isUndoHotkey(String(value), keyLabels) ||
+        (reserved.includes(String(value)) && previous[key] !== value)
+      ) {
+        report(key, { message: t("settings.shortcutConflict") });
+        return;
+      }
+    }
+    if (key === "localEndpoint") {
+      const endpoint = normalizeLocalEndpoint(next.localEndpoint);
+      if (endpoint === null) {
+        report(key, { message: t("settings.invalidEndpoint") });
+        return;
+      }
+      next.localEndpoint = endpoint;
+      // Save a preset switch and its model reset together. Typing the LM Studio
+      // address also switches to its read-only model display.
+      if (endpoint !== previous.localEndpoint && (!typed || endpoint === "http://127.0.0.1:1234"))
+        return { localEndpoint: endpoint, localModel: "" };
+    }
+    if (key === "localModel") {
+      const model = normalizeLocalModel(next.localModel);
+      if (model === null) {
+        report(key, { message: t("settings.reverted") });
+        return;
+      }
+      next.localModel = model;
+    }
+    if (key === "customAIPrompts" && !validPrompts(next.customAIPrompts)) {
+      report(key, { message: t("settings.aiPromptName") + " + " + t("settings.aiPromptText") });
       return;
     }
-
-    // Check shortcut conflicts (custom + hardcoded)
-    const HARDCODED_SHORTCUTS = ["Alt+KeyS", "Alt+KeyT", "Alt+Delete", "Ctrl+KeyC"];
-    const allShortcuts = [
-      draft.hotkey,
-      draft.plainTextHotkey,
-      draft.shortcutPinWindow,
-      draft.shortcutFollowCursor,
-    ].filter(Boolean);
-    if (new Set(allShortcuts).size !== allShortcuts.length) {
-      setError(t("settings.shortcutConflict"));
-      setSaving(false);
-      return;
+    let refused = false;
+    if ((key === "theme" || key === "accentColor") && next.accentColor) {
+      refused = !customAccent(getTheme(resolveThemeId(next.theme)), next.accentColor).accepted;
+      if (refused && key === "accentColor") {
+        report(key, { message: t("settings.accentRefused") });
+        return;
+      }
     }
-    const localShortcuts = [draft.shortcutPinWindow, draft.shortcutFollowCursor].filter(Boolean);
-    if (localShortcuts.some((s) => HARDCODED_SHORTCUTS.includes(s))) {
-      setError(t("settings.shortcutConflict"));
-      setSaving(false);
-      return;
-    }
+    if (previous[key] === next[key] && !refused) return null;
+    return { [key]: next[key], ...(refused && { accentColor: "" }) };
+  }
 
-    savingRef.current = true;
-    const rollback: (() => Promise<unknown>)[] = [];
-    let autostartMessage: string | null = null;
+  // Start synchronous saves immediately. Later changes wait for any native write and rollback.
+  async function update<K extends keyof AppSettings>(key: K, value: AppSettings[K], typed = false) {
+    const prior = saveQueue.current;
+    let release!: () => void;
+    const done = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    saveQueue.current = done;
+    const shortcut = shortcuts.some((field) => field === key);
+    let undo: (() => Promise<unknown>) | undefined;
+    let installing = true;
+    let releaseAutostart: (() => void) | undefined;
+    let success = false;
     try {
-      const localEndpoint = normalizeLocalEndpoint(draft.localEndpoint);
-      if (localEndpoint === null)
-        throw new Error(
-          "Invalid local endpoint. Use http/https with localhost, 127.0.0.1 or [::1], without credentials.",
-        );
-      if (draft.hotkey !== settings.hotkey) {
-        const previous = await replaceHotkey("main", draft.hotkey);
-        rollback.push(() => replaceHotkey("main", previous));
+      if (prior) await prior;
+      if (rollbackFailed.current) return false;
+      if (key === "autostart") releaseAutostart = await acquireAutostart();
+      const change = prepare(key, value, shortcut, typed);
+      if (!change) {
+        success = change === null;
+        return success;
       }
-      if (draft.plainTextHotkey !== settings.plainTextHotkey) {
-        const previous = await replaceHotkey("plain_text", draft.plainTextHotkey);
-        rollback.push(() => replaceHotkey("plain_text", previous));
+      const focused = document.activeElement;
+      if (focused instanceof HTMLElement && settingsRef.current?.contains(focused)) {
+        pendingFocus.current = focused;
       }
-      if (draft.autostart !== settings.autostart) {
-        try {
-          const previous = await isAutostartEnabled();
-          if (draft.autostart !== previous) {
-            if (draft.autostart) {
-              await enableAutostart();
-            } else {
-              await disableAutostart();
-            }
-            rollback.push(() => (previous ? enableAutostart() : disableAutostart()));
-          }
-        } catch (e) {
-          const code = String(e instanceof Error ? e.message : e);
-          let messageKey: TranslationKey | null = null;
-          if (code === "disabled_by_user") {
-            messageKey = "settings.autostart.disabledByUser";
-          } else if (code === "disabled_by_policy") {
-            messageKey = "settings.autostart.disabledByPolicy";
-          }
-          if (messageKey) {
-            autostartMessage = t(messageKey);
-            setAutostartError(autostartMessage);
-            // Keep saved state in sync with reality: user request didn't take.
-            setDraft((d) => ({ ...d, autostart: settings.autostart }));
-          }
-          throw e;
+      setSaving(true);
+      if (key === "hotkey" || key === "plainTextHotkey") {
+        const action = key === "hotkey" ? "main" : "plain_text";
+        const old = await replaceHotkey(action, String(value));
+        undo = () => replaceHotkey(action, old, "restore");
+      } else if (key === "autostart") {
+        const old = await isAutostartEnabled();
+        if (old !== value) {
+          await (value ? enableAutostart() : disableAutostart());
+          undo = old ? enableAutostart : disableAutostart;
         }
       }
-      if ((await onSave({ ...draft, localEndpoint })) === false) {
-        throw new Error(t("toast.settingsSaveFailed"));
-      }
+      installing = false;
+      // The parent can reconcile other settings while either operation is pending.
+      const base = saved.current;
+      const next = { ...base, ...change };
+      const result = onSave(next);
+      if ((result instanceof Promise ? await result : result) === false) throw new Error();
+      saved.current = saved.current === base ? next : { ...saved.current, ...change };
+      setCurrent(saved.current);
+      if (key === "theme" && change.accentColor === "")
+        report("accentColor", { message: t("settings.accentRefused") });
+      if (typed || shortcut) report(key, "saved");
+      success = true;
+      return true;
     } catch (e) {
-      if (/rollback failed/i.test(String(e))) setRollbackFailed(true);
-      const rollbackErrors: string[] = [];
-      for (const undo of rollback.reverse()) {
-        try {
-          await undo();
-        } catch (error) {
-          rollbackErrors.push(String(error));
-        }
+      const code = e instanceof Error ? e.message : String(e);
+      let message = t("settings.reverted");
+      if (installing && shortcut && value)
+        message = t("settings.hotkeyUnavailable", { key: displayHotkey(String(value), keyLabels) });
+      if (code === "disabled_by_user") message = t("settings.autostart.disabledByUser");
+      if (code === "disabled_by_policy") message = t("settings.autostart.disabledByPolicy");
+      if (/rollback failed/i.test(code)) {
+        rollbackFailed.current = true;
+        message = t("settings.rollbackFailed") + " " + code;
       }
-      if (rollbackErrors.length) {
-        setRollbackFailed(true);
-        setError(
-          `${autostartMessage ?? String(e)}. Rollback failed: ${rollbackErrors.join("; ")}. Native settings may differ. Restart the app before saving again.`,
-        );
-      } else {
-        setError(autostartMessage ? "" : String(e));
+      try {
+        if (undo) await undo();
+      } catch (failure) {
+        rollbackFailed.current = true;
+        message = t("settings.rollbackFailed") + " " + String(failure);
       }
+      report(key, {
+        message,
+        retry: rollbackFailed.current ? undefined : () => update(key, value, typed),
+      });
+      return false;
     } finally {
-      savingRef.current = false;
-      setSaving(false);
+      if (typed || key === "customAIPrompts" || key === "localEndpoint" || key === "localModel") {
+        setDrafts((prev) => {
+          if (!success) return { ...prev, [key]: value };
+          if (!(key in prev)) return prev;
+          const next = { ...prev };
+          delete next[key];
+          return next;
+        });
+      }
+      releaseAutostart?.();
+      release();
+      if (saveQueue.current === done) {
+        saveQueue.current = null;
+        setSaving(false);
+      }
     }
   }
 
   function renderGeneralTab() {
     return (
       <>
-        <div className="settings__field">
-          <label className="settings__label">{t("settings.historyLimit")}</label>
-          <div className="settings__data-hint">{t("settings.historyLimitHint")}</div>
-          <div
-            className="settings__options"
-            role="radiogroup"
-            aria-label={t("aria.historyLimitGroup")}
-          >
-            {HISTORY_OPTIONS.map((opt) => (
-              <button
-                key={opt.value}
-                className={`settings__chip ${draft.maxHistorySize === opt.value ? "settings__chip--active" : ""}`}
-                role="radio"
-                aria-checked={draft.maxHistorySize === opt.value}
-                onClick={() => updateDraft("maxHistorySize", opt.value)}
-              >
-                {opt.label}
-              </button>
+        <SettingsRow field="language" label={t("settings.language")}>
+          <SettingsSelect value={current.language} onChange={(v) => update("language", v)}>
+            {LANGUAGES.map((lang) => (
+              <option key={lang.id} value={lang.id} lang={lang.id}>
+                {lang.label}
+              </option>
             ))}
-            <button
-              className={`settings__chip ${draft.maxHistorySize === 0 ? "settings__chip--active" : ""}`}
-              role="radio"
-              aria-checked={draft.maxHistorySize === 0}
-              onClick={() => updateDraft("maxHistorySize", 0)}
-            >
-              {t("settings.unlimited")}
-            </button>
-          </div>
-        </div>
-
-        <div className="settings__field">
-          <label className="settings__label">{t("settings.pasteMode")}</label>
-          <div className="settings__data-hint">{t("settings.pasteModeHint")}</div>
-          <div
-            className="settings__options"
-            role="radiogroup"
-            aria-label={t("aria.pasteModeGroup")}
-          >
-            {(
+          </SettingsSelect>
+        </SettingsRow>
+        <SettingsRow
+          field="maxHistorySize"
+          label={t("settings.historyLimit")}
+          description={t("settings.historyLimitHint")}
+          stacked
+        >
+          <SettingsSegments
+            value={current.maxHistorySize}
+            options={[...HISTORY_OPTIONS, { value: 0, label: t("settings.unlimited") }]}
+            onChange={(v) => update("maxHistorySize", v)}
+          />
+        </SettingsRow>
+        <SettingsRow
+          field="autoDeleteDays"
+          label={t("settings.autoDelete")}
+          description={t("settings.autoDeleteHint")}
+          stacked
+        >
+          <SettingsSegments
+            value={current.autoDeleteDays}
+            options={AUTO_DELETE_KEYS.map(({ value, key }) => ({ value, label: t(key) }))}
+            onChange={(v) => update("autoDeleteDays", v)}
+          />
+        </SettingsRow>
+        <SettingsExcludedApps
+          apps={current.excludedApps}
+          onChange={(apps) => update("excludedApps", apps)}
+        />
+        <hr className="settings__separator" />
+        <SettingsRow
+          field="pasteMode"
+          label={t("settings.pasteMode")}
+          description={t("settings.pasteModeHint")}
+        >
+          <SettingsSegments
+            value={current.pasteMode}
+            options={
               [
-                { value: "auto", key: "settings.pasteAuto" },
-                { value: "copy", key: "settings.pasteCopy" },
+                { value: "auto", label: t("settings.pasteAuto") },
+                { value: "copy", label: t("settings.pasteCopy") },
               ] as const
-            ).map((opt) => (
-              <button
-                key={opt.value}
-                className={`settings__chip ${draft.pasteMode === opt.value ? "settings__chip--active" : ""}`}
-                role="radio"
-                aria-checked={draft.pasteMode === opt.value}
-                onClick={() => updateDraft("pasteMode", opt.value)}
-              >
-                {t(opt.key)}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        <div className="settings__field">
-          <label className="settings__label">{t("settings.pasteFormat")}</label>
-          <div className="settings__data-hint">{t("settings.pasteFormatHint")}</div>
-          <div
-            className="settings__options"
-            role="radiogroup"
-            aria-label={t("aria.pasteFormatGroup")}
-          >
-            {(
+            }
+            onChange={(v) => update("pasteMode", v)}
+          />
+        </SettingsRow>
+        <SettingsRow
+          field="pasteFormat"
+          label={t("settings.pasteFormat")}
+          description={t("settings.pasteFormatHint")}
+        >
+          <SettingsSegments
+            value={current.pasteFormat}
+            options={
               [
-                { value: "plain", key: "settings.pasteFormatPlain" },
-                { value: "original", key: "settings.pasteFormatOriginal" },
+                { value: "plain", label: t("settings.pasteFormatPlain") },
+                { value: "original", label: t("settings.pasteFormatOriginal") },
               ] as const
-            ).map((opt) => (
-              <button
-                key={opt.value}
-                className={`settings__chip ${draft.pasteFormat === opt.value ? "settings__chip--active" : ""}`}
-                role="radio"
-                aria-checked={draft.pasteFormat === opt.value}
-                onClick={() => updateDraft("pasteFormat", opt.value)}
-              >
-                {t(opt.key)}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        <div className="settings__field">
-          <label className="settings__label">{t("settings.autoDelete")}</label>
-          <div className="settings__data-hint">{t("settings.autoDeleteHint")}</div>
-          <div
-            className="settings__options"
-            role="radiogroup"
-            aria-label={t("aria.autoDeleteGroup")}
-          >
-            {AUTO_DELETE_KEYS.map((opt) => (
-              <button
-                key={opt.value}
-                className={`settings__chip ${draft.autoDeleteDays === opt.value ? "settings__chip--active" : ""}`}
-                role="radio"
-                aria-checked={draft.autoDeleteDays === opt.value}
-                onClick={() => updateDraft("autoDeleteDays", opt.value)}
-              >
-                {t(opt.key)}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        <div className="settings__field">
-          <label className="settings__label">{t("settings.autostart")}</label>
-          <button
-            className={`settings__toggle ${draft.autostart ? "settings__toggle--on" : ""}`}
-            role="switch"
-            aria-checked={draft.autostart}
+            }
+            onChange={(v) => update("pasteFormat", v)}
+          />
+        </SettingsRow>
+        <hr className="settings__separator" />
+        <SettingsRow field="autostart" label={t("settings.autostart")}>
+          <SettingsSwitch
+            checked={current.autostart}
+            onChange={() => update("autostart", !current.autostart)}
             disabled={updater?.isolatedBuild}
-            onClick={() => {
-              setAutostartError(null);
-              updateDraft("autostart", !draft.autostart);
-            }}
-          >
-            {draft.autostart ? t("settings.on") : t("settings.off")}
-          </button>
-          {autostartError && (
-            <div className="settings__error" role="alert">
-              {autostartError}
-            </div>
-          )}
-        </div>
-
+          />
+        </SettingsRow>
         {!updater?.storeBuild && !updater?.isolatedBuild && (
-          <div className="settings__field">
-            <label className="settings__label">{t("settings.autoUpdate")}</label>
-            <div className="settings__data-hint">{t("settings.autoUpdateHint")}</div>
-            <button
-              className={`settings__toggle ${draft.autoUpdateEnabled ? "settings__toggle--on" : ""}`}
-              role="switch"
-              aria-checked={draft.autoUpdateEnabled}
-              onClick={() => updateDraft("autoUpdateEnabled", !draft.autoUpdateEnabled)}
-            >
-              {draft.autoUpdateEnabled ? t("settings.on") : t("settings.off")}
-            </button>
-          </div>
+          <SettingsRow
+            field="autoUpdateEnabled"
+            label={t("settings.autoUpdate")}
+            description={t("settings.autoUpdateHint")}
+          >
+            <SettingsSwitch
+              checked={current.autoUpdateEnabled}
+              onChange={() => update("autoUpdateEnabled", !current.autoUpdateEnabled)}
+            />
+          </SettingsRow>
         )}
-
-        <div className="settings__field">
-          <label className="settings__label">{t("settings.rememberFilter")}</label>
-          <div className="settings__data-hint">{t("settings.rememberFilterHint")}</div>
-          <button
-            className={`settings__toggle ${draft.rememberTypeFilter ? "settings__toggle--on" : ""}`}
-            role="switch"
-            aria-checked={draft.rememberTypeFilter}
-            onClick={() => updateDraft("rememberTypeFilter", !draft.rememberTypeFilter)}
-          >
-            {draft.rememberTypeFilter ? t("settings.on") : t("settings.off")}
-          </button>
-        </div>
-
-        <div className="settings__field">
-          <label className="settings__label">{t("settings.copiedOverlay")}</label>
-          <div className="settings__data-hint">{t("settings.copiedOverlayHint")}</div>
-          <button
-            className={`settings__toggle ${draft.showCopiedOverlay ? "settings__toggle--on" : ""}`}
-            role="switch"
-            aria-checked={draft.showCopiedOverlay}
-            onClick={() => updateDraft("showCopiedOverlay", !draft.showCopiedOverlay)}
-          >
-            {draft.showCopiedOverlay ? t("settings.on") : t("settings.off")}
-          </button>
-          {draft.showCopiedOverlay && (
-            <div className="settings__sub-options">
-              <label className="settings__inline-field">
-                <span className="settings__sub-label">{t("settings.overlayPosition")}</span>
-                <select
-                  className="settings__select"
-                  value={draft.overlayPosition}
-                  onChange={(e) =>
-                    updateDraft("overlayPosition", e.target.value as OverlayPosition)
-                  }
-                >
-                  <option value="cursor">{t("settings.overlayPosition.cursor")}</option>
-                  <option value="top-center">{t("settings.overlayPosition.topCenter")}</option>
-                  <option value="bottom-center">
-                    {t("settings.overlayPosition.bottomCenter")}
-                  </option>
-                </select>
-              </label>
-              <label className="settings__inline-field">
-                <span className="settings__sub-label">{t("settings.overlayDuration")}</span>
-                <select
-                  className="settings__select"
-                  value={draft.overlayDuration}
-                  onChange={(e) =>
-                    updateDraft("overlayDuration", e.target.value as OverlayDuration)
-                  }
-                >
-                  <option value="quick">{t("settings.overlayDuration.quick")}</option>
-                  <option value="comfortable">{t("settings.overlayDuration.comfortable")}</option>
-                  <option value="visible">{t("settings.overlayDuration.visible")}</option>
-                </select>
-              </label>
-              <label className="settings__inline-field">
-                <span className="settings__sub-label">{t("settings.overlayAnimation")}</span>
-                <select
-                  className="settings__select"
-                  value={draft.overlayAnimation}
-                  onChange={(e) =>
-                    updateDraft("overlayAnimation", e.target.value as OverlayAnimation)
-                  }
-                >
-                  <option value="fade-down">{t("settings.overlayAnimation.fadeDown")}</option>
-                  <option value="fade-up">{t("settings.overlayAnimation.fadeUp")}</option>
-                  <option value="fade">{t("settings.overlayAnimation.fade")}</option>
-                  <option value="scale-down">{t("settings.overlayAnimation.scaleDown")}</option>
-                  <option value="pop">{t("settings.overlayAnimation.pop")}</option>
-                  <option value="blur">{t("settings.overlayAnimation.blur")}</option>
-                </select>
-              </label>
-            </div>
-          )}
-        </div>
-
-        <div className="settings__field">
-          <label className="settings__label">{t("settings.windowPosition")}</label>
-          <div className="settings__data-hint">{t("settings.windowPositionHint")}</div>
-          <div
-            className="settings__options"
-            role="radiogroup"
-            aria-label={t("aria.windowPositionGroup")}
-          >
-            {(
-              [
-                { value: "center", key: "settings.positionCenter" },
-                { value: "top-left", key: "settings.positionTopLeft" },
-                { value: "top-right", key: "settings.positionTopRight" },
-                { value: "bottom-left", key: "settings.positionBottomLeft" },
-                { value: "bottom-right", key: "settings.positionBottomRight" },
-              ] as const
-            ).map((opt) => (
-              <button
-                key={opt.value}
-                className={`settings__chip ${draft.windowPosition === opt.value ? "settings__chip--active" : ""}`}
-                role="radio"
-                aria-checked={draft.windowPosition === opt.value}
-                onClick={() => updateDraft("windowPosition", opt.value)}
+        <SettingsRow
+          field="rememberTypeFilter"
+          label={t("settings.rememberFilter")}
+          description={t("settings.rememberFilterHint")}
+        >
+          <SettingsSwitch
+            checked={current.rememberTypeFilter}
+            onChange={() => update("rememberTypeFilter", !current.rememberTypeFilter)}
+          />
+        </SettingsRow>
+        <SettingsRow
+          field="showCopiedOverlay"
+          label={t("settings.copiedOverlay")}
+          description={t("settings.copiedOverlayHint")}
+        >
+          <SettingsSwitch
+            checked={current.showCopiedOverlay}
+            onChange={() => update("showCopiedOverlay", !current.showCopiedOverlay)}
+          />
+        </SettingsRow>
+        {current.showCopiedOverlay && (
+          <>
+            <SettingsRow field="overlayPosition" label={t("settings.overlayPosition")}>
+              <SettingsSelect
+                value={current.overlayPosition}
+                onChange={(v) => update("overlayPosition", v)}
               >
-                {t(opt.key)}
-              </button>
-            ))}
-          </div>
-        </div>
+                <option value="cursor">{t("settings.overlayPosition.cursor")}</option>
+                <option value="top-center">{t("settings.overlayPosition.topCenter")}</option>
+                <option value="bottom-center">{t("settings.overlayPosition.bottomCenter")}</option>
+              </SettingsSelect>
+            </SettingsRow>
+            <SettingsRow field="overlayDuration" label={t("settings.overlayDuration")}>
+              <SettingsSelect
+                value={current.overlayDuration}
+                onChange={(v) => update("overlayDuration", v)}
+              >
+                <option value="quick">{t("settings.overlayDuration.quick")}</option>
+                <option value="comfortable">{t("settings.overlayDuration.comfortable")}</option>
+                <option value="visible">{t("settings.overlayDuration.visible")}</option>
+              </SettingsSelect>
+            </SettingsRow>
+            <SettingsRow field="overlayAnimation" label={t("settings.overlayAnimation")}>
+              <SettingsSelect
+                value={current.overlayAnimation}
+                onChange={(v) => update("overlayAnimation", v)}
+              >
+                <option value="fade-down">{t("settings.overlayAnimation.fadeDown")}</option>
+                <option value="fade-up">{t("settings.overlayAnimation.fadeUp")}</option>
+                <option value="fade">{t("settings.overlayAnimation.fade")}</option>
+                <option value="scale-down">{t("settings.overlayAnimation.scaleDown")}</option>
+                <option value="pop">{t("settings.overlayAnimation.pop")}</option>
+                <option value="blur">{t("settings.overlayAnimation.blur")}</option>
+              </SettingsSelect>
+            </SettingsRow>
+          </>
+        )}
+        <SettingsRow
+          field="windowPosition"
+          label={t("settings.windowPosition")}
+          description={t("settings.windowPositionHint")}
+        >
+          <SettingsSelect
+            value={current.windowPosition}
+            onChange={(v) => update("windowPosition", v)}
+          >
+            <option value="center">{t("settings.positionCenter")}</option>
+            <option value="top-left">{t("settings.positionTopLeft")}</option>
+            <option value="top-right">{t("settings.positionTopRight")}</option>
+            <option value="bottom-left">{t("settings.positionBottomLeft")}</option>
+            <option value="bottom-right">{t("settings.positionBottomRight")}</option>
+          </SettingsSelect>
+        </SettingsRow>
       </>
     );
   }
@@ -562,58 +607,35 @@ export function Settings({
     switch (activeTab) {
       case "general":
         return renderGeneralTab();
-      case "language":
-        return (
-          <div className="settings__field">
-            <label className="settings__label">{t("settings.language")}</label>
-            <div
-              className="settings__options"
-              role="radiogroup"
-              aria-label={t("aria.languageGroup")}
-            >
-              {LANGUAGES.map((lang) => (
-                <button
-                  key={lang.id}
-                  className={`settings__chip ${draft.language === lang.id ? "settings__chip--active" : ""}`}
-                  role="radio"
-                  aria-checked={draft.language === lang.id}
-                  onClick={() => updateDraft("language", lang.id)}
-                >
-                  {lang.label}
-                </button>
-              ))}
-            </div>
-          </div>
-        );
       case "shortcuts":
         return (
           <SettingsShortcuts
-            hotkey={draft.hotkey}
-            plainTextHotkey={draft.plainTextHotkey}
-            shortcutPinWindow={draft.shortcutPinWindow}
-            shortcutFollowCursor={draft.shortcutFollowCursor}
+            hotkey={current.hotkey}
+            plainTextHotkey={current.plainTextHotkey}
+            shortcutPinWindow={current.shortcutPinWindow}
+            shortcutFollowCursor={current.shortcutFollowCursor}
             keyLabels={keyLabels}
-            onHotkeyChange={(v) => updateDraft("hotkey", v)}
-            onPlainTextHotkeyChange={(v) => updateDraft("plainTextHotkey", v)}
-            onShortcutPinWindowChange={(v) => updateDraft("shortcutPinWindow", v)}
-            onShortcutFollowCursorChange={(v) => updateDraft("shortcutFollowCursor", v)}
+            onHotkeyChange={(v) => update("hotkey", v)}
+            onPlainTextHotkeyChange={(v) => update("plainTextHotkey", v)}
+            onShortcutPinWindowChange={(v) => update("shortcutPinWindow", v)}
+            onShortcutFollowCursorChange={(v) => update("shortcutFollowCursor", v)}
           />
         );
       case "appearance":
         return (
           <SettingsAppearance
-            theme={draft.theme}
-            accentColor={draft.accentColor}
-            fontSize={draft.fontSize}
-            uiFont={draft.uiFont}
-            codeFont={draft.codeFont}
-            windowEffect={draft.windowEffect}
-            onThemeChange={(v) => updateDraft("theme", v)}
-            onAccentColorChange={(v) => updateDraft("accentColor", v)}
-            onFontSizeChange={(v) => updateDraft("fontSize", v)}
-            onUIFontChange={(v) => updateDraft("uiFont", v)}
-            onCodeFontChange={(v) => updateDraft("codeFont", v)}
-            onWindowEffectChange={(v) => updateDraft("windowEffect", v)}
+            theme={current.theme}
+            accentColor={current.accentColor}
+            fontSize={current.fontSize}
+            uiFont={current.uiFont}
+            codeFont={current.codeFont}
+            windowEffect={current.windowEffect}
+            onThemeChange={(v) => update("theme", v)}
+            onAccentColorChange={(v) => update("accentColor", v)}
+            onFontSizeChange={(v) => update("fontSize", v)}
+            onUIFontChange={(v) => update("uiFont", v)}
+            onCodeFontChange={(v) => update("codeFont", v)}
+            onWindowEffectChange={(v) => update("windowEffect", v)}
           />
         );
       case "ai":
@@ -624,29 +646,47 @@ export function Settings({
             keysError={keysError}
             onKeysChanged={onKeysChanged}
             onRetryKeys={onRetryKeys}
-            aiProvider={draft.aiProvider}
-            openaiModel={draft.openaiModel}
-            geminiModel={draft.geminiModel}
-            localEndpoint={draft.localEndpoint}
-            localModel={draft.localModel}
-            customAIPrompts={draft.customAIPrompts}
-            onProviderChange={(v) => updateDraft("aiProvider", v)}
-            onModelChange={(v) => updateDraft("openaiModel", v)}
-            onGeminiModelChange={(v) => updateDraft("geminiModel", v)}
-            anthropicModel={draft.anthropicModel}
-            onAnthropicModelChange={(v) => updateDraft("anthropicModel", v)}
-            deepseekModel={draft.deepseekModel}
-            onDeepSeekModelChange={(v) => updateDraft("deepseekModel", v)}
-            onLocalEndpointChange={(v) => updateDraft("localEndpoint", v)}
-            onLocalModelChange={(v) => updateDraft("localModel", v)}
-            onPromptsChange={(v) => updateDraft("customAIPrompts", v)}
+            aiProvider={current.aiProvider}
+            openaiModel={current.openaiModel}
+            geminiModel={current.geminiModel}
+            localEndpoint={drafts.localEndpoint ?? current.localEndpoint}
+            localModel={drafts.localModel ?? current.localModel}
+            customAIPrompts={drafts.customAIPrompts ?? current.customAIPrompts}
+            onProviderChange={(v) => update("aiProvider", v)}
+            onModelChange={(v) => update("openaiModel", v)}
+            onGeminiModelChange={(v) => update("geminiModel", v)}
+            anthropicModel={current.anthropicModel}
+            onAnthropicModelChange={(v) => update("anthropicModel", v)}
+            deepseekModel={current.deepseekModel}
+            onDeepSeekModelChange={(v) => update("deepseekModel", v)}
+            onLocalEndpointChange={(v, typed) => update("localEndpoint", v, typed)}
+            onLocalModelChange={(v, typed) => update("localModel", v, typed)}
+            onPromptsChange={(v, typed) => update("customAIPrompts", v, typed)}
+          />
+        );
+      case "tags":
+        return (
+          <SettingsTags
+            onError={setError}
+            onDataChanged={onDataChanged}
+            onTagRenamed={onTagRenamed}
+            onTagDeleted={onTagDeleted}
+            onOpenTag={onOpenTag}
           />
         );
       case "data":
-        return <SettingsData onError={setError} />;
+        return (
+          <SettingsData
+            onDataChanged={onDataChanged}
+            onManageTags={() => {
+              setActiveTab("tags");
+              tabsRef.current?.querySelector<HTMLElement>("#settings-tab-tags")?.focus();
+            }}
+          />
+        );
       case "about":
         return (
-          <div className="settings__field">
+          <div>
             <div className="settings__about">
               <div className="settings__about-name">Beetroot</div>
               <div className="settings__about-version">
@@ -665,38 +705,32 @@ export function Settings({
                       ? t("update.checking")
                       : t("settings.checkForUpdates")}
                   </button>
-                  {updater.status.state === "upToDate" && (
-                    <span className="settings__about-update-status">{t("update.upToDate")}</span>
-                  )}
+                  <span className="settings__about-update-status" role="status">
+                    {updater.status.state === "upToDate" && t("update.upToDate")}
+                    {updater.status.state === "available" &&
+                      t("update.available", { version: updater.status.version })}
+                    {updater.status.state === "downloading" && t("update.downloading")}
+                    {updater.status.state === "ready" && t("update.ready")}
+                  </span>
                   {updater.status.state === "available" && (
-                    <span className="settings__about-update-status">
-                      {t("update.available", { version: updater.status.version })}
-                      <button
-                        className="settings__chip settings__chip--active"
-                        onClick={updater.downloadAndInstall}
-                      >
-                        {t("update.download")}
-                      </button>
-                    </span>
+                    <button className="settings__btn" onClick={updater.downloadAndInstall}>
+                      {t("update.download")}
+                    </button>
                   )}
                   {updater.status.state === "downloading" && (
-                    <span className="settings__about-update-status">
-                      {t("update.downloading")} {updater.status.progress}%
-                    </span>
+                    <span aria-live="off">{updater.status.progress}%</span>
                   )}
                   {updater.status.state === "ready" && (
-                    <span className="settings__about-update-status">
-                      {t("update.ready")}
-                      <button
-                        className="settings__chip settings__chip--active"
-                        onClick={updater.restartApp}
-                      >
-                        {t("update.restart")}
-                      </button>
-                    </span>
+                    <button className="settings__btn" onClick={updater.restartApp}>
+                      {t("update.restart")}
+                    </button>
                   )}
                   {updater.status.state === "error" && (
-                    <span className="settings__about-update-status settings__about-update-status--error">
+                    <span
+                      className="settings__about-update-status settings__about-update-status--error"
+                      role="alert"
+                    >
+                      <IconAlertCircle size="var(--icon-sm)" stroke={1.75} aria-hidden />
                       {t("update.error", { error: updater.status.message })}
                     </span>
                   )}
@@ -758,94 +792,139 @@ export function Settings({
       ref={settingsRef}
       role="dialog"
       aria-modal="true"
-      aria-label={t("settings.title")}
+      aria-labelledby="settings-title"
       onKeyDown={handleKeyDown}
+      onPointerDown={handleFieldPointerDown}
     >
       {settings.windowMode === "pinned" && (
         <div className="drag-handle" data-tauri-drag-region>
-          <IconGripHorizontal size={14} />
+          <IconGripHorizontal size={14} aria-hidden />
         </div>
       )}
       <div className="settings__header">
-        <span className="settings__title">{t("settings.title")}</span>
-        <button
-          className="settings__close"
-          ref={closeRef}
-          disabled={saving}
-          onClick={handleCancel}
-          aria-label={t("aria.closeSettings")}
-        >
-          <IconX size={16} />
-        </button>
+        <h2 className="settings__title" id="settings-title">
+          {t("settings.title")}
+        </h2>
+        <Tooltip text={t("aria.closeSettings")} shortcut="Esc">
+          <button
+            className="settings__close"
+            ref={closeRef}
+            // Initial focus must not open a tooltip that consumes the first Escape.
+            onFocus={(e) => {
+              if (!settingsRef.current?.contains(e.relatedTarget)) e.stopPropagation();
+            }}
+            disabled={saving}
+            aria-disabled={hasDraft || undefined}
+            aria-describedby={hasDraft ? "settings-draft" : undefined}
+            onClick={() => {
+              if (!saveQueue.current && !hasDraft) onClose();
+            }}
+            aria-label={t("aria.closeSettings")}
+          >
+            <IconX aria-hidden />
+          </button>
+        </Tooltip>
       </div>
 
       <div className="settings__layout" inert={saving}>
-        <div
-          className="settings__sidebar"
-          role="tablist"
-          aria-label={t("settings.title")}
-          aria-orientation="vertical"
-          onKeyDown={(e) => {
-            const tabIds = TABS.map((t) => t.id);
-            const idx = tabIds.indexOf(activeTab);
-            let next = -1;
-            if (e.key === "ArrowDown") next = (idx + 1) % tabIds.length;
-            else if (e.key === "ArrowUp") next = (idx - 1 + tabIds.length) % tabIds.length;
-            else if (e.key === "Home") next = 0;
-            else if (e.key === "End") next = tabIds.length - 1;
-            if (next >= 0) {
-              e.preventDefault();
-              setActiveTab(tabIds[next]);
-              const tablist = e.currentTarget;
-              const buttons = tablist.querySelectorAll<HTMLElement>('[role="tab"]');
-              buttons[next]?.focus();
-            }
-          }}
+        <ChoiceStrip
+          kind="tabs"
+          strip={tabsRef}
+          selected={TABS.findIndex((tab) => tab.id === activeTab)}
+          disabled={hasDraft}
         >
-          {TABS.map((tab) => (
-            <button
-              key={tab.id}
-              id={`settings-tab-${tab.id}`}
-              className={`settings__sidebar-item ${activeTab === tab.id ? "settings__sidebar-item--active" : ""}`}
-              role="tab"
-              aria-selected={activeTab === tab.id}
-              aria-controls={`settings-tabpanel-${tab.id}`}
-              tabIndex={activeTab === tab.id ? 0 : -1}
-              onClick={() => setActiveTab(tab.id)}
-            >
-              {t(tab.labelKey)}
-            </button>
-          ))}
-        </div>
-
+          <div
+            className="settings__sidebar"
+            role="tablist"
+            aria-label={t("settings.title")}
+            ref={tabsRef}
+            aria-orientation="vertical"
+            onKeyDown={(e) => {
+              const tabIds = TABS.map((t) => t.id);
+              const idx = tabIds.indexOf(activeTab);
+              let next = -1;
+              if (e.nativeEvent.isComposing || e.keyCode === 229) return;
+              const step = inlineStep(e.key);
+              if (e.key === "ArrowDown" || step === 1) next = (idx + 1) % tabIds.length;
+              else if (e.key === "ArrowUp" || step === -1)
+                next = (idx - 1 + tabIds.length) % tabIds.length;
+              else if (e.key === "Home") next = 0;
+              else if (e.key === "End") next = tabIds.length - 1;
+              if (next >= 0) {
+                e.preventDefault();
+                if (saveQueue.current || hasDraft) return;
+                setError("");
+                setActiveTab(tabIds[next]);
+                const tablist = e.currentTarget;
+                const buttons = tablist.querySelectorAll<HTMLElement>('[role="tab"]');
+                buttons[next]?.focus();
+              }
+            }}
+          >
+            {TABS.map((tab) => (
+              <button
+                key={tab.id}
+                id={`settings-tab-${tab.id}`}
+                className={`settings__sidebar-item ${activeTab === tab.id ? "settings__sidebar-item--active" : ""}`}
+                role="tab"
+                aria-selected={activeTab === tab.id}
+                aria-disabled={hasDraft || undefined}
+                aria-describedby={hasDraft ? "settings-draft" : undefined}
+                aria-controls="settings-tabpanel"
+                tabIndex={activeTab === tab.id ? 0 : -1}
+                onClick={() => {
+                  if (saveQueue.current || hasDraft) return;
+                  setError("");
+                  setActiveTab(tab.id);
+                }}
+              >
+                {t(tab.labelKey)}
+              </button>
+            ))}
+          </div>
+        </ChoiceStrip>
         <div
           className="settings__content"
           role="tabpanel"
-          id={`settings-tabpanel-${activeTab}`}
+          key={activeTab}
+          id="settings-tabpanel"
           aria-labelledby={`settings-tab-${activeTab}`}
         >
-          {renderTabContent()}
-
-          {error && (
-            <div className="settings__error" role="alert">
-              {error}
-            </div>
-          )}
+          <div className="settings__column">
+            <SettingsStatuses value={statuses}>{renderTabContent()}</SettingsStatuses>
+          </div>
         </div>
       </div>
 
-      <div className="settings__footer">
-        <button className="settings__btn" onClick={handleCancel} disabled={saving}>
-          {t("cancel")}
-        </button>
-        <button
-          className="settings__btn settings__btn--primary"
-          onClick={handleSave}
-          disabled={saving || rollbackFailed}
-        >
-          {saving ? t("settings.saving") : t("save")}
-        </button>
-      </div>
+      {hasDraft && (
+        <div className="settings__error" id="settings-draft">
+          <IconAlertCircle aria-hidden />
+          <span>
+            {t("settings.localFailed")} ·{" "}
+            {[
+              drafts.localEndpoint !== undefined && t("settings.localEndpoint"),
+              drafts.localModel !== undefined && t("settings.localModel"),
+              drafts.customAIPrompts && t("settings.aiPrompts"),
+            ]
+              .filter(Boolean)
+              .join(", ")}
+          </span>
+          <button
+            className="settings__btn"
+            disabled={saving}
+            onClick={handleEscape}
+            aria-keyshortcuts="Escape"
+          >
+            {t("cancel")} <Kbd aria-hidden>Esc</Kbd>
+          </button>
+        </div>
+      )}
+      {error && (
+        <div className="settings__error" role="alert">
+          <IconAlertCircle aria-hidden />
+          <span>{error}</span>
+        </div>
+      )}
     </div>
   );
 }

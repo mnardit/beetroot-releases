@@ -1,5 +1,6 @@
 //! SendInput-based paste: clipboard write → suppress → hide → Ctrl+V. Timing-sensitive.
 
+use std::sync::atomic::Ordering;
 use std::time::Duration;
 
 use serde::Serialize;
@@ -11,10 +12,154 @@ use crate::error::AppError;
 #[cfg(target_os = "windows")]
 mod clipboard_formats {
     use std::time::Duration;
-    use windows::Win32::Foundation::{GetLastError, SetLastError, ERROR_SUCCESS, HWND};
+    use windows::core::{w, PCWSTR};
+    use windows::Win32::Foundation::{GetLastError, SetLastError, ERROR_SUCCESS, HGLOBAL, HWND};
     use windows::Win32::System::DataExchange::{
-        CloseClipboard, EnumClipboardFormats, GetClipboardFormatNameW, OpenClipboard,
+        CloseClipboard, EnumClipboardFormats, GetClipboardData, GetClipboardFormatNameW,
+        IsClipboardFormatAvailable, OpenClipboard, RegisterClipboardFormatW,
     };
+    use windows::Win32::System::Memory::{GlobalLock, GlobalSize, GlobalUnlock};
+
+    // Windows takes ownership of each movable block only on a successful SetClipboardData.
+    fn publish(format: u32, bytes: &[u8]) -> Result<(), String> {
+        use windows::Win32::Foundation::{GlobalFree, HANDLE};
+        use windows::Win32::System::DataExchange::SetClipboardData;
+        use windows::Win32::System::Memory::{GlobalAlloc, GMEM_MOVEABLE, GMEM_ZEROINIT};
+        // SAFETY: the locked block has exactly the requested capacity. Nothing
+        // borrows it after unlock, including on the two failure paths.
+        unsafe {
+            let memory = GlobalAlloc(GMEM_MOVEABLE | GMEM_ZEROINIT, bytes.len())
+                .map_err(|e| e.to_string())?;
+            let data = GlobalLock(memory).cast::<u8>();
+            if data.is_null() {
+                let _ = GlobalFree(memory);
+                return Err("Could not lock clipboard data".into());
+            }
+            std::ptr::copy_nonoverlapping(bytes.as_ptr(), data, bytes.len());
+            let _ = GlobalUnlock(memory);
+            if let Err(error) = SetClipboardData(format, HANDLE(memory.0)) {
+                let _ = GlobalFree(memory);
+                return Err(error.to_string());
+            }
+        }
+        Ok(())
+    }
+
+    pub fn write(
+        win: &tauri::WebviewWindow,
+        formats: &[(u32, Vec<u8>)],
+        source_sequence: Option<u32>,
+    ) -> Result<u32, String> {
+        use windows::Win32::System::DataExchange::{EmptyClipboard, GetClipboardOwner};
+        let owner = crate::window::get_hwnd(win).ok_or("Missing clipboard owner")?;
+        // SAFETY: use the live main window and close on the opening thread
+        // even if the original plain-text read expired or a format failed.
+        unsafe {
+            open_with_retry(
+                || OpenClipboard(owner).map_err(|e| e.to_string()),
+                std::thread::sleep,
+            )?;
+            let result = (|| -> Result<(), String> {
+                if let Some(sequence) = source_sequence {
+                    super::verify_sequence(sequence, super::get_clipboard_sequence().ok())?;
+                }
+                EmptyClipboard().map_err(|e| e.to_string())?;
+                for (format, bytes) in formats {
+                    publish(*format, bytes)?;
+                }
+                Ok(())
+            })();
+            CloseClipboard().map_err(|e| e.to_string())?;
+            result?;
+            // Windows can add synthesized formats on close. Sample the final
+            // sequence *before* checking ownership. Only this serialized UI
+            // command publishes clipboard data with the main HWND.
+            let sequence = super::get_clipboard_sequence().map_err(|e| e.to_string())?;
+            if GetClipboardOwner().ok() != Some(owner) {
+                return Err("Clipboard replaced during write".into());
+            }
+            Ok(sequence)
+        }
+    }
+
+    pub fn prepare(
+        text: Option<String>,
+        html: Option<String>,
+        image: Option<String>,
+    ) -> Result<Vec<(u32, Vec<u8>)>, String> {
+        use base64::Engine;
+        const CF_UNICODETEXT: u32 = 13;
+        const CF_DIB: u32 = 8;
+        let registered = |name| {
+            // SAFETY: callers supply static, nul-terminated format names.
+            let format = unsafe { RegisterClipboardFormatW(name) };
+            if format == 0 {
+                return Err("Clipboard format unavailable".to_string());
+            }
+            Ok(format)
+        };
+        match (text, html, image) {
+            (Some(text), html, None) => {
+                let wide = text
+                    .encode_utf16()
+                    .chain([0])
+                    .flat_map(u16::to_le_bytes)
+                    .collect();
+                let mut formats = vec![(CF_UNICODETEXT, wide)];
+                if let Some(html) = html {
+                    formats.push((registered(w!("HTML Format"))?, html.into_bytes()));
+                }
+                Ok(formats)
+            }
+            (None, None, Some(image)) => {
+                let png = base64::engine::general_purpose::STANDARD
+                    .decode(image)
+                    .map_err(|e| e.to_string())?;
+                // RGB produces the 40-byte BI_RGB header expected by CF_DIB readers.
+                // Alpha stays intact in the separately published PNG.
+                let pixels = image::load_from_memory_with_format(&png, image::ImageFormat::Png)
+                    .map_err(|e| e.to_string())?
+                    .into_rgb8();
+                let mut bmp = std::io::Cursor::new(Vec::new());
+                pixels
+                    .write_to(&mut bmp, image::ImageFormat::Bmp)
+                    .map_err(|e| e.to_string())?;
+                // CF_DIB is the bitmap without the 14-byte BITMAPFILEHEADER.
+                let mut dib = bmp.into_inner();
+                dib.drain(..14);
+                Ok(vec![(registered(w!("PNG"))?, png), (CF_DIB, dib)])
+            }
+            _ => Err("Invalid paste formats".into()),
+        }
+    }
+
+    /// True when the owner set this permission format to 0. The format alone denies
+    /// nothing: apps also set it to 1.
+    ///
+    /// # Safety
+    /// The calling thread must have the clipboard open.
+    unsafe fn denied(permission: PCWSTR) -> Result<bool, String> {
+        let format = RegisterClipboardFormatW(permission);
+        if format == 0 {
+            return Err("clipboard permission format cannot be registered".into());
+        }
+        if IsClipboardFormatAvailable(format).is_err() {
+            return Ok(false);
+        }
+        let handle = GetClipboardData(format)
+            .map_err(|e| format!("clipboard permission is unreadable: {e}"))?;
+        let memory = HGLOBAL(handle.0);
+        if GlobalSize(memory) < std::mem::size_of::<u32>() {
+            return Err("clipboard permission has an unexpected size".into());
+        }
+        let data = GlobalLock(memory) as *const u32;
+        if data.is_null() {
+            return Err("clipboard permission cannot be locked".into());
+        }
+        let allowed = data.read_unaligned();
+        let _ = GlobalUnlock(memory);
+        Ok(allowed == 0)
+    }
 
     fn open_with_retry(
         mut open: impl FnMut() -> Result<(), String>,
@@ -75,7 +220,18 @@ mod clipboard_formats {
                     }
                     Ok(String::from_utf16_lossy(&buf[..len as usize]))
                 },
-            );
+            )
+            .and_then(|mut names| {
+                // Matched in `clipboard-capture.ts`.
+                if denied(w!("CanIncludeInClipboardHistory"))? {
+                    names.push("CanIncludeInClipboardHistory=0".into());
+                }
+                // Capture ignores this one, so an unreadable value must not stop it.
+                if denied(w!("CanUploadToCloudClipboard")).unwrap_or(true) {
+                    names.push("CanUploadToCloudClipboard=0".into());
+                }
+                Ok(names)
+            });
             let _ = CloseClipboard();
             result
         }
@@ -84,6 +240,24 @@ mod clipboard_formats {
     #[cfg(test)]
     mod tests {
         use super::*;
+
+        #[test]
+        fn png_keeps_alpha_and_dib_uses_a_24_bit_info_header() {
+            use base64::Engine;
+            let mut png = std::io::Cursor::new(Vec::new());
+            image::RgbaImage::from_pixel(1, 1, image::Rgba([1, 2, 3, 128]))
+                .write_to(&mut png, image::ImageFormat::Png)
+                .unwrap();
+            let encoded = base64::engine::general_purpose::STANDARD.encode(png.get_ref());
+            let formats = prepare(None, None, Some(encoded)).unwrap();
+            assert_eq!(formats[0].1, png.into_inner());
+            let (format, dib) = &formats[1];
+            assert_eq!(*format, 8);
+            assert_eq!(&dib[..4], &40u32.to_le_bytes());
+            assert_eq!(&dib[14..16], &24u16.to_le_bytes());
+            assert_eq!(&dib[16..20], &0u32.to_le_bytes());
+            assert_eq!(&dib[40..], &[3, 2, 1, 0]); // BGR and row padding
+        }
 
         #[test]
         fn transient_clipboard_owner_lock_is_retried_before_enumeration() {
@@ -191,7 +365,7 @@ mod win_paste {
                     wScan: 0,
                     dwFlags: flags,
                     time: 0,
-                    dwExtraInfo: 0,
+                    dwExtraInfo: crate::keyboard_hook::PASTE_TAG,
                 },
             },
         }
@@ -201,13 +375,14 @@ mod win_paste {
     ///
     /// The array is serialized, but still inherits the user's held modifiers.
     /// The caller must use the bounded physical-key/foreground decision boundary.
-    pub fn simulate_ctrl_v() -> Result<(), String> {
+    pub fn simulate_ctrl_v(sequence: u32) -> Result<(), String> {
         let inputs = [
             key(VK_CONTROL, KEYBD_EVENT_FLAGS(0)),
             key(VK_V, KEYBD_EVENT_FLAGS(0)),
             key(VK_V, KEYEVENTF_KEYUP),
             key(VK_CONTROL, KEYEVENTF_KEYUP),
         ];
+        super::verify_sequence(sequence, super::get_clipboard_sequence().ok())?;
         // SAFETY: `inputs` is a valid array of initialized INPUT structs; cbSize
         // matches the system layout.
         let sent = unsafe { SendInput(&inputs, std::mem::size_of::<INPUT>() as i32) };
@@ -234,9 +409,91 @@ mod win_paste {
         #[cfg(target_os = "windows")]
         #[test]
         fn simulate_ctrl_v_signature_is_result() {
-            let _f: fn() -> Result<(), String> = simulate_ctrl_v;
+            let _f: fn(u32) -> Result<(), String> = simulate_ctrl_v;
         }
     }
+}
+
+fn verify_sequence(expected: u32, current: Option<u32>) -> Result<(), String> {
+    if expected == 0 || current != Some(expected) {
+        return Err("Clipboard changed or unavailable".into());
+    }
+    Ok(())
+}
+
+#[test]
+fn only_the_verified_nonzero_clipboard_can_be_pasted() {
+    assert!(verify_sequence(42, Some(42)).is_ok());
+    for (expected, current) in [(42, Some(43)), (42, None), (0, Some(0)), (42, Some(0))] {
+        assert!(verify_sequence(expected, current).is_err());
+    }
+}
+
+#[test]
+fn replacement_during_modifier_wait_never_injects() {
+    use std::cell::Cell;
+    let current = Cell::new(Some(42));
+    let result = inject_when_ready(
+        || current.get() == Some(42),
+        || true,
+        || Duration::ZERO,
+        |_| current.set(Some(43)),
+        || {
+            verify_sequence(42, current.get())?;
+            panic!("cannot paste the replacement")
+        },
+    );
+    assert!(result.is_err());
+}
+
+// The clipboard plugin closes before returning and cannot identify its own
+// write. Automatic paste needs the final sequence verified against the owner.
+#[tauri::command]
+pub async fn write_paste_clipboard(
+    window: tauri::WebviewWindow,
+    generation: Option<u64>,
+    request_id: Option<u64>,
+    source_sequence: Option<u32>,
+    text: Option<String>,
+    html: Option<String>,
+    image: Option<String>,
+) -> Result<u32, String> {
+    #[cfg(target_os = "windows")]
+    return tauri::async_runtime::spawn_blocking(move || {
+        let formats = clipboard_formats::prepare(text, html, image)?;
+        let (tx, rx) = std::sync::mpsc::sync_channel(1);
+        // Serialize the actual write with clipboard plugin access on the UI thread.
+        window
+            .app_handle()
+            .clone()
+            .run_on_main_thread(move || {
+                let write = || clipboard_formats::write(&window, &formats, source_sequence);
+                let result = match (generation, request_id, source_sequence) {
+                    (Some(id), None, None)
+                        if id == crate::NOFOCUS_GENERATION.load(Ordering::SeqCst) =>
+                    {
+                        write()
+                    }
+                    (None, Some(id), Some(_)) => {
+                        // Prevent a newer hotkey from superseding us during the write.
+                        let plain = crate::hotkey::PLAIN_TARGET.lock();
+                        if plain.pending(id) {
+                            write()
+                        } else {
+                            Err("Superseded plain-text paste".into())
+                        }
+                    }
+                    _ => Err("Stale paste request".into()),
+                };
+                let _ = tx.send(result);
+            })
+            .map_err(|e| e.to_string())?;
+        rx.recv().map_err(|e| e.to_string())?
+    })
+    .await
+    .map_err(|e| e.to_string())?;
+    #[cfg(not(target_os = "windows"))]
+    Err("Clipboard sequence unavailable".into())
 }
 
 /// Result of paste: "pasted" if Ctrl+V was sent, "copied" if no current
@@ -247,23 +504,69 @@ pub struct PasteResult {
 }
 
 #[tauri::command]
-pub async fn paste_selected_item(app: tauri::AppHandle) -> Result<PasteResult, AppError> {
-    tauri::async_runtime::spawn_blocking(move || paste_selected_item_inner(app))
-        .await
-        .map_err(|error| AppError::Other(error.to_string()))?
+pub async fn paste_selected_item(
+    app: tauri::AppHandle,
+    generation: Option<u64>,
+    request_id: Option<u64>,
+    sequence: u32,
+) -> Result<PasteResult, AppError> {
+    tauri::async_runtime::spawn_blocking(move || {
+        paste_selected_item_inner(app, generation, request_id, sequence)
+    })
+    .await
+    .map_err(|error| AppError::Other(error.to_string()))?
 }
 
-fn paste_selected_item_inner(app: tauri::AppHandle) -> Result<PasteResult, AppError> {
-    // Read the saved foreground window HWND (set when hotkey was pressed)
-    #[cfg(target_os = "windows")]
-    let target = app
-        .try_state::<crate::PreviousForegroundWindow>()
-        .map(|s| *s.0.lock())
-        .unwrap_or_default();
-    #[cfg(target_os = "windows")]
-    let prev_hwnd = target.window;
+#[cfg(any(test, target_os = "windows"))]
+fn hide_for_plain_paste(visible: bool, pinned: bool, own_target: bool) -> bool {
+    visible && !pinned && !own_target
+}
 
-    if let Some(win) = app.get_webview_window("main") {
+#[cfg(any(test, target_os = "windows"))]
+fn paste_session_current(expected: u64, current: u64, hid: bool, visible: bool) -> bool {
+    // Only our own hide may have advanced the session since the gesture.
+    current == expected.wrapping_add(u64::from(hid)) && (!hid || !visible)
+}
+
+#[test]
+fn plain_paste_preserves_hidden_pinned_and_self_targets() {
+    assert!(hide_for_plain_paste(true, false, false));
+    assert!(!hide_for_plain_paste(false, false, false));
+    assert!(!hide_for_plain_paste(true, true, false));
+    assert!(!hide_for_plain_paste(true, false, true));
+    for visible in [true, false] {
+        assert!(paste_session_current(7, 7, false, visible));
+        assert!(!paste_session_current(7, 8, false, visible));
+    }
+    assert!(paste_session_current(7, 8, true, false));
+    assert!(!paste_session_current(7, 8, true, true));
+    assert!(!paste_session_current(7, 9, true, false));
+}
+
+fn paste_selected_item_inner(
+    app: tauri::AppHandle,
+    generation: Option<u64>,
+    request_id: Option<u64>,
+    sequence: u32,
+) -> Result<PasteResult, AppError> {
+    let copied = PasteResult {
+        status: "copied".into(),
+    };
+    #[cfg(target_os = "windows")]
+    let (expected, target) = if let Some(expected) = generation {
+        (
+            expected,
+            *app.state::<crate::PreviousForegroundWindow>().0.lock(),
+        )
+    } else if let Some(plain) =
+        request_id.and_then(|id| crate::hotkey::PLAIN_TARGET.lock().take(id))
+    {
+        plain
+    } else {
+        return Ok(copied);
+    };
+
+    let hid = if let Some(win) = app.get_webview_window("main") {
         // This function runs on a blocking worker. Complete the native handoff on
         // the window's UI thread before waiting for modifiers or sending input.
         let (done, hidden) = std::sync::mpsc::sync_channel(1);
@@ -271,46 +574,55 @@ fn paste_selected_item_inner(app: tauri::AppHandle) -> Result<PasteResult, AppEr
             // Keep the popup visible for the existing copied toast. Restoring only
             // Explorer's top-level HWND cannot revive a closed F2 edit control.
             #[cfg(target_os = "windows")]
-            if !target.is_alive(is_window_alive) {
-                let _ = done.send(false);
-                return;
+            {
+                let current = *win
+                    .app_handle()
+                    .state::<crate::PreviousForegroundWindow>()
+                    .0
+                    .lock();
+                let now = crate::NOFOCUS_GENERATION.load(Ordering::SeqCst);
+                let visible = crate::WINDOW_VISIBLE.load(Ordering::SeqCst);
+                let valid = if generation.is_some() {
+                    target.is_current(expected, now, current, visible)
+                } else {
+                    expected == now && request_id == Some(crate::hotkey::PLAIN_TARGET.lock().id)
+                };
+                if !valid
+                    || !target.is_alive(is_window_alive)
+                    || generation.is_some_and(crate::keyboard_hook::enter_expired)
+                {
+                    let _ = done.send(None);
+                    return;
+                }
+                if generation.is_none() {
+                    // A temporary topmost boost is not a user pin.
+                    let mode = win.app_handle().state::<crate::CurrentWindowMode>();
+                    let pinned = *mode.0.lock() == crate::WindowMode::Pinned;
+                    let own_target = crate::window::get_hwnd(&win)
+                        .is_some_and(|hwnd| hwnd.0 as isize == target.window);
+                    if !hide_for_plain_paste(visible, pinned, own_target) {
+                        let _ = done.send(Some(false));
+                        return;
+                    }
+                }
+                crate::window::hide_with_target(&win, Some(target.window));
             }
-            #[cfg(target_os = "windows")]
-            if let Some(hwnd) = crate::window::get_hwnd(&win) {
-                restore_before_hide(
-                    hwnd.0 as isize,
-                    prev_hwnd,
-                    is_window_alive,
-                    current_foreground_hwnd,
-                    |target| {
-                        use windows::Win32::Foundation::HWND;
-                        use windows::Win32::UI::WindowsAndMessaging::{
-                            LockSetForegroundWindow, SetForegroundWindow, LSFW_UNLOCK,
-                        };
-                        // SAFETY: target was checked for liveness and visibility;
-                        // the current foreground is still our own window. Failure
-                        // is harmless: the final foreground guard remains mandatory.
-                        unsafe {
-                            let _ = LockSetForegroundWindow(LSFW_UNLOCK);
-                            let _ = SetForegroundWindow(HWND(target as *mut _));
-                        }
-                    },
-                );
-            }
+            #[cfg(not(target_os = "windows"))]
             crate::window::hide_and_clear_state(&win);
-            let _ = done.send(true);
+            let _ = done.send(Some(true));
         })
         .map_err(|error| AppError::Other(error.to_string()))?;
-        if !hidden
+        let Some(hid) = hidden
             .recv()
             .map_err(|error| AppError::Other(error.to_string()))?
-        {
-            info!("paste target absent or closed; keeping copied feedback visible");
-            return Ok(PasteResult {
-                status: "copied".into(),
-            });
-        }
-    }
+        else {
+            info!("paste expired or target unavailable; keeping copied feedback visible");
+            return Ok(copied);
+        };
+        hid
+    } else {
+        return Ok(copied);
+    };
 
     // Wait for the target window to regain focus after our window hides
     std::thread::sleep(Duration::from_millis(50));
@@ -318,21 +630,30 @@ fn paste_selected_item_inner(app: tauri::AppHandle) -> Result<PasteResult, AppEr
     #[cfg(target_os = "windows")]
     {
         let started = std::time::Instant::now();
-        let pasted = inject_when_ready(
-            physical_modifiers_down,
-            || {
-                target_ready(
-                    target,
-                    is_window_alive,
-                    crate::window::focused_control,
-                    current_foreground_hwnd,
-                )
-            },
-            || started.elapsed(),
-            std::thread::sleep,
-            win_paste::simulate_ctrl_v,
-        )
-        .map_err(AppError::Other)?;
+        let paste = || {
+            inject_when_ready(
+                physical_modifiers_down,
+                || {
+                    paste_session_current(
+                        expected,
+                        crate::NOFOCUS_GENERATION.load(Ordering::SeqCst),
+                        hid,
+                        crate::WINDOW_VISIBLE.load(Ordering::SeqCst),
+                    ) && target_ready(
+                        target,
+                        is_window_alive,
+                        crate::window::focused_control,
+                        current_foreground_hwnd,
+                    ) && request_id.is_none_or(|id| id == crate::hotkey::PLAIN_TARGET.lock().id)
+                        && generation.is_none_or(crate::keyboard_hook::claim_injection)
+                },
+                || started.elapsed(),
+                std::thread::sleep,
+                || win_paste::simulate_ctrl_v(sequence),
+            )
+        };
+        let pasted =
+            crate::keyboard_hook::paste_with_replay(generation, paste).map_err(AppError::Other)?;
         if !pasted {
             info!("paste target or held modifiers unsafe; content remains copied");
             return Ok(PasteResult {
@@ -344,20 +665,6 @@ fn paste_selected_item_inner(app: tauri::AppHandle) -> Result<PasteResult, AppEr
     Ok(PasteResult {
         status: "pasted".to_string(),
     })
-}
-
-#[cfg(target_os = "windows")]
-fn restore_before_hide(
-    own: isize,
-    target: isize,
-    alive: impl FnOnce(isize) -> bool,
-    foreground: impl FnOnce() -> isize,
-    restore: impl FnOnce(isize),
-) {
-    // Restore only while relinquishing our own focus, never after a user switch.
-    if own != 0 && target != 0 && target != own && alive(target) && foreground() == own {
-        restore(target);
-    }
 }
 
 /// Read both sides of modifiers that would change the meaning of Ctrl+V/navigation.
@@ -384,7 +691,7 @@ pub(crate) fn physical_modifiers_down() -> bool {
 
 /// Check if a window handle is still valid and visible.
 #[cfg(target_os = "windows")]
-fn is_window_alive(hwnd: isize) -> bool {
+pub(crate) fn is_window_alive(hwnd: isize) -> bool {
     use windows::Win32::Foundation::HWND;
     use windows::Win32::UI::WindowsAndMessaging::{IsWindow, IsWindowVisible};
     let h = HWND(hwnd as *mut _);
@@ -396,7 +703,7 @@ fn is_window_alive(hwnd: isize) -> bool {
 
 /// Get the current foreground window HWND as isize. Returns 0 if none.
 #[cfg(target_os = "windows")]
-fn current_foreground_hwnd() -> isize {
+pub(crate) fn current_foreground_hwnd() -> isize {
     use windows::Win32::UI::WindowsAndMessaging::GetForegroundWindow;
     // SAFETY: GetForegroundWindow takes no arguments and always returns a valid
     // HWND (or null if no foreground window); casting the opaque pointer to
@@ -431,6 +738,8 @@ fn target_ready(
         && should_paste_into_foreground(target.window, foreground())
 }
 
+// Must stay synchronous: the clipboard plugin reads and writes text on the main thread, and
+// two threads of one process that use the clipboard at the same time can corrupt the heap.
 #[tauri::command]
 pub fn get_clipboard_formats() -> Result<Vec<String>, AppError> {
     #[cfg(target_os = "windows")]
@@ -443,7 +752,7 @@ pub fn get_clipboard_formats() -> Result<Vec<String>, AppError> {
     }
 }
 
-#[cfg(target_os = "windows")]
+#[cfg(any(test, target_os = "windows"))]
 fn inject_when_ready(
     mut modifiers_down: impl FnMut() -> bool,
     mut target_ready: impl FnMut() -> bool,
@@ -493,13 +802,12 @@ mod tests {
             saved.clear();
             saved.clear();
             let target = *saved.0.lock();
-            super::restore_before_hide(
+            assert!(!crate::window::foreground::should_restore(
                 1,
                 target.window,
-                |_| true,
-                || 1,
-                |_| panic!("must not restore the previous application"),
-            );
+                true,
+                1
+            ));
             for foreground in [1, 2, 3] {
                 let pasted = super::inject_when_ready(
                     || false,
@@ -598,35 +906,6 @@ mod tests {
             )
             .unwrap();
             assert!(!pasted);
-        }
-    }
-
-    #[cfg(target_os = "windows")]
-    #[test]
-    fn focused_paste_hands_focus_back_only_from_our_own_window() {
-        use std::cell::Cell;
-        for (own, target, foreground, alive, expected) in [
-            (1, 2, 1, true, true),
-            (1, 2, 2, true, false),
-            (1, 2, 3, true, false),
-            (1, 2, 0, true, false),
-            (1, 2, 1, false, false),
-            (1, 0, 1, true, false),
-            (1, 1, 1, true, false),
-            (0, 2, 0, true, false),
-        ] {
-            let restored = Cell::new(false);
-            super::restore_before_hide(
-                own,
-                target,
-                |_| alive,
-                || foreground,
-                |value| {
-                    assert_eq!(value, target);
-                    restored.set(true);
-                },
-            );
-            assert_eq!(restored.get(), expected);
         }
     }
 

@@ -1,10 +1,15 @@
-import { describe, expect, it, vi } from "vitest";
-import { render } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { act, cleanup, fireEvent, render, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { UpdateBanner } from "../UpdateBanner";
 import type { UpdateStatus } from "../../hooks/useUpdater";
 
 describe("UpdateBanner", () => {
+  afterEach(() => {
+    cleanup();
+    vi.useRealTimers();
+  });
+
   function renderBanner(
     status: UpdateStatus,
     callbacks?: Partial<{
@@ -48,9 +53,7 @@ describe("UpdateBanner", () => {
     const banner = container.querySelector(".update-banner");
     expect(banner).not.toBeNull();
     expect(banner?.textContent).toContain("1.6.6");
-    expect(container.querySelectorAll(".update-banner__btn").length).toBe(2);
-    expect(container.querySelector(".update-banner__btn--primary")).not.toBeNull();
-    expect(container.querySelector(".update-banner__btn--secondary")).not.toBeNull();
+    expect(within(container).getAllByRole("button")).toHaveLength(2);
   });
 
   it("calls onDownload when Download button clicked", async () => {
@@ -64,7 +67,7 @@ describe("UpdateBanner", () => {
       { onDownload },
     );
 
-    const button = container.querySelector(".update-banner__btn--primary") as HTMLButtonElement;
+    const button = within(container).getByRole("button", { name: "Download and install" });
     await userEvent.click(button);
     expect(onDownload).toHaveBeenCalledTimes(1);
   });
@@ -80,7 +83,7 @@ describe("UpdateBanner", () => {
       { onDismiss },
     );
 
-    const button = container.querySelector(".update-banner__btn--secondary") as HTMLButtonElement;
+    const button = within(container).getByRole("button", { name: "Later" });
     await userEvent.click(button);
     expect(onDismiss).toHaveBeenCalledTimes(1);
   });
@@ -90,16 +93,20 @@ describe("UpdateBanner", () => {
 
     const banner = container.querySelector(".update-banner");
     expect(banner).not.toBeNull();
-    expect(banner?.textContent).toContain("47");
+    expect(banner?.textContent).toContain("47%");
+    expect(banner?.querySelector(".icon-spin")).toBeInTheDocument();
+    expect(within(container).queryByRole("button")).toBeNull();
   });
 
   it("renders 'ready' state with Restart button", async () => {
     const onRestart = vi.fn();
-    const { container } = renderBanner({ state: "ready" }, { onRestart });
+    const onDismiss = vi.fn();
+    const { container } = renderBanner({ state: "ready" }, { onRestart, onDismiss });
 
-    const button = container.querySelector(".update-banner__btn--primary") as HTMLButtonElement;
-    expect(button).not.toBeNull();
-    await userEvent.click(button);
+    await userEvent.click(within(container).getByRole("button", { name: "Later" }));
+    expect(onDismiss).toHaveBeenCalledTimes(1);
+    expect(onRestart).not.toHaveBeenCalled();
+    await userEvent.click(within(container).getByRole("button", { name: "Restart now" }));
     expect(onRestart).toHaveBeenCalledTimes(1);
   });
 
@@ -110,18 +117,42 @@ describe("UpdateBanner", () => {
 
     const banner = container.querySelector(".update-banner");
     expect(banner).not.toBeNull();
-    expect(banner?.textContent).toContain(message);
+    const alert = within(container).getByRole("alert");
+    expect(alert).toHaveTextContent(message);
+    expect(within(alert).queryByRole("button")).toBeNull();
 
-    const closeBtn = container.querySelector(".update-banner__btn--secondary") as HTMLButtonElement;
+    const closeBtn = within(container).getByRole("button", { name: "Close" });
     await userEvent.click(closeBtn);
     expect(onDismiss).toHaveBeenCalledTimes(1);
   });
 
-  it("uses role='alert' with aria-live='polite' for screen readers", () => {
-    const { container } = renderBanner({ state: "ready" });
-    const banner = container.querySelector(".update-banner");
-    expect(banner).not.toBeNull();
-    expect(banner?.getAttribute("role")).toBe("alert");
-    expect(banner?.getAttribute("aria-live")).toBe("polite");
+  it("shows the full update message only when truncated", () => {
+    vi.useFakeTimers();
+    const { container, queryByRole } = renderBanner({ state: "ready" });
+    const message = container.querySelector(".update-banner__text")!;
+    fireEvent.mouseEnter(message);
+    act(() => vi.advanceTimersByTime(500));
+    expect(queryByRole("tooltip")).toBeNull();
+    fireEvent.mouseLeave(message);
+    Object.defineProperty(message, "scrollWidth", { value: 200 });
+    fireEvent.mouseEnter(message);
+    act(() => vi.advanceTimersByTime(500));
+    expect(queryByRole("tooltip")).toHaveTextContent(message.textContent!);
+  });
+
+  it("announces state changes in one live region without progress or actions", () => {
+    const { getByRole, getByText, rerender } = renderBanner({ state: "idle" });
+    const status = getByRole("status");
+    expect(status).toBeEmptyDOMElement();
+    const actions = { onDownload: vi.fn(), onRestart: vi.fn(), onDismiss: vi.fn() };
+    for (const progress of [15, 42]) {
+      rerender(<UpdateBanner {...actions} status={{ state: "downloading", progress }} />);
+      expect(getByRole("status")).toBe(status);
+      expect(status).toHaveTextContent(/^Downloading update\.\.\.$/);
+      expect(getByText(`${progress}%`)).toHaveAttribute("aria-live", "off");
+    }
+    rerender(<UpdateBanner {...actions} status={{ state: "ready" }} />);
+    expect(status).toHaveTextContent("Update ready");
+    expect(within(status).queryByRole("button")).toBeNull();
   });
 });

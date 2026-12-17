@@ -2,9 +2,9 @@
   "schemaVersion": 1,
   "target": "x86_64-pc-windows-msvc",
   "inputs": {
-    "npm": "c3a2b91c47a4df4300247a09b7a6b6f5a9725096463007aeb614e9ca4c6c690c",
-    "cargo": "b12378775ad226b3f22f556b460ab692b4758876fb049c08f6961e82a56cecaa",
-    "cargoManifest": "4d0a1a0fb7d9d240f576a82b6c8ec9e2d2d30954f59033d94cec8165f8ed4750"
+    "npm": "d4d4d92c80a27dc1d041ae8315511ac1f0ee1d8670f5048f50ade797b27bc0cd",
+    "cargo": "0040221819b8daf051744c25dcbea9f8a94b3c5c8d6ea843be043d573c83130c",
+    "cargoManifest": "9cd062097378fc5bd8e59fe56cd7feb770ffbf76ab0f49d58722cbd52db7695d"
   },
   "native": {
     "rust": "1.89.0",
@@ -1271,12 +1271,12 @@
       ]
     },
     {
-      "id": "cargo:form_urlencoded@1.2.2",
+      "id": "cargo:form_urlencoded@1.2.3",
       "ecosystem": "cargo",
       "name": "form_urlencoded",
-      "version": "1.2.2",
+      "version": "1.2.3",
       "license": "MIT OR Apache-2.0",
-      "source": "https://docs.rs/crate/form_urlencoded/1.2.2/source/",
+      "source": "https://docs.rs/crate/form_urlencoded/1.2.3/source/",
       "notices": [
         "33ed9a8ecf556f161ec5d7e8761712f404d082bf9eeb8f6085d43517b5938be4",
         "954f335b8baf5e1a5748b3a1bf6eeb2ec0b28ae19813f02063d64be005765a76"
@@ -3180,23 +3180,23 @@
       ]
     },
     {
-      "id": "cargo:rustls-webpki@0.103.13",
+      "id": "cargo:rustls-webpki@0.103.17",
       "ecosystem": "cargo",
       "name": "rustls-webpki",
-      "version": "0.103.13",
+      "version": "0.103.17",
       "license": "ISC",
-      "source": "https://docs.rs/crate/rustls-webpki/0.103.13/source/",
+      "source": "https://docs.rs/crate/rustls-webpki/0.103.17/source/",
       "notices": [
         "3ac27594ed56fd079c95a71f8beabc498c5b997ec31e91f4a18e59a5974adb2a"
       ]
     },
     {
-      "id": "cargo:rustls@0.23.36",
+      "id": "cargo:rustls@0.23.49",
       "ecosystem": "cargo",
       "name": "rustls",
-      "version": "0.23.36",
+      "version": "0.23.49",
       "license": "Apache-2.0 OR ISC OR MIT",
-      "source": "https://docs.rs/crate/rustls/0.23.36/source/",
+      "source": "https://docs.rs/crate/rustls/0.23.49/source/",
       "notices": [
         "954f335b8baf5e1a5748b3a1bf6eeb2ec0b28ae19813f02063d64be005765a76",
         "a3320aa8d192a02cc2c9f31ebcceb861d71b737acdff1397d0d8a49361e86e73",
@@ -3372,12 +3372,12 @@
       ]
     },
     {
-      "id": "cargo:serde_json@1.0.149",
+      "id": "cargo:serde_json@1.0.157",
       "ecosystem": "cargo",
       "name": "serde_json",
-      "version": "1.0.149",
+      "version": "1.0.157",
       "license": "MIT OR Apache-2.0",
-      "source": "https://docs.rs/crate/serde_json/1.0.149/source/",
+      "source": "https://docs.rs/crate/serde_json/1.0.157/source/",
       "notices": [
         "30fefc3a7d6a0041541858293bcbea2dde4caa4c0a5802f996a7f7e8c0085652",
         "85ad950cce8752f716dbf49be95b2639172cb49f291336d57f1fdc9989e38179"
@@ -3816,19 +3816,6 @@
       "version": "2.5.3",
       "license": "Apache-2.0 OR MIT",
       "source": "https://docs.rs/crate/tauri-plugin-opener/2.5.3/source/",
-      "notices": [
-        "4bf96504d6e83ce5c6fc7167f1795d9ceaa68e70ab86bc5d08ab93184262bbbe",
-        "89ff9689dcf9dd53968785d05a26f7898bb169dbfcada8d032b3e68cf0d55607",
-        "eb8a6c84630461b352badcab1dbe5d0168c56d377358b2b8c86b51003272d5ef"
-      ]
-    },
-    {
-      "id": "cargo:tauri-plugin-positioner@2.3.1",
-      "ecosystem": "cargo",
-      "name": "tauri-plugin-positioner",
-      "version": "2.3.1",
-      "license": "Apache-2.0 OR MIT",
-      "source": "https://docs.rs/crate/tauri-plugin-positioner/2.3.1/source/",
       "notices": [
         "4bf96504d6e83ce5c6fc7167f1795d9ceaa68e70ab86bc5d08ab93184262bbbe",
         "89ff9689dcf9dd53968785d05a26f7898bb169dbfcada8d032b3e68cf0d55607",
@@ -4499,12 +4486,12 @@
       ]
     },
     {
-      "id": "cargo:url@2.5.8",
+      "id": "cargo:url@2.5.9",
       "ecosystem": "cargo",
       "name": "url",
-      "version": "2.5.8",
+      "version": "2.5.9",
       "license": "MIT OR Apache-2.0",
-      "source": "https://docs.rs/crate/url/2.5.8/source/",
+      "source": "https://docs.rs/crate/url/2.5.9/source/",
       "notices": [
         "7a8093fb4a93f23e2bc9081b53b6187ea14a1c9303e513184726d8cdcbfa418a",
         "954f335b8baf5e1a5748b3a1bf6eeb2ec0b28ae19813f02063d64be005765a76"
@@ -4703,12 +4690,12 @@
       ]
     },
     {
-      "id": "cargo:webpki-roots@1.0.6",
+      "id": "cargo:webpki-roots@1.0.12",
       "ecosystem": "cargo",
       "name": "webpki-roots",
-      "version": "1.0.6",
+      "version": "1.0.12",
       "license": "CDLA-Permissive-2.0",
-      "source": "https://docs.rs/crate/webpki-roots/1.0.6/source/",
+      "source": "https://docs.rs/crate/webpki-roots/1.0.12/source/",
       "notices": [
         "d30183ec6610abca89d6095d5f1dc56ea50248a1001cbb4549fadc3a582f6f9a"
       ]
@@ -5722,60 +5709,12 @@
       ]
     },
     {
-      "id": "npm:@tauri-apps/plugin-autostart@2.5.1",
-      "ecosystem": "npm",
-      "name": "@tauri-apps/plugin-autostart",
-      "version": "2.5.1",
-      "license": "MIT OR Apache-2.0",
-      "source": "https://www.npmjs.com/package/@tauri-apps/plugin-autostart/v/2.5.1",
-      "notices": [
-        "283ea6cc2997a1a70da0049e09adf9317bb60ca1b51279b65196b83a69e1996b",
-        "eb8a6c84630461b352badcab1dbe5d0168c56d377358b2b8c86b51003272d5ef"
-      ]
-    },
-    {
-      "id": "npm:@tauri-apps/plugin-dialog@2.6.0",
-      "ecosystem": "npm",
-      "name": "@tauri-apps/plugin-dialog",
-      "version": "2.6.0",
-      "license": "MIT OR Apache-2.0",
-      "source": "https://www.npmjs.com/package/@tauri-apps/plugin-dialog/v/2.6.0",
-      "notices": [
-        "283ea6cc2997a1a70da0049e09adf9317bb60ca1b51279b65196b83a69e1996b",
-        "eb8a6c84630461b352badcab1dbe5d0168c56d377358b2b8c86b51003272d5ef"
-      ]
-    },
-    {
-      "id": "npm:@tauri-apps/plugin-notification@2.3.3",
-      "ecosystem": "npm",
-      "name": "@tauri-apps/plugin-notification",
-      "version": "2.3.3",
-      "license": "MIT OR Apache-2.0",
-      "source": "https://www.npmjs.com/package/@tauri-apps/plugin-notification/v/2.3.3",
-      "notices": [
-        "283ea6cc2997a1a70da0049e09adf9317bb60ca1b51279b65196b83a69e1996b",
-        "eb8a6c84630461b352badcab1dbe5d0168c56d377358b2b8c86b51003272d5ef"
-      ]
-    },
-    {
       "id": "npm:@tauri-apps/plugin-opener@2.5.3",
       "ecosystem": "npm",
       "name": "@tauri-apps/plugin-opener",
       "version": "2.5.3",
       "license": "MIT OR Apache-2.0",
       "source": "https://www.npmjs.com/package/@tauri-apps/plugin-opener/v/2.5.3",
-      "notices": [
-        "283ea6cc2997a1a70da0049e09adf9317bb60ca1b51279b65196b83a69e1996b",
-        "eb8a6c84630461b352badcab1dbe5d0168c56d377358b2b8c86b51003272d5ef"
-      ]
-    },
-    {
-      "id": "npm:@tauri-apps/plugin-positioner@2.3.1",
-      "ecosystem": "npm",
-      "name": "@tauri-apps/plugin-positioner",
-      "version": "2.3.1",
-      "license": "MIT OR Apache-2.0",
-      "source": "https://www.npmjs.com/package/@tauri-apps/plugin-positioner/v/2.3.1",
       "notices": [
         "283ea6cc2997a1a70da0049e09adf9317bb60ca1b51279b65196b83a69e1996b",
         "eb8a6c84630461b352badcab1dbe5d0168c56d377358b2b8c86b51003272d5ef"
@@ -6671,7 +6610,6 @@
         "https://docs.rs/crate/tauri-plugin-fs/2.4.5/source/LICENSE_APACHE-2.0",
         "https://docs.rs/crate/tauri-plugin-notification/2.3.3/source/LICENSE_APACHE-2.0",
         "https://docs.rs/crate/tauri-plugin-opener/2.5.3/source/LICENSE_APACHE-2.0",
-        "https://docs.rs/crate/tauri-plugin-positioner/2.3.1/source/LICENSE_APACHE-2.0",
         "https://docs.rs/crate/tauri-plugin-process/2.3.1/source/LICENSE_APACHE-2.0",
         "https://docs.rs/crate/tauri-plugin-single-instance/2.4.0/source/LICENSE_APACHE-2.0",
         "https://docs.rs/crate/tauri-plugin-updater/2.10.0/source/LICENSE_APACHE-2.0",
@@ -7342,7 +7280,6 @@
         "https://docs.rs/crate/tauri-plugin-fs/2.4.5/source/LICENSE_MIT",
         "https://docs.rs/crate/tauri-plugin-notification/2.3.3/source/LICENSE_MIT",
         "https://docs.rs/crate/tauri-plugin-opener/2.5.3/source/LICENSE_MIT",
-        "https://docs.rs/crate/tauri-plugin-positioner/2.3.1/source/LICENSE_MIT",
         "https://docs.rs/crate/tauri-plugin-process/2.3.1/source/LICENSE_MIT",
         "https://docs.rs/crate/tauri-plugin-updater/2.10.0/source/LICENSE_MIT",
         "https://docs.rs/crate/tauri-runtime-wry/2.10.0/source/LICENSE_MIT",
@@ -8431,15 +8368,10 @@
         "https://docs.rs/crate/tauri-plugin-fs/2.4.5/source/LICENSE.spdx",
         "https://docs.rs/crate/tauri-plugin-notification/2.3.3/source/LICENSE.spdx",
         "https://docs.rs/crate/tauri-plugin-opener/2.5.3/source/LICENSE.spdx",
-        "https://docs.rs/crate/tauri-plugin-positioner/2.3.1/source/LICENSE.spdx",
         "https://docs.rs/crate/tauri-plugin-process/2.3.1/source/LICENSE.spdx",
         "https://docs.rs/crate/tauri-plugin-single-instance/2.4.0/source/LICENSE.spdx",
         "https://docs.rs/crate/tauri-plugin-updater/2.10.0/source/LICENSE.spdx",
-        "https://unpkg.com/@tauri-apps/plugin-autostart@2.5.1/LICENSE.spdx",
-        "https://unpkg.com/@tauri-apps/plugin-dialog@2.6.0/LICENSE.spdx",
-        "https://unpkg.com/@tauri-apps/plugin-notification@2.3.3/LICENSE.spdx",
         "https://unpkg.com/@tauri-apps/plugin-opener@2.5.3/LICENSE.spdx",
-        "https://unpkg.com/@tauri-apps/plugin-positioner@2.3.1/LICENSE.spdx",
         "https://unpkg.com/@tauri-apps/plugin-process@2.3.1/LICENSE.spdx",
         "https://unpkg.com/@tauri-apps/plugin-updater@2.10.0/LICENSE.spdx"
       ],

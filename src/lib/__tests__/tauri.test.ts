@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { invoke } from "@tauri-apps/api/core";
 import {
   pasteSelectedItem,
+  writePasteClipboard,
   changeHotkey,
   getDataPath,
   changeDataPath,
@@ -34,9 +35,22 @@ describe("tauri wrappers", () => {
     mockInvoke.mockRejectedValueOnce("profile unavailable");
     await expect(isIsolatedBuild()).rejects.toBe("profile unavailable");
   });
-  it("pasteSelectedItem invokes correct command", async () => {
-    await pasteSelectedItem();
-    expect(mockInvoke).toHaveBeenCalledWith("paste_selected_item");
+  it("binds automatic paste to the native write and original popup", async () => {
+    mockInvoke.mockResolvedValueOnce(42);
+    const sequence = await writePasteClipboard({ generation: 7, text: "hello" });
+    await pasteSelectedItem({ generation: 7 }, sequence);
+    expect(mockInvoke).toHaveBeenCalledWith("write_paste_clipboard", {
+      generation: 7,
+      text: "hello",
+    });
+    expect(mockInvoke).toHaveBeenCalledWith("paste_selected_item", { generation: 7, sequence: 42 });
+  });
+
+  it("rejects an unavailable write sequence", async () => {
+    mockInvoke.mockResolvedValueOnce(0);
+    await expect(writePasteClipboard({ generation: 7, image: "image" })).rejects.toThrow(
+      "sequence unavailable",
+    );
   });
 
   it("changeHotkey passes shortcutStr", async () => {
@@ -81,9 +95,10 @@ describe("tauri wrappers", () => {
   });
 
   it("readImageThumbnail invokes read_image_thumbnail with path and maxDim", async () => {
-    mockInvoke.mockResolvedValue("data:image/png;base64,aGVsbG8=" as never);
+    const thumbnail = { src: "data:image/png;base64,aGVsbG8=", width: 3840, height: 2160 };
+    mockInvoke.mockResolvedValue(thumbnail as never);
     const result = await readImageThumbnail("C:\\images\\abc.png", 96);
-    expect(result).toBe("data:image/png;base64,aGVsbG8=");
+    expect(result).toEqual(thumbnail);
     expect(mockInvoke).toHaveBeenCalledWith("read_image_thumbnail", {
       path: "C:\\images\\abc.png",
       maxDim: 96,
@@ -117,6 +132,6 @@ describe("tauri wrappers", () => {
 
   it("propagates invoke errors", async () => {
     mockInvoke.mockRejectedValue(new Error("command failed") as never);
-    await expect(pasteSelectedItem()).rejects.toThrow("command failed");
+    await expect(pasteSelectedItem({ requestId: 7 }, 42)).rejects.toThrow("command failed");
   });
 });

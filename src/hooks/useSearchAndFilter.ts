@@ -1,14 +1,27 @@
 import { useState, useEffect, useCallback, useRef } from "react";
+import { isLikelySecret } from "../lib/secrets";
+import { getTranslation } from "../lib/i18n";
 import { useDebouncedValue } from "./useDebouncedValue";
 import { SEARCH_DEBOUNCE_MS } from "../lib/constants";
 import { searchItems, type SearchResponse, type FilterCounts } from "../lib/tauri";
 import type { ClipboardEntry, SearchMode, TypeFilter } from "../types/clipboard";
 
-export function useSearchAndFilter(maxHistorySize: number, refreshKey: number) {
+function searchKey(...inputs: (string | null)[]): string {
+  return JSON.stringify(inputs);
+}
+
+const EMPTY_RESULTS: ClipboardEntry[] = [];
+
+export function useSearchAndFilter(
+  maxHistorySize: number,
+  refreshKey: number,
+  initialTypeFilter: TypeFilter | (() => TypeFilter) = "all",
+) {
   const [query, setQuery] = useState("");
   const [searchMode, setSearchMode] = useState<SearchMode>("fuzzy");
-  const [typeFilter, setTypeFilter] = useState<TypeFilter>("all");
+  const [typeFilter, setTypeFilter] = useState<TypeFilter>(initialTypeFilter);
   const [appFilter, setAppFilter] = useState<string | null>(null);
+  const [tagFilter, setTagFilter] = useState<string | null>(null);
 
   const debouncedQuery = useDebouncedValue(query, SEARCH_DEBOUNCE_MS);
 
@@ -30,13 +43,32 @@ export function useSearchAndFilter(maxHistorySize: number, refreshKey: number) {
   });
   const [appCounts, setAppCounts] = useState<Record<string, number>>({});
   const [appLastUsed, setAppLastUsed] = useState<Record<string, string>>({});
+  const [tagCounts, setTagCounts] = useState<Record<string, number>>({});
   const [regexError, setRegexError] = useState<string | null>(null);
+  /** The last settled search can lag behind the inputs during debounce and IPC. */
+  const [completed, setCompleted] = useState<{ key: string; error?: string } | null>(null);
+  const searchPending =
+    completed?.key !== searchKey(query, searchMode, typeFilter, appFilter, tagFilter);
 
   // Stale response protection
   const requestCounter = useRef(0);
 
+  // Remove immediately and keep concurrent search responses from flashing the clips
+  // back into view. The database refresh after success or failure is authoritative.
+  const deleting = useRef(new Set<number>());
+  const hideDuringDelete = useCallback((ids: number[]) => {
+    for (const id of ids) deleting.current.add(id);
+    const hidden = new Set(ids);
+    setFiltered((items) => items.filter((item) => !hidden.has(item.id)));
+    return () => {
+      requestCounter.current++;
+      for (const id of ids) deleting.current.delete(id);
+    };
+  }, []);
+
   const doSearch = useCallback(async () => {
     const seq = ++requestCounter.current;
+    const key = searchKey(debouncedQuery, searchMode, typeFilter, appFilter, tagFilter);
 
     // Validate regex client-side for user-friendly error message.
     // Rust also validates (different regex engine), and its result is
@@ -58,6 +90,7 @@ export function useSearchAndFilter(maxHistorySize: number, refreshKey: number) {
         search_mode: searchMode,
         type_filter: typeFilter,
         app_filter: appFilter,
+        tag_filter: tagFilter,
         limit: maxHistorySize,
       });
 
@@ -71,8 +104,10 @@ export function useSearchAndFilter(maxHistorySize: number, refreshKey: number) {
       const newNoteMatchMap = new Map<number, readonly [number, number][]>();
 
       for (const result of response.items) {
-        // Extract the ClipboardEntry (all fields except matches)
-        const { matches, ...entry } = result;
+        if (deleting.current.has(result.id)) continue;
+        // A quoted value may end just past the preview. Only the flag belongs on the row.
+        const { matches, mask_context, ...entry } = result;
+        if (mask_context && isLikelySecret(entry.content + mask_context)) entry.sensitive = true;
         items.push(entry);
 
         // Build match maps for highlighting
@@ -80,6 +115,17 @@ export function useSearchAndFilter(maxHistorySize: number, refreshKey: number) {
           for (const m of matches) {
             if (m.indices.length > 0) {
               if (m.field === "content") {
+                if (m.excerpt) {
+                  const { before, text, after } = m.excerpt;
+                  if (isLikelySecret(before + text + after)) entry.sensitive = true;
+                  else {
+                    // A long run of printable ASCII (including wrapped PEM) can
+                    // start before the context. Use the checked prefix and discard
+                    // the excerpt's offsets, without masking ordinary unspaced prose.
+                    if (/^[!-~]{200,}$/.test(before.replace(/[\r\n]/g, ""))) continue;
+                    entry.matchExcerpt = text;
+                  }
+                }
                 newMatchMap.set(entry.id, m.indices);
               } else if (m.field === "source_title") {
                 newTitleMatchMap.set(entry.id, m.indices);
@@ -92,20 +138,27 @@ export function useSearchAndFilter(maxHistorySize: number, refreshKey: number) {
       }
 
       setFiltered(items);
+      setCompleted({ key });
       setMatchMap(newMatchMap);
       setTitleMatchMap(newTitleMatchMap);
       setNoteMatchMap(newNoteMatchMap);
       setFilterCounts(response.filter_counts);
       setAppCounts(response.app_counts);
       setAppLastUsed(response.app_last_used);
+      setTagCounts(response.tag_counts ?? {});
       // Use Rust-side regex_error as authoritative (different engine than JS),
       // but prefer client-side error message for display since it's more descriptive.
-      setRegexError(response.regex_error ? (clientRegexError ?? "Invalid regex") : null);
+      setRegexError(
+        response.regex_error ? (clientRegexError ?? getTranslation("search.invalidRegex")) : null,
+      );
     } catch (e) {
       if (seq !== requestCounter.current) return;
+      setFiltered(EMPTY_RESULTS);
+      setRegexError(null);
+      setCompleted({ key, error: e instanceof Error ? e.message : String(e) });
       console.error("search_items failed:", e);
     }
-  }, [debouncedQuery, searchMode, typeFilter, appFilter, maxHistorySize]);
+  }, [debouncedQuery, searchMode, typeFilter, appFilter, tagFilter, maxHistorySize]);
 
   // Run search whenever inputs change or refreshKey bumps.
   // The async IPC call sets state in its .then() callback, not synchronously.
@@ -124,6 +177,10 @@ export function useSearchAndFilter(maxHistorySize: number, refreshKey: number) {
     }
   }, [appFilter, appCounts]);
 
+  // The tag filter is never cleared on its own: a tab with no clips of the tag must show
+  // nothing, not unrelated clips that could be pasted by mistake. Settings clears or
+  // renames it when the tag itself is deleted or renamed.
+
   return {
     query,
     setQuery,
@@ -135,13 +192,29 @@ export function useSearchAndFilter(maxHistorySize: number, refreshKey: number) {
     setAppFilter,
     appCounts,
     appLastUsed,
-    filtered,
+    tagFilter,
+    setTagFilter,
+    tagCounts,
+    // The same rows drive list clicks, keyboard navigation and batch actions.
+    filtered: searchPending || regexError ? EMPTY_RESULTS : filtered,
+    hideDuringDelete,
     matchMap,
     titleMatchMap,
     noteMatchMap,
     filterCounts,
     hasImages,
     hasNotes,
-    regexError,
+    regexError: searchPending ? null : regexError,
+    searchPending,
+    failure:
+      !searchPending && completed?.error !== undefined
+        ? {
+            reason: completed.error,
+            onRetry: () => {
+              setCompleted(null);
+              void doSearch();
+            },
+          }
+        : undefined,
   };
 }

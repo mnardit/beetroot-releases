@@ -1,0 +1,339 @@
+/* Tag editor dialog */
+.tag-editor-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-dialog);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--sp-16);
+  background: var(--scrim);
+}
+
+.tag-editor {
+  display: flex;
+  flex-direction: column;
+  inline-size: min(100%, var(--dialog-w));
+  max-block-size: 100%;
+  overflow: auto;
+  background: var(--surface-raised);
+  color: var(--ink);
+  border: var(--hairline-w) solid var(--hairline);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-lg);
+}
+
+.tag-editor__header {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-8);
+  min-block-size: var(--bar-action);
+  padding: var(--sp-4);
+  padding-inline-start: var(--sp-16);
+}
+
+.tag-editor__title {
+  font: var(--text-subtitle-weight) var(--text-subtitle-size) / var(--text-subtitle-line-height)
+    var(--font-ui);
+}
+
+.tag-editor__close,
+.tag-editor__remove {
+  display: grid;
+  place-items: center;
+  flex: none;
+  inline-size: var(--control-sm);
+  block-size: var(--control-sm);
+  background: none;
+  border: none;
+  border-radius: var(--radius-md);
+  color: var(--ink-muted);
+  cursor: pointer;
+}
+
+.tag-editor__close {
+  inline-size: var(--control-md);
+  block-size: var(--control-md);
+}
+
+.tag-editor__close svg,
+.tag-editor__create svg {
+  flex: none;
+  inline-size: var(--icon-md);
+  block-size: var(--icon-md);
+}
+
+.tag-editor__check svg {
+  inline-size: var(--icon-xs);
+  block-size: var(--icon-xs);
+}
+
+.tag-editor__close:hover,
+.tag-editor__remove:hover {
+  background: var(--fill-subtle);
+  color: var(--ink);
+}
+
+.tag-editor__close:active,
+.tag-editor__remove:active {
+  background: var(--surface-selected);
+}
+
+.tag-editor__field {
+  flex: none;
+  padding: var(--sp-4) var(--sp-12) var(--sp-8);
+}
+
+.tag-editor__input {
+  inline-size: 100%;
+  min-inline-size: 0;
+  min-block-size: max(var(--control-lg), var(--text-body-line-height) + var(--sp-12));
+  padding-inline: var(--sp-8);
+  border: var(--hairline-w) solid var(--border-control);
+  border-radius: var(--radius-md);
+  background: var(--surface-window);
+  color: var(--ink);
+  font: var(--text-body-weight) var(--text-body-size) / var(--text-body-line-height) var(--font-ui);
+}
+
+.tag-editor__input::placeholder {
+  color: var(--ink-muted);
+}
+
+.tag-editor__input:hover {
+  border-color: var(--ink-muted);
+}
+
+.tag-editor__input:focus {
+  outline: var(--focus-w) solid var(--focus-ring);
+  outline-offset: calc(-1 * var(--hairline-w));
+}
+
+:root .tag-editor__input[aria-invalid="true"] {
+  border-color: var(--danger);
+  outline-offset: var(--focus-w);
+}
+
+.tag-editor__list {
+  min-block-size: var(--control-lg);
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+  padding-block-end: var(--sp-4);
+  padding-inline-start: var(--sp-4);
+}
+
+.tag-editor__row,
+.tag-editor__create,
+.tag-editor__label {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-8);
+  min-block-size: max(var(--control-lg), var(--text-body-line-height) + var(--sp-12));
+  font: var(--text-body-weight) var(--text-body-size) / var(--text-body-line-height) var(--font-ui);
+}
+
+.tag-editor__row,
+.tag-editor__create {
+  padding-inline: var(--sp-12) var(--sp-4);
+  border-radius: var(--radius-sm);
+  color: var(--ink);
+}
+
+.tag-editor__create {
+  inline-size: 100%;
+  background: none;
+  border: none;
+  text-align: start;
+  cursor: pointer;
+}
+
+.tag-editor__row:hover,
+.tag-editor__create:hover {
+  --check-border: var(--ink-muted);
+  --border-control: var(--ink-muted);
+  background: var(--fill-subtle);
+}
+
+/* Only highlight the field's match while the caret is in the field. */
+.tag-editor__field:focus-within + .tag-editor__list .tag-editor__row--target,
+.tag-editor__row:focus-within,
+.tag-editor__create:focus {
+  --check-border: var(--ink-muted);
+  --border-control: var(--ink-muted);
+  background: var(--surface-selected);
+}
+
+.tag-editor__label {
+  position: relative;
+  flex: 1;
+  min-inline-size: 0;
+  cursor: pointer;
+}
+
+/* Keep the native checkbox and its label as the hit area. Draw the visible box alongside it. */
+.tag-editor__label .tag-editor__option {
+  position: absolute;
+  inline-size: var(--hit-min);
+  block-size: var(--hit-min);
+  opacity: 0;
+  cursor: pointer;
+}
+
+.tag-editor__check {
+  display: grid;
+  place-items: center;
+  flex: none;
+  inline-size: var(--icon-md);
+  block-size: var(--icon-md);
+  border: var(--hairline-w) solid var(--border-control);
+  border-radius: var(--radius-sm);
+  background: var(--surface-window);
+  color: var(--on-accent);
+}
+
+.tag-editor__option:is(:checked, :indeterminate) + .tag-editor__check {
+  background: var(--accent);
+  border-color: var(--check-border, var(--accent));
+}
+
+.tag-editor__option:focus-visible + .tag-editor__check {
+  outline: var(--focus-w) solid var(--focus-ring);
+  outline-offset: var(--focus-w);
+}
+
+.tag-editor__option:is(:checked, :indeterminate):focus-visible + .tag-editor__check {
+  outline-color: var(--ink);
+  box-shadow: 0 0 0 var(--focus-w) var(--surface-window);
+}
+
+.tag-editor__name {
+  flex: 1;
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tag-editor__error,
+.tag-editor__count,
+.tag-editor__footer {
+  font: var(--text-caption-weight) var(--text-caption-size) / var(--text-caption-line-height)
+    var(--font-ui-small);
+  color: var(--ink-muted);
+}
+
+.tag-editor__count {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}
+
+.tag-editor__end {
+  flex: 0 0 var(--control-sm);
+}
+
+.tag-editor__footer,
+.tag-editor__error {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-6);
+  flex: none;
+}
+
+.tag-editor__status,
+.tag-editor__footer {
+  padding: var(--sp-8) var(--sp-16);
+}
+
+.tag-editor__footer {
+  border-block-start: var(--hairline-w) solid var(--hairline);
+}
+
+.tag-editor__footer span {
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+
+.tag-editor__empty {
+  font: var(--text-label-weight) var(--text-label-size) / var(--text-label-line-height)
+    var(--font-ui);
+  padding: var(--sp-4) var(--sp-12);
+  color: var(--ink-muted);
+}
+
+.tag-editor__field .tag-editor__error {
+  padding-block-start: var(--sp-8);
+}
+
+.tag-editor__error {
+  color: var(--danger);
+}
+
+.tag-editor__remove svg,
+.tag-editor__error svg {
+  flex: none;
+  inline-size: var(--icon-sm);
+  block-size: var(--icon-sm);
+}
+
+.tag-editor__status .bar-button {
+  --bar-sm: max(var(--control-sm), var(--text-label-line-height) + var(--sp-8));
+  margin-inline-start: auto;
+}
+
+@container popup (width < calc(400em / 13)) {
+  .tag-editor-overlay {
+    padding: var(--sp-8);
+  }
+
+  .tag-editor__footer,
+  .tag-editor__status {
+    padding-block: var(--sp-4);
+  }
+}
+
+@media (forced-colors: active) {
+  .tag-editor-overlay {
+    background: none;
+  }
+
+  .tag-editor {
+    border-color: CanvasText;
+  }
+
+  .tag-editor__row:hover,
+  .tag-editor__create:hover {
+    outline: var(--hairline-w) solid Highlight;
+    outline-offset: calc(-1 * var(--hairline-w));
+  }
+
+  .tag-editor__field:focus-within + .tag-editor__list .tag-editor__row--target,
+  .tag-editor__row:focus-within,
+  .tag-editor__create:focus {
+    forced-color-adjust: none;
+    --ink: HighlightText;
+    --ink-muted: HighlightText;
+    --surface-window: Highlight;
+    --hairline: HighlightText;
+    --fill-subtle: transparent;
+    background: Highlight;
+    color: HighlightText;
+  }
+
+  .tag-editor__option:is(:checked, :indeterminate) + .tag-editor__check {
+    forced-color-adjust: none;
+    background: Highlight;
+    border-color: HighlightText;
+    color: HighlightText;
+  }
+
+  .tag-editor .tag-editor__option:focus-visible + .tag-editor__check {
+    outline-color: HighlightText;
+    box-shadow: none;
+  }
+
+  .tag-editor__status .bar-button {
+    border-color: ButtonBorder;
+  }
+}

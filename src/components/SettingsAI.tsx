@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from "react";
-import { IconCheck, IconX } from "@tabler/icons-react";
+import { IconAlertCircle, IconCheck, IconX } from "@tabler/icons-react";
 import { useTranslation } from "../lib/i18n";
 import type {
   AIProvider,
@@ -13,12 +13,16 @@ import type {
 import {
   MAX_QUICK_ACCESS_PROMPTS,
   MAX_CUSTOM_PROMPTS,
+  MAX_LOCAL_MODEL_LENGTH,
   getPromptLabel,
   normalizeLocalEndpoint,
 } from "../lib/settings";
 import { testLocalEndpoint, listLocalModels } from "../lib/tauri";
 
-import { CloudKeyEditor } from "./CloudKeyEditor";
+import { SettingsRow, SettingsSegments, SettingsInput, SettingsSelect } from "./SettingsRow";
+import { useSettingsInput } from "../hooks/useSettingsInput";
+import { Tooltip } from "./Tooltip";
+import { CloudKeyEditor, KeyMigrationRecovery } from "./CloudKeyEditor";
 
 export interface KeySettingsProps {
   keyStatuses: Record<CloudProvider, boolean>;
@@ -27,6 +31,8 @@ export interface KeySettingsProps {
   onKeysChanged: () => Promise<void>;
   onRetryKeys: () => void;
 }
+
+type CommitResult = boolean | void | Promise<boolean | void>;
 
 interface SettingsAIProps extends KeySettingsProps {
   aiProvider: AIProvider;
@@ -42,9 +48,9 @@ interface SettingsAIProps extends KeySettingsProps {
   onGeminiModelChange: (model: GeminiModel) => void;
   onAnthropicModelChange: (model: AnthropicModel) => void;
   onDeepSeekModelChange: (model: DeepSeekModel) => void;
-  onLocalEndpointChange: (endpoint: string) => void;
-  onLocalModelChange: (model: string) => void;
-  onPromptsChange: (prompts: CustomAIPrompt[]) => void;
+  onLocalEndpointChange: (endpoint: string, typed?: boolean) => CommitResult;
+  onLocalModelChange: (model: string, typed?: boolean) => CommitResult;
+  onPromptsChange: (prompts: CustomAIPrompt[], typed?: boolean) => CommitResult;
 }
 
 function isBuiltin(id: string): boolean {
@@ -99,18 +105,28 @@ export function SettingsAI({
   const [localTestStatus, setLocalTestStatus] = useState<
     "idle" | "testing" | "connected" | "failed"
   >("idle");
-  const [localPreset, setLocalPreset] = useState<"lmstudio" | "ollama" | "custom">(() => {
-    if (localEndpoint === "http://127.0.0.1:1234") return "lmstudio";
-    if (localEndpoint === "http://127.0.0.1:11434") return "ollama";
-    return "custom";
-  });
+  const { input: endpoint, commit: commitEndpoint } = useSettingsInput(
+    localEndpoint,
+    (v) => onLocalEndpointChange(v, true),
+    () => {
+      localRequestRef.current++;
+      setLocalTestStatus("idle");
+    },
+  );
+  const localPreset =
+    localEndpoint === "http://127.0.0.1:1234"
+      ? "lmstudio"
+      : localEndpoint === "http://127.0.0.1:11434"
+        ? "ollama"
+        : "custom";
   const [availableModels, setAvailableModels] = useState<string[]>([]);
   const canonicalEndpoint = normalizeLocalEndpoint(localEndpoint);
   // Auto-fetch Ollama models on mount
   useEffect(() => {
-    const generation = ++localRequestRef.current;
+    const generation = localRequestRef.current;
     if (localPreset === "ollama" && canonicalEndpoint) {
       listLocalModels(canonicalEndpoint)
+        .then((models) => models.filter((m) => m.length <= MAX_LOCAL_MODEL_LENGTH))
         .then((models) => {
           if (mountedRef.current && generation === localRequestRef.current)
             setAvailableModels(models);
@@ -128,15 +144,20 @@ export function SettingsAI({
     (p) => p.quickAccess && (p.type || "text") === "image",
   ).length;
 
+  function quickMenuFull(type = "text") {
+    return (type === "image" ? imageQuickCount : textQuickCount) >= MAX_QUICK_ACCESS_PROMPTS;
+  }
+
   async function handleTestLocalConnection() {
-    if (!localEndpoint) return;
+    const ep = normalizeLocalEndpoint(endpoint.value);
     const generation = ++localRequestRef.current;
     const current = () => mountedRef.current && generation === localRequestRef.current;
+    if (!(await commitEndpoint()) || !ep || !current()) return;
+    if (endpoint.value === localEndpoint && ep !== localEndpoint) {
+      if ((await onLocalEndpointChange(ep)) === false || !current()) return;
+    }
     setLocalTestStatus("testing");
     try {
-      const ep = normalizeLocalEndpoint(localEndpoint);
-      if (!ep) throw new Error("Invalid local endpoint");
-      onLocalEndpointChange(ep);
       const result = await testLocalEndpoint(ep);
       if (!current()) return;
       if (result.ok) {
@@ -145,6 +166,7 @@ export function SettingsAI({
           if (current()) setLocalTestStatus("idle");
         }, 3000);
         listLocalModels(ep)
+          .then((models) => models.filter((m) => m.length <= MAX_LOCAL_MODEL_LENGTH))
           .then((models) => {
             if (!current()) return;
             setAvailableModels(models);
@@ -174,7 +196,15 @@ export function SettingsAI({
   }
 
   function handleUpdatePrompt(id: string, field: "name" | "prompt" | "type", value: string) {
-    onPromptsChange(customAIPrompts.map((p) => (p.id === id ? { ...p, [field]: value } : p)));
+    return onPromptsChange(
+      customAIPrompts.map((p) => {
+        if (p.id !== id) return p;
+        const updated = { ...p, [field]: value };
+        if (field === "type" && p.quickAccess && quickMenuFull(value)) updated.quickAccess = false;
+        return updated;
+      }),
+      field !== "type",
+    );
   }
 
   function handleToggleQuickAccess(id: string, checked: boolean) {
@@ -186,410 +216,341 @@ export function SettingsAI({
   }
 
   return (
-    <div className="settings__field">
-      <label className="settings__label">{t("settings.ai")}</label>
-
-      {/* Provider selector */}
-      <div className="settings__options" role="radiogroup" aria-label={t("settings.aiProvider")}>
-        {(["openai", "gemini", "anthropic", "deepseek", "local"] as const).map((p) => {
-          const labelKey =
-            p === "openai"
-              ? "settings.aiProviderOpenai"
-              : p === "gemini"
-                ? "settings.aiProviderGemini"
-                : p === "anthropic"
-                  ? "settings.aiProviderAnthropic"
-                  : p === "deepseek"
-                    ? "settings.aiProviderDeepSeek"
-                    : "settings.aiProviderLocal";
-          const isSelected = aiProvider === p;
-          return (
-            <button
-              key={p}
-              type="button"
-              role="radio"
-              aria-checked={isSelected}
-              className={`settings__chip ${isSelected ? "settings__chip--active" : ""}`}
-              onClick={() => {
-                localRequestRef.current++;
-                setLocalTestStatus("idle");
-                onProviderChange(p);
-              }}
-            >
-              {t(labelKey)}
-            </button>
-          );
-        })}
-      </div>
-
-      {aiProvider !== "local" && (
-        <CloudKeyEditor
-          key={aiProvider}
-          provider={aiProvider}
-          hasKey={keyStatuses[aiProvider]}
-          ready={keysReady}
-          migrationError={keysError}
-          onKeysChanged={onKeysChanged}
-          onRetry={onRetryKeys}
+    <>
+      <SettingsRow field="aiProvider" label={t("settings.aiProvider")} stacked>
+        <SettingsSegments
+          value={aiProvider}
+          options={
+            [
+              { value: "openai", label: t("settings.aiProviderOpenai") },
+              { value: "gemini", label: t("settings.aiProviderGemini") },
+              { value: "anthropic", label: t("settings.aiProviderAnthropic") },
+              { value: "deepseek", label: t("settings.aiProviderDeepSeek") },
+              { value: "local", label: t("settings.aiProviderLocal") },
+            ] as const
+          }
+          onChange={(provider) => {
+            localRequestRef.current++;
+            setLocalTestStatus("idle");
+            onProviderChange(provider);
+          }}
         />
+      </SettingsRow>
+      {(aiProvider !== "local" || keysError) && (
+        <SettingsRow
+          label={t("settings.aiKeyInput")}
+          error={keysError && aiProvider === "local" ? t("settings.aiMigrationError") : undefined}
+          stacked
+        >
+          {aiProvider !== "local" && (
+            <CloudKeyEditor
+              key={aiProvider}
+              provider={aiProvider}
+              hasKey={keyStatuses[aiProvider]}
+              ready={keysReady}
+              migrationError={keysError}
+              onKeysChanged={onKeysChanged}
+            />
+          )}
+          {keysError && <KeyMigrationRecovery onRetry={onRetryKeys} />}
+        </SettingsRow>
       )}
-
-      {/* OpenAI config */}
       {aiProvider === "openai" && (
-        <>
-          <div className="settings__ai-description">{t("settings.aiDescription")}</div>
-          <div
-            className="settings__options settings__section-gap"
-            role="radiogroup"
-            aria-label={t("aria.aiModelGroup")}
-          >
-            {(["gpt-5.4-nano", "gpt-5.4-mini"] as const).map((m) => (
-              <button
-                key={m}
-                className={`settings__chip ${openaiModel === m ? "settings__chip--active" : ""}`}
-                role="radio"
-                aria-checked={openaiModel === m}
-                onClick={() => onModelChange(m)}
-              >
-                {m}
-              </button>
-            ))}
-          </div>
+        <SettingsRow
+          field="openaiModel"
+          label={t("settings.aiModel")}
+          description={t("settings.aiDescription")}
+          stacked
+        >
+          <SettingsSegments
+            value={openaiModel}
+            options={
+              [
+                { value: "gpt-6-luna", label: "gpt-6-luna" },
+                { value: "gpt-6.1-terra", label: "gpt-6.1-terra" },
+              ] as const
+            }
+            onChange={onModelChange}
+          />
           <div className="settings__ai-model-desc">
-            {openaiModel === "gpt-5.4-nano"
+            {openaiModel === "gpt-6-luna"
               ? t("settings.aiModelNanoDesc")
               : t("settings.aiModelMiniDesc")}
           </div>
-        </>
+        </SettingsRow>
       )}
-
-      {/* Gemini config */}
       {aiProvider === "gemini" && (
-        <>
-          <div className="settings__ai-description">{t("settings.geminiDescription")}</div>
-          <div
-            className="settings__options settings__section-gap"
-            role="radiogroup"
-            aria-label={t("aria.aiModelGroup")}
-          >
-            {(["gemini-2.5-flash-lite", "gemini-2.5-flash"] as const).map((m) => (
-              <button
-                key={m}
-                className={`settings__chip ${geminiModel === m ? "settings__chip--active" : ""}`}
-                role="radio"
-                aria-checked={geminiModel === m}
-                onClick={() => onGeminiModelChange(m)}
-              >
-                {m}
-              </button>
-            ))}
-          </div>
+        <SettingsRow
+          field="geminiModel"
+          label={t("settings.aiModel")}
+          description={t("settings.geminiDescription")}
+          stacked
+        >
+          <SettingsSegments
+            value={geminiModel}
+            options={
+              [
+                { value: "gemini-3.5-flash-lite", label: "gemini-3.5-flash-lite" },
+                { value: "gemini-3.8-flash", label: "gemini-3.8-flash" },
+              ] as const
+            }
+            onChange={onGeminiModelChange}
+          />
           <div className="settings__ai-model-desc">
-            {geminiModel === "gemini-2.5-flash-lite"
+            {geminiModel === "gemini-3.5-flash-lite"
               ? t("settings.geminiModelFlashLiteDesc")
               : t("settings.geminiModelFlashDesc")}
           </div>
-        </>
+        </SettingsRow>
       )}
-
-      {/* Anthropic config */}
       {aiProvider === "anthropic" && (
-        <>
-          <div className="settings__ai-description">{t("settings.anthropicDescription")}</div>
-          <div
-            className="settings__options settings__section-gap"
-            role="radiogroup"
-            aria-label={t("aria.aiModelGroup")}
-          >
-            {(["claude-haiku-4-5", "claude-sonnet-4-6"] as const).map((m) => (
-              <button
-                key={m}
-                className={`settings__chip ${anthropicModel === m ? "settings__chip--active" : ""}`}
-                role="radio"
-                aria-checked={anthropicModel === m}
-                onClick={() => onAnthropicModelChange(m)}
-              >
-                {m}
-              </button>
-            ))}
-          </div>
+        <SettingsRow
+          field="anthropicModel"
+          label={t("settings.aiModel")}
+          description={t("settings.anthropicDescription")}
+          stacked
+        >
+          <SettingsSegments
+            value={anthropicModel}
+            options={
+              [
+                { value: "claude-haiku-5-5", label: "claude-haiku-5-5" },
+                { value: "claude-sonnet-5-5", label: "claude-sonnet-5-5" },
+              ] as const
+            }
+            onChange={onAnthropicModelChange}
+          />
           <div className="settings__ai-model-desc">
-            {anthropicModel === "claude-haiku-4-5"
+            {anthropicModel === "claude-haiku-5-5"
               ? t("settings.anthropicModelHaikuDesc")
               : t("settings.anthropicModelSonnetDesc")}
           </div>
-        </>
+        </SettingsRow>
       )}
-
-      {/* DeepSeek config */}
       {aiProvider === "deepseek" && (
-        <>
-          <div className="settings__ai-description">{t("settings.deepseekDescription")}</div>
-          <div
-            className="settings__options settings__section-gap"
-            role="radiogroup"
-            aria-label={t("aria.aiModelGroup")}
-          >
-            {(["deepseek-chat", "deepseek-reasoner"] as const).map((m) => (
-              <button
-                key={m}
-                className={`settings__chip ${deepseekModel === m ? "settings__chip--active" : ""}`}
-                role="radio"
-                aria-checked={deepseekModel === m}
-                onClick={() => onDeepSeekModelChange(m)}
-              >
-                {m}
-              </button>
-            ))}
-          </div>
+        <SettingsRow
+          field="deepseekModel"
+          label={t("settings.aiModel")}
+          description={t("settings.deepseekDescription")}
+          stacked
+        >
+          <SettingsSegments
+            value={deepseekModel}
+            options={
+              [
+                { value: "deepseek-flash", label: "deepseek-flash" },
+                { value: "deepseek-flash-thinking", label: "deepseek-flash-thinking" },
+              ] as const
+            }
+            onChange={onDeepSeekModelChange}
+          />
           <div className="settings__ai-model-desc">
-            {deepseekModel === "deepseek-chat"
+            {deepseekModel === "deepseek-flash"
               ? t("settings.deepseekModelChatDesc")
               : t("settings.deepseekModelReasonerDesc")}
           </div>
-        </>
+        </SettingsRow>
       )}
 
-      {/* Local LLM config */}
       {aiProvider === "local" && (
         <>
-          <div className="settings__ai-description">{t("settings.localEndpointHint")}</div>
-          {/* Endpoint presets */}
-          <div
-            className="settings__options"
-            role="radiogroup"
-            aria-label={t("settings.aiLocalPreset")}
+          <SettingsRow
+            field="localEndpoint"
+            label={t("settings.localEndpoint")}
+            description={t("settings.localEndpointHint")}
+            stacked
           >
-            {[
-              { label: "LM Studio", url: "http://127.0.0.1:1234", key: "lmstudio" as const },
-              { label: "Ollama", url: "http://127.0.0.1:11434", key: "ollama" as const },
-            ].map((preset) => {
-              const isSelected = localPreset === preset.key;
-              return (
-                <button
-                  key={preset.label}
-                  type="button"
-                  role="radio"
-                  aria-checked={isSelected}
-                  className={`settings__chip ${isSelected ? "settings__chip--active" : ""}`}
-                  onClick={() => {
-                    localRequestRef.current++;
-                    setLocalPreset(preset.key);
-                    onLocalEndpointChange(preset.url);
-                    setLocalTestStatus("idle");
-                    setAvailableModels([]);
-                  }}
-                >
-                  {preset.label}
-                </button>
-              );
-            })}
-            <button
-              type="button"
-              role="radio"
-              aria-checked={localPreset === "custom"}
-              className={`settings__chip ${localPreset === "custom" ? "settings__chip--active" : ""}`}
-              onClick={() => {
+            <SettingsSegments
+              label={t("settings.aiLocalPreset")}
+              value={localPreset}
+              options={
+                [
+                  { value: "lmstudio", label: "LM Studio" },
+                  { value: "ollama", label: "Ollama" },
+                  { value: "custom", label: t("settings.localCustom") },
+                ] as const
+              }
+              onChange={(preset) => {
                 localRequestRef.current++;
-                setLocalPreset("custom");
-                onLocalEndpointChange("");
                 setLocalTestStatus("idle");
                 setAvailableModels([]);
+                onLocalEndpointChange(
+                  preset === "custom"
+                    ? ""
+                    : preset === "ollama"
+                      ? "http://127.0.0.1:11434"
+                      : "http://127.0.0.1:1234",
+                );
               }}
-            >
-              {t("settings.localCustom")}
-            </button>
-          </div>
-          <div className="settings__ai-key-row">
-            <input
-              type="text"
-              className="settings__ai-input"
-              placeholder="http://127.0.0.1:1234"
-              aria-label={t("settings.localEndpoint")}
-              value={localEndpoint}
-              onChange={(e) => {
-                localRequestRef.current++;
-                setLocalTestStatus("idle");
-                onLocalEndpointChange(e.target.value);
-              }}
-              autoComplete="off"
             />
-            <button
-              className={`settings__chip ${localTestStatus === "connected" ? "settings__chip--success" : ""} ${localTestStatus === "failed" ? "settings__chip--danger" : ""}`}
-              onClick={handleTestLocalConnection}
-              disabled={!localEndpoint || localTestStatus === "testing"}
-            >
-              {localTestStatus === "testing" && t("settings.aiKeyTesting")}
-              {localTestStatus === "connected" && (
-                <>
-                  <IconCheck size={14} /> {t("settings.localConnectedShort")}
-                </>
-              )}
-              {localTestStatus === "failed" && t("settings.localFailed")}
-              {localTestStatus === "idle" && t("settings.localTestConnect")}
-            </button>
-          </div>
-          {/* LM Studio: show detected model as text */}
-          {localPreset === "lmstudio" && localModel && (
-            <div className="settings__ai-model-info settings__section-gap">{localModel}</div>
-          )}
-          {/* Ollama: dropdown when models available, text input as fallback */}
-          {localPreset === "ollama" && availableModels.length > 0 && (
-            <div className="settings__section-gap">
-              <select
-                className="settings__ai-input settings__ai-select"
-                aria-label={t("settings.localModel")}
-                value={localModel}
-                onChange={(e) => onLocalModelChange(e.target.value)}
+            <div className="settings__ai-key-row">
+              <input
+                type="text"
+                className="settings__ai-input"
+                dir="ltr"
+                placeholder="http://127.0.0.1:1234"
+                aria-label={t("settings.localEndpoint")}
+                {...endpoint}
+                autoComplete="off"
+              />
+              <button
+                className={`settings__chip ${localTestStatus === "connected" ? "settings__chip--success" : ""} ${localTestStatus === "failed" ? "settings__chip--danger" : ""}`}
+                // Keep the draft until Test validates it, even when blur would revert it.
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={handleTestLocalConnection}
+                aria-busy={localTestStatus === "testing"}
+                disabled={!endpoint.value.trim() || localTestStatus === "testing"}
               >
-                {availableModels.map((m) => (
-                  <option key={m} value={m}>
-                    {m}
-                  </option>
-                ))}
-              </select>
+                {localTestStatus === "testing" && t("settings.aiKeyTesting")}
+                {localTestStatus === "connected" && (
+                  <>
+                    <IconCheck aria-hidden /> <span>{t("settings.localConnectedShort")}</span>
+                  </>
+                )}
+                {localTestStatus === "failed" && (
+                  <>
+                    <IconAlertCircle aria-hidden /> <span>{t("settings.localFailed")}</span>
+                  </>
+                )}
+                {localTestStatus === "idle" && t("settings.localTestConnect")}
+              </button>
+              <span role="status" className="sr-only">
+                {localTestStatus === "connected" && t("settings.localConnectedShort")}
+                {localTestStatus === "failed" && t("settings.localFailed")}
+              </span>
             </div>
-          )}
-          {localPreset === "ollama" && availableModels.length === 0 && (
-            <div className="settings__section-gap">
-              <input
-                type="text"
-                className="settings__ai-input"
-                placeholder="llama3.2"
-                aria-label={t("settings.localModel")}
-                value={localModel}
-                onChange={(e) => onLocalModelChange(e.target.value)}
-                autoComplete="off"
-              />
-            </div>
-          )}
-          {/* Custom: text input for model */}
-          {localPreset === "custom" && (
-            <div className="settings__section-gap">
-              <input
-                type="text"
-                className="settings__ai-input"
-                placeholder={t("settings.localModelHint")}
-                aria-label={t("settings.localModel")}
-                value={localModel}
-                onChange={(e) => onLocalModelChange(e.target.value)}
-                autoComplete="off"
-              />
-            </div>
+          </SettingsRow>
+          {(localPreset !== "lmstudio" || localModel) && (
+            <SettingsRow field="localModel" label={t("settings.localModel")} stacked>
+              {localPreset === "lmstudio" ? (
+                <div className="settings__ai-model-info">{localModel}</div>
+              ) : localPreset === "ollama" && availableModels.length > 0 ? (
+                <SettingsSelect value={localModel} onChange={onLocalModelChange}>
+                  {!availableModels.includes(localModel) && (
+                    <option value={localModel}>{localModel || t("settings.localModelHint")}</option>
+                  )}
+                  {availableModels.map((m) => (
+                    <option key={m} value={m}>
+                      {m}
+                    </option>
+                  ))}
+                </SettingsSelect>
+              ) : (
+                <SettingsInput
+                  className="settings__ai-input"
+                  placeholder={localPreset === "ollama" ? "qwen3:8b" : t("settings.localModelHint")}
+                  aria-label={t("settings.localModel")}
+                  value={localModel}
+                  maxLength={MAX_LOCAL_MODEL_LENGTH}
+                  onCommit={(v) => onLocalModelChange(v, true)}
+                  autoComplete="off"
+                />
+              )}
+            </SettingsRow>
           )}
         </>
       )}
-
-      {/* Prompts (shared across providers) */}
-      <div className="settings__ai-prompts settings__section-gap">
-        <label className="settings__label">{t("settings.aiPrompts")}</label>
-        <div className="settings__ai-quick-hint">{t("settings.aiQuickAccessHint")}</div>
-        {builtinPrompts.length > 0 && (
-          <>
-            <div className="settings__ai-prompt-row settings__ai-column-header">
-              <span className="settings__ai-header-check">
-                {t("settings.aiQuickHeader")} ({textQuickCount + imageQuickCount}/
-                {MAX_QUICK_ACCESS_PROMPTS})
-              </span>
-              <span className="settings__ai-flex-fill">{t("settings.aiPromptName")}</span>
+      <hr className="settings__separator" />
+      <SettingsRow
+        field="customAIPrompts"
+        label={t("settings.aiPrompts")}
+        description={t("settings.aiQuickAccessHint")}
+        stacked
+      >
+        <div className="settings__ai-prompts">
+          {customAIPrompts.length > 0 && (
+            <div className="settings__ai-column-header tabular-nums">
+              {t("settings.aiQuickHeader")} · {t("settings.promptTypeText")} {textQuickCount}/
+              {MAX_QUICK_ACCESS_PROMPTS}
+              {" · "}
+              {t("settings.promptTypeImage")} {imageQuickCount}/{MAX_QUICK_ACCESS_PROMPTS}
             </div>
-            {builtinPrompts.map((p) => (
-              <div key={p.id} className="settings__ai-prompt-row">
-                <input
-                  type="checkbox"
-                  className="settings__ai-checkbox"
-                  checked={p.quickAccess ?? false}
-                  disabled={
-                    !p.quickAccess &&
-                    ((p.type || "text") === "image" ? imageQuickCount : textQuickCount) >=
-                      MAX_QUICK_ACCESS_PROMPTS
-                  }
-                  title={t("settings.aiQuickAccess")}
-                  aria-label={t("settings.aiQuickAccess")}
-                  onChange={(e) => handleToggleQuickAccess(p.id, e.target.checked)}
-                />
-                <span className="settings__ai-builtin-name settings__ai-flex-fill">
-                  {getPromptLabel(p, t)}
-                </span>
-                <span
-                  className={`settings__ai-type-badge settings__ai-type-badge--${p.type === "image" ? "image" : "text"}`}
+          )}
+          {builtinPrompts.map((p) => (
+            <div key={p.id} className="settings__ai-prompt-row">
+              <Tooltip text={t("settings.aiQuickAccess")}>
+                <label className="settings__ai-check">
+                  <input
+                    type="checkbox"
+                    className="settings__ai-checkbox"
+                    checked={p.quickAccess ?? false}
+                    disabled={!p.quickAccess && quickMenuFull(p.type)}
+                    aria-label={t("settings.aiQuickAccess")}
+                    onChange={(e) => handleToggleQuickAccess(p.id, e.target.checked)}
+                  />
+                </label>
+              </Tooltip>
+              <span className="settings__ai-flex-fill">{getPromptLabel(p, t)}</span>
+              <span className="settings__ai-type-badge">
+                {p.type === "image" ? t("settings.promptTypeImage") : t("settings.promptTypeText")}
+              </span>
+            </div>
+          ))}
+          {userPrompts.length > 0 && (
+            <div className="settings__ai-prompt-row settings__ai-custom settings__ai-column-header">
+              <span aria-hidden="true" />
+              <span>{t("settings.aiPromptName")}</span>
+              <span>{t("settings.promptType")}</span>
+            </div>
+          )}
+          {userPrompts.map((p) => (
+            <div key={p.id} className="settings__ai-prompt-row settings__ai-custom">
+              <Tooltip text={t("settings.aiQuickAccess")}>
+                <label className="settings__ai-check">
+                  <input
+                    type="checkbox"
+                    className="settings__ai-checkbox"
+                    checked={p.quickAccess ?? false}
+                    disabled={!p.quickAccess && quickMenuFull(p.type)}
+                    aria-label={t("settings.aiQuickAccess")}
+                    onChange={(e) => handleToggleQuickAccess(p.id, e.target.checked)}
+                  />
+                </label>
+              </Tooltip>
+              <SettingsInput
+                className="settings__ai-input"
+                placeholder={t("settings.aiPromptName")}
+                aria-label={t("settings.aiPromptName")}
+                value={p.name}
+                maxLength={20}
+                onCommit={(v) => handleUpdatePrompt(p.id, "name", v)}
+              />
+              <SettingsSelect
+                value={p.type || "text"}
+                label={t("settings.promptType")}
+                onChange={(v) => handleUpdatePrompt(p.id, "type", v)}
+              >
+                <option value="text">{t("settings.promptTypeText")}</option>
+                <option value="image">{t("settings.promptTypeImage")}</option>
+              </SettingsSelect>
+              <SettingsInput
+                className="settings__ai-input settings__ai-input--prompt"
+                placeholder={t("settings.aiPromptText")}
+                aria-label={t("settings.aiPromptText")}
+                value={p.prompt}
+                maxLength={500}
+                onCommit={(v) => handleUpdatePrompt(p.id, "prompt", v)}
+              />
+              <Tooltip text={t("delete")}>
+                <button
+                  className="settings__ai-delete"
+                  onClick={() => handleDeletePrompt(p.id)}
+                  aria-label={t("delete")}
                 >
-                  {p.type === "image"
-                    ? t("settings.promptTypeImage")
-                    : t("settings.promptTypeText")}
-                </span>
-              </div>
-            ))}
-          </>
-        )}
-        {userPrompts.length > 0 && (
-          <div
-            className={`settings__ai-prompt-row settings__ai-column-header${builtinPrompts.length > 0 ? " settings__section-gap--sm" : ""}`}
+                  <IconX size={14} aria-hidden />
+                </button>
+              </Tooltip>
+            </div>
+          ))}
+          <button
+            className="settings__btn settings__btn--ghost"
+            onClick={handleAddPrompt}
+            disabled={customAIPrompts.length >= MAX_CUSTOM_PROMPTS}
           >
-            <span className="settings__ai-spacer" />
-            <span className="settings__ai-flex-name">{t("settings.aiPromptName")}</span>
-            <span className="settings__ai-flex-fill">{t("settings.aiPromptText")}</span>
-            <span className="settings__ai-delete-placeholder" />
-          </div>
-        )}
-        {userPrompts.map((p) => (
-          <div key={p.id} className="settings__ai-prompt-row">
-            <input
-              type="checkbox"
-              className="settings__ai-checkbox"
-              checked={p.quickAccess ?? false}
-              disabled={
-                !p.quickAccess &&
-                ((p.type || "text") === "image" ? imageQuickCount : textQuickCount) >=
-                  MAX_QUICK_ACCESS_PROMPTS
-              }
-              title={t("settings.aiQuickAccess")}
-              aria-label={t("settings.aiQuickAccess")}
-              onChange={(e) => handleToggleQuickAccess(p.id, e.target.checked)}
-            />
-            <input
-              className="settings__ai-input settings__ai-input--name"
-              placeholder={t("settings.aiPromptName")}
-              aria-label={t("settings.aiPromptName")}
-              value={p.name}
-              maxLength={20}
-              onChange={(e) => handleUpdatePrompt(p.id, "name", e.target.value)}
-            />
-            <select
-              className="settings__ai-select settings__ai-select--type"
-              value={p.type || "text"}
-              aria-label={t("settings.promptType")}
-              onChange={(e) => handleUpdatePrompt(p.id, "type", e.target.value)}
-            >
-              <option value="text">{t("settings.promptTypeText")}</option>
-              <option value="image">{t("settings.promptTypeImage")}</option>
-            </select>
-            <input
-              className="settings__ai-input settings__ai-input--prompt"
-              placeholder={t("settings.aiPromptText")}
-              aria-label={t("settings.aiPromptText")}
-              value={p.prompt}
-              maxLength={500}
-              onChange={(e) => handleUpdatePrompt(p.id, "prompt", e.target.value)}
-            />
-            <button
-              className="settings__ai-delete"
-              onClick={() => handleDeletePrompt(p.id)}
-              title={t("delete")}
-              aria-label={t("delete")}
-            >
-              <IconX size={14} />
-            </button>
-          </div>
-        ))}
-        <button
-          className="settings__btn settings__btn--ghost"
-          onClick={handleAddPrompt}
-          disabled={customAIPrompts.length >= MAX_CUSTOM_PROMPTS}
-        >
-          {t("settings.aiAddPrompt")}
-        </button>
-      </div>
-    </div>
+            {t("settings.aiAddPrompt")}
+          </button>
+        </div>
+      </SettingsRow>
+    </>
   );
 }

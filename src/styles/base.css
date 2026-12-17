@@ -271,99 +271,68 @@
 }
 
 :root {
-  --font-ui: "Segoe UI", -apple-system, BlinkMacSystemFont, "Inter", sans-serif;
-  --font-code: "Consolas", "JetBrains Mono", "Monaco", monospace;
-  --font-size: 13px;
-  --text-xs: calc(var(--font-size) * 0.77);
-  --text-caption: calc(var(--font-size) * 0.85);
-  --text-sm: calc(var(--font-size) * 0.92);
-  --text-base: calc(var(--font-size) * 1.08);
-  --text-md: calc(var(--font-size) * 1.23);
-  --text-lg: calc(var(--font-size) * 1.38);
-  --text-xl: calc(var(--font-size) * 1.54);
-  --radius-xs: 2px;
-  --radius-sm: 4px;
-  --radius-md: 6px;
-  --radius-lg: 8px;
-  --radius-xl: 12px;
-  --space-1: 6px;
-  --space-2: 10px;
-  --space-3: 14px;
-  --space-4: 20px;
-  --space-5: 28px;
-  --space-6: 40px;
-  --overlay-bg: rgba(0, 0, 0, 0.4);
-  --z-overlay: 50;
-  --z-footer-menu: 100;
-  --z-context: 200;
-  --z-shortcuts: 250;
-  --z-onboarding: 300;
-  --z-toast: 400;
+  color-scheme: dark;
+  color: var(--ink);
+  font-family: var(--font-ui);
+  font-size: var(--text-body-size);
+  font-weight: var(--text-body-weight);
+  line-height: 1.5;
+}
 
-  /* Beetroot Dark fallbacks — overwritten by applyTheme() on startup and
-     on every theme change. Present so first paint has valid values for
-     --bg-app-rgb, --bg-app-alpha, --shadow-*, and --text-on-accent before
-     React mounts and applyTheme() runs. Do not edit per-theme; edit
-     src/lib/themes.ts instead. */
-  --bg-app: #1a1416;
-  --bg-panel: #221b1e;
-  --bg-hover: #2e2427;
-  --bg-active: #3a2c31;
-  --text-primary: #e2d6d0;
-  --text-muted: #a0908a;
-  --text-disabled: #665b57;
-  --text-hint: #a0908a;
-  --accent-main: #d94e82;
-  --accent-soft: #2e1d24;
-  --accent-rgb: 217, 78, 130;
-  --border-base: #2a2224;
-  --border-focus: #d94e82;
-  --state-star: #d4a04a;
-  --state-danger: #e5484d;
-  --state-success: #45a85c;
-  --text-on-accent: #ffffff;
-  --bg-app-rgb: 26, 20, 22;
-  --bg-app-alpha: 1;
-  --backdrop-blur: 0px;
-  --shadow-rgb: 0, 0, 0;
-  --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.12);
-  --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.16);
-  --shadow-lg: 0 8px 24px rgba(0, 0, 0, 0.24);
-  --danger-soft: rgba(229, 72, 77, 0.1);
+:root[data-scheme="light"] {
+  color-scheme: light;
 }
 
 body {
   margin: 0;
   overflow: hidden;
-  background: transparent;
-  font-family: var(--font-ui);
-  font-size: var(--font-size);
-  line-height: 1.5;
-  color: var(--text-primary);
+  background: var(--surface-window);
   -webkit-font-smoothing: antialiased;
 }
 
 .app-container {
-  background: rgba(var(--bg-app-rgb), var(--bg-app-alpha, 1));
+  /* Dragging a window edge must not select the chips and labels; text stays selectable
+     where it is content (preview) or typed (fields). */
+  user-select: none;
+  -webkit-user-select: none;
+  background: rgba(var(--bg-app-rgb), var(--bg-app-alpha));
   overflow: hidden;
   display: flex;
   flex-direction: column;
   height: 100vh;
-  backdrop-filter: blur(var(--backdrop-blur, 16px));
-  -webkit-backdrop-filter: blur(var(--backdrop-blur, 16px));
+  backdrop-filter: blur(var(--backdrop-blur));
+  -webkit-backdrop-filter: blur(var(--backdrop-blur));
+}
+
+/* The unpinned popup is intentionally shown without activating the window. */
+:root.is-inactive .app-container:has(> :is(.drag-handle, .settings)) {
+  --bg-app-alpha: 1;
+  --backdrop-blur: 0px;
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .app-container {
+    --bg-app-alpha: 1;
+    --backdrop-blur: 0px;
+  }
 }
 
 .drag-handle {
   display: flex;
   justify-content: center;
-  padding: 2px 0;
-  color: var(--text-muted);
+  align-items: center;
+  flex: none;
+  block-size: var(--sp-12);
+  color: var(--ink-muted);
   cursor: grab;
-  border-bottom: 1px solid var(--border-base);
-  background: var(--bg-panel);
+  border-block-end: var(--hairline-w) solid var(--hairline);
+  background: var(--surface-chrome);
 }
 
 .drag-handle svg {
+  inline-size: var(--icon-sm);
+  block-size: var(--icon-sm);
+  stroke-width: 1.75;
   pointer-events: none;
 }
 
@@ -415,35 +384,23 @@ body {
   }
 }
 
-/* Scrollbar styling for all scrollable areas */
-.settings__content,
-.transform-menu__list,
-.preview-panel__body,
-.preview-panel__content,
-.preview-panel__body--zoomed,
-.context-menu,
-.app-filter__list {
-  scrollbar-width: thin;
-  scrollbar-color: var(--text-disabled) transparent;
+/* WebView2 ignores these rules when scrollbar-color or scrollbar-width is non-auto. */
+::-webkit-scrollbar {
+  width: var(--sp-6);
+  height: var(--sp-6);
 }
-.settings__content::-webkit-scrollbar,
-.transform-menu__list::-webkit-scrollbar,
-.preview-panel__body::-webkit-scrollbar,
-.preview-panel__content::-webkit-scrollbar,
-.preview-panel__body--zoomed::-webkit-scrollbar,
-.context-menu::-webkit-scrollbar,
-.app-filter__list::-webkit-scrollbar {
-  width: 6px;
+
+::-webkit-scrollbar-thumb {
+  background: var(--border-control);
+  border-radius: var(--radius-pill);
 }
-.settings__content::-webkit-scrollbar-thumb,
-.transform-menu__list::-webkit-scrollbar-thumb,
-.preview-panel__body::-webkit-scrollbar-thumb,
-.preview-panel__content::-webkit-scrollbar-thumb,
-.preview-panel__body--zoomed::-webkit-scrollbar-thumb,
-.context-menu::-webkit-scrollbar-thumb,
-.app-filter__list::-webkit-scrollbar-thumb {
-  background: var(--text-disabled);
-  border-radius: var(--radius-xs);
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--ink-muted);
+}
+
+::-webkit-scrollbar-corner {
+  background: none;
 }
 
 /* Screen-reader only */
@@ -459,11 +416,130 @@ body {
   border: 0;
 }
 
-/* Paused monitoring banner */
+/* Popup bars share the list gutter and follow the effective text size. */
+.popup {
+  container: popup / inline-size;
+}
+
+:where(.popup-bar) {
+  --gutter: var(--sp-16);
+  --bar-sm: max(var(--control-sm), var(--text-label-line-height) + var(--sp-8));
+  --bar-md: max(var(--control-md), var(--text-label-line-height) + var(--sp-12));
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--sp-8);
+  padding-inline: var(--gutter);
+  background: var(--surface-chrome);
+  color: var(--ink-muted);
+  border-block-end: var(--hairline-w) solid var(--hairline);
+}
+
+@container popup (width < calc(640em / 13)) {
+  .popup-bar {
+    --gutter: var(--sp-12);
+  }
+}
+
+@container popup (width < calc(400em / 13)) {
+  .popup-bar {
+    --gutter: var(--sp-8);
+  }
+}
+
+.popup-bar svg {
+  flex: none;
+  inline-size: var(--icon-md);
+  block-size: var(--icon-md);
+  stroke-width: 1.5;
+}
+
+.popup-bar .bar-icon-sm {
+  flex: none;
+  inline-size: var(--icon-sm);
+  block-size: var(--icon-sm);
+  stroke-width: 1.75;
+}
+
+.popup-bar .bar-icon-xs {
+  inline-size: var(--icon-xs);
+  block-size: var(--icon-xs);
+  stroke-width: 2;
+}
+
+:where(.bar-button) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  gap: var(--sp-4);
+  min-block-size: var(--bar-sm);
+  padding-inline: var(--sp-8);
+  border: var(--hairline-w) solid var(--hairline);
+  border-radius: var(--radius-md);
+  background: var(--surface-hover);
+  color: var(--ink);
+  font: var(--text-label-weight) var(--text-label-size) / var(--text-label-line-height)
+    var(--font-ui);
+  cursor: pointer;
+  white-space: nowrap;
+  transition:
+    background-color var(--control-transition),
+    color var(--control-transition);
+}
+
+.bar-button:hover {
+  background: var(--surface-selected);
+}
+
+.bar-button:active {
+  background: var(--surface-window);
+}
+
+.bar-button--ghost {
+  background: none;
+  border-color: transparent;
+  color: var(--ink-muted);
+}
+
+.bar-button--ghost:hover {
+  background: var(--fill-subtle);
+  color: var(--ink);
+}
+
+.bar-button--ghost:active {
+  background: var(--surface-selected);
+  color: var(--ink);
+}
+
+.bar-button:is(:disabled, [aria-disabled="true"]),
+.choice-strip__arrow:disabled {
+  color: var(--ink-disabled);
+  background: var(--fill-subtle);
+  border-color: transparent;
+  cursor: default;
+}
+
 .paused-banner {
-  padding: var(--space-1) var(--space-4);
-  background: var(--state-danger);
-  color: var(--text-on-accent);
-  font-size: var(--text-xs);
-  text-align: center;
+  min-block-size: max(var(--control-lg), var(--bar-sm) + var(--sp-8));
+  padding-block: var(--sp-2);
+  padding-inline-end: calc(var(--gutter) - var(--sp-6));
+}
+
+.paused-banner span {
+  flex: 1;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font: var(--text-label-weight) var(--text-label-size) / var(--text-label-line-height)
+    var(--font-ui);
+  color: var(--ink);
+}
+
+.app-container input,
+.app-container textarea,
+.app-container [contenteditable="true"],
+.preview-panel__body {
+  user-select: text;
+  -webkit-user-select: text;
 }

@@ -17,8 +17,8 @@ fn database_startup_is_deferred_until_after_single_instance_plugins() {
         "backup::backup_before_migration(",
         "migrations::run_migrations(",
         "seed_own_app_icon(",
-        "commands::cleanup_broken_image_records(",
-        "commands::reconcile_orphaned_images(",
+        "commands::keep_images_if_database_is_missing(",
+        "commands::reconcile_images_at_startup(",
     ] {
         assert!(
             !before_setup.contains(operation),
@@ -26,6 +26,13 @@ fn database_startup_is_deferred_until_after_single_instance_plugins() {
         );
         assert!(setup.contains(operation), "missing setup step: {operation}");
     }
+    assert!(
+        setup
+            .find("commands::keep_images_if_database_is_missing(")
+            .unwrap()
+            < setup.find("open_db_with_retry(").unwrap(),
+        "opening creates the file, so a missing database must be noticed first"
+    );
     let database_ready = setup.find("app.manage(DbPool(").unwrap();
     assert!(database_ready < setup.find("jobs::start_worker(").unwrap());
     assert!(database_ready < setup.find("backup::start_backup_thread(").unwrap());

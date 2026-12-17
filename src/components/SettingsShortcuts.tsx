@@ -1,4 +1,7 @@
 import { useState, useRef } from "react";
+import { useEscapeLayer } from "../lib/escape-layers";
+import { Kbd } from "./Kbd";
+import { SettingsRow } from "./SettingsRow";
 import type { TranslationKey } from "../lib/i18n";
 import { useTranslation } from "../lib/i18n";
 import {
@@ -22,6 +25,7 @@ interface SettingsShortcutsProps {
 }
 
 interface RecorderConfig {
+  field: "hotkey" | "plainTextHotkey" | "shortcutPinWindow" | "shortcutFollowCursor";
   labelKey: TranslationKey;
   hintKey?: TranslationKey;
   value: string;
@@ -47,6 +51,7 @@ export function SettingsShortcuts({
   const recorders: RecorderConfig[] = [
     {
       labelKey: "settings.shortcutGlobalHotkey",
+      field: "hotkey",
       value: hotkey,
       defaultValue: DEFAULT_HOTKEY,
       onChange: onHotkeyChange,
@@ -55,6 +60,7 @@ export function SettingsShortcuts({
     {
       labelKey: "settings.shortcutPlainText",
       hintKey: "settings.plainTextHotkeyHint",
+      field: "plainTextHotkey",
       value: plainTextHotkey,
       defaultValue: "",
       onChange: onPlainTextHotkeyChange,
@@ -62,6 +68,8 @@ export function SettingsShortcuts({
     },
     {
       labelKey: "settings.shortcutPinWindow",
+      hintKey: "settings.shortcutPinWindowHint",
+      field: "shortcutPinWindow",
       value: shortcutPinWindow,
       defaultValue: "Alt+KeyP",
       onChange: onShortcutPinWindowChange,
@@ -69,6 +77,7 @@ export function SettingsShortcuts({
     },
     {
       labelKey: "settings.shortcutFollowCursor",
+      field: "shortcutFollowCursor",
       value: shortcutFollowCursor,
       defaultValue: "Alt+KeyF",
       onChange: onShortcutFollowCursorChange,
@@ -84,7 +93,7 @@ export function SettingsShortcuts({
         <ShortcutRecorder key={rec.labelKey} config={rec} keyLabels={keyLabels} />
       ))}
 
-      <div className="settings__separator" />
+      <hr className="settings__separator" />
       <div className="settings__data-hint">{t("settings.shortcutsLocalHint")}</div>
 
       {recorders.slice(2).map((rec) => (
@@ -106,24 +115,64 @@ function ShortcutRecorder({
   const [liveModifiers, setLiveModifiers] = useState("");
   const modifiersRef = useRef(new Set<string>());
 
-  const display = config.value
-    ? displayHotkey(config.value, keyLabels)
-    : t("settings.plainTextHotkeyNone");
+  function stop() {
+    setRecording(false);
+    modifiersRef.current.clear();
+    setLiveModifiers("");
+  }
+  useEscapeLayer(recording, stop);
+  const recorderRef = useRef<HTMLButtonElement>(null);
   const defaultDisplay = config.defaultValue ? displayHotkey(config.defaultValue, keyLabels) : "";
   const showReset = config.value !== config.defaultValue;
 
   return (
-    <div className="settings__field">
-      <label className="settings__label">{t(config.labelKey)}</label>
-      {config.hintKey && <div className="settings__data-hint">{t(config.hintKey)}</div>}
-      <div className="settings__hotkey-row">
+    <SettingsRow
+      field={config.field}
+      label={t(config.labelKey)}
+      description={config.hintKey && t(config.hintKey)}
+      stacked
+    >
+      <div
+        className="settings__hotkey-row"
+        onBlur={(event) => {
+          if (!event.currentTarget.contains(event.relatedTarget)) stop();
+        }}
+        onKeyDown={(event) => {
+          if (event.nativeEvent.isComposing || event.keyCode === 229) return;
+          if (recording && event.key === "Escape") {
+            event.stopPropagation();
+            event.preventDefault();
+            stop();
+            recorderRef.current?.focus();
+          }
+        }}
+      >
+        {!recording && (
+          <span className="settings__keys" dir={config.value ? "ltr" : undefined}>
+            {config.value
+              ? config.value
+                  .split("+")
+                  .map((part) => <Kbd key={part}>{displayHotkey(part, keyLabels)}</Kbd>)
+              : t("settings.plainTextHotkeyNone")}
+          </span>
+        )}
         <button
           className={`settings__hotkey-recorder ${recording ? "settings__hotkey-recorder--recording" : ""}`}
-          onClick={() => setRecording(true)}
+          ref={recorderRef}
+          dir={liveModifiers ? "ltr" : undefined}
+          onClick={() => {
+            if (recording) stop();
+            else setRecording(true);
+          }}
           onKeyDown={(e) => {
-            if (!recording) return;
+            if (!recording || e.key === "Tab" || e.nativeEvent.isComposing || e.keyCode === 229)
+              return;
             e.preventDefault();
             e.stopPropagation();
+            if (e.key === "Escape") {
+              stop();
+              return;
+            }
             const mod = MODIFIER_MAP[e.code];
             if (mod) modifiersRef.current.add(mod);
             modifiersRef.current = applyAltGrStrip(modifiersRef.current, e.code);
@@ -135,27 +184,34 @@ function ShortcutRecorder({
             const combo = buildHotkey(modifiersRef.current, e.code);
             if (combo) {
               config.onChange(combo);
-              setRecording(false);
-              setLiveModifiers("");
-              modifiersRef.current.clear();
+              stop();
             }
           }}
           onKeyUp={(e) => {
+            if (!recording) return;
+            if (e.code === "AltRight") modifiersRef.current.delete("AltGr");
             const mod = MODIFIER_MAP[e.code];
             if (mod) modifiersRef.current.delete(mod);
             const mods = [...modifiersRef.current].join("+");
             setLiveModifiers(mods ? `${mods}+...` : "");
           }}
-          onBlur={() => {
-            setRecording(false);
-            setLiveModifiers("");
-            modifiersRef.current.clear();
-          }}
-          aria-label={t(config.labelKey)}
+          aria-live="polite"
+          aria-label={recording ? undefined : `${t("settings.change")} ${t(config.labelKey)}`}
         >
-          {recording ? liveModifiers || t("settings.hotkeyRecording") : display}
+          {recording ? liveModifiers || t("settings.hotkeyRecording") : t("settings.change")}
         </button>
-        {showReset && (
+        {recording && (
+          <button
+            className="settings__btn settings__btn--ghost"
+            onClick={() => {
+              stop();
+              recorderRef.current?.focus();
+            }}
+          >
+            {t("cancel")}
+          </button>
+        )}
+        {!recording && showReset && (
           <button
             className="settings__chip"
             onClick={() => {
@@ -168,7 +224,7 @@ function ShortcutRecorder({
               : t("settings.hotkeyReset")}
           </button>
         )}
-        {config.optional && config.value && (
+        {!recording && config.optional && config.value && (
           <button
             className="settings__chip"
             onClick={() => {
@@ -180,6 +236,6 @@ function ShortcutRecorder({
           </button>
         )}
       </div>
-    </div>
+    </SettingsRow>
   );
 }

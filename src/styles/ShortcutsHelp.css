@@ -1,79 +1,82 @@
-/* Shortcuts help */
 .shortcuts-overlay {
   position: fixed;
   inset: 0;
-  background: var(--overlay-bg);
-  z-index: var(--z-shortcuts);
+  background: var(--scrim);
+  z-index: var(--z-dialog);
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: var(--space-5);
-  animation: overlay-in 0.15s ease-out;
+  padding: var(--sp-16);
+  animation: overlay-in 160ms cubic-bezier(0.2, 0, 0, 1);
 }
 
 .shortcuts {
-  background: var(--bg-app);
-  border: 1px solid var(--border-base);
-  border-radius: var(--radius-lg);
-  width: 300px;
-  box-shadow: var(--shadow-lg);
-  animation: overlay-panel-in 0.15s ease-out;
+  display: flex;
+  flex-direction: column;
+  inline-size: min(360px, 100%);
+  max-block-size: 100%;
   overflow: hidden;
+  background: var(--surface-raised);
+  border: var(--hairline-w) solid var(--hairline);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-lg);
+  color: var(--ink);
+  overflow-wrap: anywhere;
+  animation: overlay-panel-in 160ms cubic-bezier(0.2, 0, 0, 1);
 }
 
 .shortcuts__header {
   display: flex;
+  flex: none;
   align-items: center;
   justify-content: space-between;
-  padding: 10px 14px;
-  border-bottom: 1px solid var(--border-base);
-  background: var(--bg-panel);
+  gap: var(--sp-8);
+  padding-block: var(--sp-4);
+  padding-inline: var(--sp-16) var(--sp-4);
 }
 
 .shortcuts__title {
-  font-size: var(--font-size);
-  font-weight: 600;
-  color: var(--text-primary);
+  font: var(--text-subtitle-weight) var(--text-subtitle-size) / var(--text-subtitle-line-height)
+    var(--font-ui);
 }
 
 .shortcuts__close {
-  background: none;
-  border: none;
-  color: var(--text-muted);
-  font-size: var(--text-lg);
-  cursor: pointer;
-  padding: 0 var(--space-1);
+  inline-size: var(--control-md);
+  block-size: var(--control-md);
+  padding: 0;
 }
 
-.shortcuts__close:hover {
-  color: var(--state-danger);
+.shortcuts__close svg {
+  inline-size: var(--icon-md);
+  block-size: var(--icon-md);
 }
 
 .shortcuts__list {
-  padding: var(--space-2) 0;
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  align-items: center;
+  gap: var(--sp-6) var(--sp-12);
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+  padding-block-end: var(--sp-12);
+  padding-inline: var(--sp-16) var(--sp-8);
+  font: var(--text-label-weight) var(--text-label-size) / var(--text-label-line-height)
+    var(--font-ui);
 }
 
 .shortcuts__row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: var(--space-1) 14px;
+  display: contents;
 }
 
-.shortcuts__key {
-  font-family: var(--font-code);
-  font-size: var(--text-caption);
-  color: var(--text-primary);
-  background: var(--accent-soft);
-  border: 1px solid var(--border-base);
-  border-radius: var(--radius-sm);
-  padding: 2px 6px;
-  min-width: 70px;
-  text-align: center;
+.shortcuts__list::-webkit-scrollbar {
+  width: var(--sp-6);
 }
 
-.shortcuts__action {
-  font-size: var(--text-sm);
-  color: var(--text-muted);
-  text-align: right;
+.shortcuts__list::-webkit-scrollbar-thumb {
+  border-radius: var(--radius-pill);
+  background: var(--border-control);
+}
+
+.shortcuts__list::-webkit-scrollbar-thumb:hover {
+  background: var(--ink-muted);
 }
