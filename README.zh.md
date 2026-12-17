@@ -24,7 +24,7 @@
   <a href="README.md">English</a> · <a href="README.de.md">Deutsch</a> · <a href="README.es.md">Español</a> · <a href="README.ru.md">Русский</a> · <b>中文</b> · <a href="README.ja.md">日本語</a>
 </p>
 
-我是 [Max Nardit](https://max.nardit.com)。Beetroot 是我为 Windows 写的一款剪贴板管理器，免费、开源。没有广告、试用期或付费档位。
+从 Mac 换到 Windows 后，我很怀念 Paste，于是写了 Beetroot：一款免费、开源的 Windows 剪贴板管理器。没有广告、试用期或付费档位。
 
 找刚才复制的东西，按 `Win+V` 就挺方便。要找上周二复制的那条命令，可以在 Beetroot 里输入还记得的几个字，按来源应用筛选文本剪贴项，再按 `Enter` 粘贴。重启电脑后，历史记录也还在。
 

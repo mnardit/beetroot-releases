@@ -24,7 +24,7 @@
   <b>English</b> · <a href="README.de.md">Deutsch</a> · <a href="README.es.md">Español</a> · <a href="README.ru.md">Русский</a> · <a href="README.zh.md">中文</a> · <a href="README.ja.md">日本語</a>
 </p>
 
-I’m [Max Nardit](https://max.nardit.com). I made Beetroot, a free, open-source clipboard manager for Windows. No ads, trials or paid tiers.
+I missed Paste when I moved from Mac to Windows, so I built Beetroot, a free, open-source clipboard manager for Windows. No ads, trials or paid tiers.
 
 `Win+V` is fine for the last few things you copied. For that command you copied last Tuesday, type the part you remember in Beetroot, filter text clips by source app and press `Enter` to paste. Your history survives a restart.
 
