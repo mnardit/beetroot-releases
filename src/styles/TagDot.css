@@ -1,0 +1,27 @@
+/* The chip or list owns the gap between the dot and the name. */
+.tag-dot {
+  display: inline-block;
+  flex: none;
+  border-radius: var(--radius-pill);
+  forced-color-adjust: none;
+}
+
+.tag-dot--6 {
+  inline-size: var(--dot-sm);
+  block-size: var(--dot-sm);
+}
+
+.tag-dot--8 {
+  inline-size: var(--dot-md);
+  block-size: var(--dot-md);
+}
+
+.tag-dot--blank {
+  border: var(--hairline-w) solid var(--border-control);
+}
+
+@media (forced-colors: active) {
+  .tag-dot--blank {
+    border-color: currentColor;
+  }
+}
