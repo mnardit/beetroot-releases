@@ -127,7 +127,7 @@ choco install beetroot
 
 ## Лицензия и благодарности
 
-Beetroot распространяется по [лицензии Apache 2.0](LICENSE). Пользуйтесь им дома и на работе, меняйте и распространяйте. Подробности — в лицензии. [Автор](NOTICE) · [Лицензии сторонних компонентов](THIRD_PARTY_NOTICES.md) · [Условия использования](TERMS.md)
+Beetroot распространяется по лицензии [Apache License 2.0](LICENSE). Пользуйтесь им дома и на работе, меняйте и распространяйте. Подробности — в лицензии. Автор: [NOTICE](NOTICE) · [Лицензии сторонних компонентов](THIRD_PARTY_NOTICES.md) · [Условия использования](TERMS.md)
 
 [Tauri 2](https://tauri.app/) · React 19 · TypeScript · Rust · SQLite
 

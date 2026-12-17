@@ -127,7 +127,7 @@ choco install beetroot
 
 ## 许可和致谢
 
-Beetroot 采用 [Apache 2.0 许可证](LICENSE)。你可以在家里或工作中使用，也可以修改和分发。具体条款见许可证。[作者](NOTICE) · [第三方许可](THIRD_PARTY_NOTICES.md) · [使用条款](TERMS.md)
+Beetroot 采用 [Apache License 2.0](LICENSE)。你可以在家里或工作中使用，也可以修改和分发。具体条款见许可证。作者：[NOTICE](NOTICE) · [第三方许可](THIRD_PARTY_NOTICES.md) · [使用条款](TERMS.md)
 
 [Tauri 2](https://tauri.app/) · React 19 · TypeScript · Rust · SQLite
 

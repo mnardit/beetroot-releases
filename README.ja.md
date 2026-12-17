@@ -127,7 +127,7 @@ choco install beetroot
 
 ## ライセンスとクレジット
 
-Beetroot のライセンスは [Apache 2.0](LICENSE) です。家庭でも仕事でも使えます。変更や再配布もできます。詳しくはライセンスをご覧ください。[作者](NOTICE) · [サードパーティーのライセンス](THIRD_PARTY_NOTICES.md) · [利用規約](TERMS.md)
+Beetroot のライセンスは [Apache License 2.0](LICENSE) です。家庭でも仕事でも使えます。変更や再配布もできます。詳しくはライセンスをご覧ください。作者: [NOTICE](NOTICE) · [サードパーティーのライセンス](THIRD_PARTY_NOTICES.md) · [利用規約](TERMS.md)
 
 [Tauri 2](https://tauri.app/) · React 19 · TypeScript · Rust · SQLite
 

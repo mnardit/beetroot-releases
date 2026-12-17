@@ -127,7 +127,7 @@ Agradezco las traducciones y las pequeñas correcciones. Si tienes en mente un c
 
 ## Licencia y créditos
 
-Beetroot se distribuye bajo la [licencia Apache 2.0](LICENSE). Puedes usarlo en casa o en el trabajo, modificarlo y compartirlo. Consulta los detalles en la licencia. [Autoría](NOTICE) · [Licencias de terceros](THIRD_PARTY_NOTICES.md) · [Condiciones de uso](TERMS.md)
+Beetroot se distribuye bajo la licencia [Apache License 2.0](LICENSE). Puedes usarlo en casa o en el trabajo, modificarlo y compartirlo. Consulta los detalles en la licencia. Autoría: [NOTICE](NOTICE) · [Licencias de terceros](THIRD_PARTY_NOTICES.md) · [Condiciones de uso](TERMS.md)
 
 [Tauri 2](https://tauri.app/) · React 19 · TypeScript · Rust · SQLite
 

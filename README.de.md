@@ -127,7 +127,7 @@ Unter **Einstellungen > Tastenkürzel** kannst du das globale Kürzel ändern un
 
 ## Lizenz und Danksagungen
 
-Beetroot steht unter der [Apache-Lizenz 2.0](LICENSE). Du kannst es privat und beruflich nutzen, ändern und weitergeben. Die Einzelheiten stehen in der Lizenz. [Urheber](NOTICE) · [Drittlizenzen](THIRD_PARTY_NOTICES.md) · [Nutzungsbedingungen](TERMS.md)
+Beetroot steht unter der [Apache License 2.0](LICENSE). Du kannst es privat und beruflich nutzen, ändern und weitergeben. Die Einzelheiten stehen in der Lizenz. Urheber: [NOTICE](NOTICE) · [Drittlizenzen](THIRD_PARTY_NOTICES.md) · [Nutzungsbedingungen](TERMS.md)
 
 [Tauri 2](https://tauri.app/) · React 19 · TypeScript · Rust · SQLite
 
