@@ -1,15 +1,15 @@
 {
-  "version": "1.6.7",
+  "version": "1.6.8",
   "description": "Lightweight clipboard manager for Windows with AI-powered text transforms",
   "homepage": "https://github.com/mnardit/beetroot-releases",
   "license": {
     "identifier": "Apache-2.0",
-    "url": "https://github.com/mnardit/beetroot-releases/blob/v1.6.7/LICENSE"
+    "url": "https://github.com/mnardit/beetroot-releases/blob/v1.6.8/LICENSE"
   },
   "architecture": {
     "64bit": {
-      "url": "https://github.com/mnardit/beetroot-releases/releases/download/v1.6.7/Beetroot_1.6.7_x64-setup.exe",
-      "hash": "1f2ba334edc1fbaf89cb75dfe732799031ff1a187124b84be5b2e48374adafb6"
+      "url": "https://github.com/mnardit/beetroot-releases/releases/download/v1.6.8/Beetroot_1.6.8_x64-setup.exe",
+      "hash": "83994fe32d4485e3eb482b1d37d466f304d0223d6660db87221ed775e6d6c0d9"
     }
   },
   "installer": {
