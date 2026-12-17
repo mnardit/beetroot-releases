@@ -2,12 +2,12 @@
 <package xmlns="http://schemas.microsoft.com/packaging/2015/06/nuspec.xsd">
   <metadata>
     <id>beetroot</id>
-    <version>1.6.7</version>
+    <version>1.6.8</version>
     <title>Beetroot</title>
     <authors>Max Nardit</authors>
     <owners>MNardit</owners>
     <projectUrl>https://github.com/mnardit/beetroot-releases</projectUrl>
-    <licenseUrl>https://github.com/mnardit/beetroot-releases/blob/v1.6.7/LICENSE</licenseUrl>
+    <licenseUrl>https://github.com/mnardit/beetroot-releases/blob/v1.6.8/LICENSE</licenseUrl>
     <requireLicenseAcceptance>false</requireLicenseAcceptance>
     <description>Lightweight clipboard manager for Windows with AI-powered text transforms.
 
@@ -33,7 +33,7 @@ Features:
     <docsUrl>https://github.com/mnardit/beetroot-releases/blob/main/README.md</docsUrl>
     <bugTrackerUrl>https://github.com/mnardit/beetroot-releases/issues</bugTrackerUrl>
     <iconUrl>https://raw.githubusercontent.com/mnardit/beetroot-releases/main/icons/icon.png</iconUrl>
-    <releaseNotes>https://github.com/mnardit/beetroot-releases/releases/tag/v1.6.7</releaseNotes>
+    <releaseNotes>https://github.com/mnardit/beetroot-releases/releases/tag/v1.6.8</releaseNotes>
     <dependencies>
       <dependency id="webview2-runtime" />
     </dependencies>
