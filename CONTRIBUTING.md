@@ -1,6 +1,6 @@
 # Contributing to Beetroot
 
-Beetroot is a Windows clipboard manager built with Tauri, React and TypeScript. Read [LICENSE](LICENSE) before reusing or distributing code. Changes should stay focused on a reproducible bug or an agreed feature.
+Beetroot is a Windows clipboard manager built with Tauri, Rust, React and TypeScript. Read [LICENSE](LICENSE) before reusing or distributing code. Changes should stay focused on a reproducible bug or an agreed feature.
 
 ## Licensing Contributions
 
@@ -21,7 +21,7 @@ npm ci
 npm run tauri dev
 ```
 
-Debug builds use `com.beetroot.desktop.dev` for their database, WebView2 settings and single-instance identity. They cannot enable autostart or install updates. Clipboard capture and global hotkeys still affect the current Windows session, so use a test VM for native workflows and synthetic clipboard data.
+Debug builds use `com.beetroot.desktop.dev` for their default database, WebView2 settings, Credential Manager entries and single-instance identity. They cannot enable autostart or install updates. Clipboard capture and global hotkeys still affect the current Windows session, so isolate native runs and use synthetic clipboard data.
 
 ## Checks
 
@@ -64,7 +64,7 @@ Follow ESLint, Prettier and Rustfmt. Share constants where they represent a shar
 2. Explain the behavior being changed and provide reproduction steps.
 3. Add focused regression tests and run the relevant checks.
 4. For UI or native changes, include screenshots or manual test results with Windows version.
-5. Do not include API keys, clipboard databases, signing material or generated installers.
+5. Do not include API keys, clipboard databases, signing material or generated installers. Redact private details such as app names and file paths from any diagnostic output you share.
 
 For user-visible changes, add a short entry under **Unreleased** in `CHANGELOG.md`. Describe the effect on the user rather than internal implementation details. Do not bump the application version in an ordinary fix or feature PR.
 
