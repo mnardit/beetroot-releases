@@ -294,7 +294,7 @@ impl JobManager {
     /// job younger than 5 minutes.
     pub fn prune(&self) {
         let mut jobs = self.jobs.lock();
-        let cutoff = Instant::now() - Duration::from_secs(300);
+        let now = Instant::now();
 
         // Partition: active (Queued/Running) are always kept.
         // Done jobs (Completed/Failed/Cancelled) are candidates for pruning.
@@ -314,7 +314,7 @@ impl JobManager {
 
         jobs.retain(|j| match j.status {
             JobStatus::Queued | JobStatus::Running => true,
-            _ => j.created_at > cutoff,
+            _ => now.saturating_duration_since(j.created_at) < Duration::from_secs(300),
         });
 
         // If still over 50 done jobs, keep only the 50 most recent
@@ -622,7 +622,7 @@ mod tests {
         let mgr = JobManager::new();
         let req = AiRequest {
             provider: "openai".into(),
-            model: "gpt-5-nano".into(),
+            model: "test-model".into(),
             endpoint: None,
             prompt: "Fix grammar".into(),
             input_text: "hello wrold".into(),
@@ -643,7 +643,7 @@ mod tests {
         let mgr = JobManager::new();
         let make_req = || AiRequest {
             provider: "openai".into(),
-            model: "gpt-5-nano".into(),
+            model: "test-model".into(),
             endpoint: None,
             prompt: "Fix".into(),
             input_text: "text".into(),
@@ -677,7 +677,7 @@ mod tests {
         let mgr = JobManager::new();
         let req = AiRequest {
             provider: "openai".into(),
-            model: "gpt-5-nano".into(),
+            model: "test-model".into(),
             endpoint: None,
             prompt: "Fix".into(),
             input_text: "text".into(),
@@ -713,7 +713,7 @@ mod tests {
         let mgr = JobManager::new();
         let make_req = || AiRequest {
             provider: "openai".into(),
-            model: "gpt-5-nano".into(),
+            model: "test-model".into(),
             endpoint: None,
             prompt: "Fix".into(),
             input_text: "text".into(),
@@ -750,7 +750,7 @@ mod tests {
         let mgr = JobManager::new();
         let req = AiRequest {
             provider: "openai".into(),
-            model: "gpt-5-nano".into(),
+            model: "test-model".into(),
             endpoint: None,
             prompt: "Translate".into(),
             input_text: "hello".into(),
@@ -782,7 +782,7 @@ mod tests {
         let mgr = JobManager::new();
         let req = AiRequest {
             provider: "openai".into(),
-            model: "gpt-5-nano".into(),
+            model: "test-model".into(),
             endpoint: None,
             prompt: "Describe image".into(),
             input_text: "summarize this".into(),
@@ -811,7 +811,7 @@ mod tests {
         let mgr = JobManager::new();
         let req = AiRequest {
             provider: "openai".into(),
-            model: "gpt-5-nano".into(),
+            model: "test-model".into(),
             endpoint: None,
             prompt: "Describe image".into(),
             input_text: "summarize".into(),
@@ -840,7 +840,7 @@ mod tests {
         let mgr = JobManager::new();
         let req = AiRequest {
             provider: "openai".into(),
-            model: "gpt-5-nano".into(),
+            model: "test-model".into(),
             endpoint: None,
             prompt: "Describe image".into(),
             input_text: "before cancel".into(),
@@ -865,7 +865,7 @@ mod tests {
         let mgr = JobManager::new();
         let req = AiRequest {
             provider: "openai".into(),
-            model: "gpt-5-nano".into(),
+            model: "test-model".into(),
             endpoint: None,
             prompt: "p".into(),
             input_text: "x".repeat(MAX_INPUT_LENGTH + 1),
@@ -881,7 +881,7 @@ mod tests {
         let mgr = JobManager::new();
         let req = AiRequest {
             provider: "openai".into(),
-            model: "gpt-5-nano".into(),
+            model: "test-model".into(),
             endpoint: None,
             prompt: "p".into(),
             input_text: "small".into(),
@@ -895,7 +895,7 @@ mod tests {
     fn test_request() -> AiRequest {
         AiRequest {
             provider: "openai".into(),
-            model: "gpt-5-nano".into(),
+            model: "test-model".into(),
             endpoint: None,
             prompt: "Fix grammar".into(),
             input_text: "hello world".into(),
@@ -1012,7 +1012,7 @@ mod tests {
         let mgr = JobManager::new();
         let make_req = || AiRequest {
             provider: "openai".into(),
-            model: "gpt-5-nano".into(),
+            model: "test-model".into(),
             endpoint: None,
             prompt: "p".into(),
             input_text: "small".into(),

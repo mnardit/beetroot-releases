@@ -27,7 +27,7 @@ pub struct LocalTestResult {
 /// Returns the first model ID on success.
 #[tauri::command]
 pub async fn test_local_endpoint(endpoint: String) -> LocalTestResult {
-    let ep = endpoint.trim().trim_end_matches('/').to_string();
+    let ep = crate::ai::local_base_url(&endpoint).to_string();
     if let Err(e) = validate_loopback(&ep) {
         return LocalTestResult {
             ok: false,
@@ -80,7 +80,7 @@ pub async fn test_local_endpoint(endpoint: String) -> LocalTestResult {
 /// List all available models from a local OpenAI-compatible endpoint.
 #[tauri::command]
 pub async fn list_local_models(endpoint: String) -> Result<Vec<String>, AppError> {
-    let ep = endpoint.trim().trim_end_matches('/').to_string();
+    let ep = crate::ai::local_base_url(&endpoint).to_string();
     validate_loopback(&ep)?;
     tauri::async_runtime::spawn_blocking(move || {
         let url = format!("{}/v1/models", ep);

@@ -13,6 +13,8 @@ use tracing::warn;
 // Constants
 // ---------------------------------------------------------------------------
 
+const ANTHROPIC_API_VERSION: &str = "2026-10-21";
+
 const SYSTEM_PROMPT_TEXT: &str = "You are a text transformation assistant. \
     Apply the following instruction to the user's text. Return ONLY the \
     transformed text with no explanation, no quotes, no markdown formatting.";
@@ -64,8 +66,16 @@ pub struct AiResponse {
 // strip_think_tags — remove ALL <think>...</think> blocks via regex
 // ---------------------------------------------------------------------------
 
+/// Reasoning models think before the first token of the answer.
+const CLOUD_TIMEOUT: Duration = Duration::from_secs(90);
+/// A local server may also have to load the model from disk.
+const LOCAL_TIMEOUT: Duration = Duration::from_secs(180);
+/// Upper bound, not a target. Reasoning tokens count against it, and a rewrite of the
+/// longest accepted input needs about as many tokens as the input itself.
+const MAX_OUTPUT_TOKENS: u32 = 16_384;
+
 /// Remove ALL `<think>...</think>` blocks (including multiline) from AI output.
-/// Handles unclosed `<think>` tags as best-effort. Uses the `regex` crate.
+/// An unclosed leading `<think>` is reasoning without an answer, so nothing is left.
 pub fn strip_think_tags(text: &str) -> String {
     // Remove all closed <think>...</think> blocks (dotall via (?s))
     static RE_THINK: std::sync::LazyLock<Regex> =
@@ -73,22 +83,10 @@ pub fn strip_think_tags(text: &str) -> String {
     let result = RE_THINK.replace_all(text, "");
     // Handle unclosed leading <think> (model ran out of tokens during reasoning)
     let trimmed = result.trim();
-    if let Some(stripped) = trimmed.strip_prefix("<think>") {
-        stripped.trim().to_string()
+    if trimmed.starts_with("<think>") {
+        String::new()
     } else {
         trimmed.to_string()
-    }
-}
-
-// ---------------------------------------------------------------------------
-// Anthropic model ID mapping
-// ---------------------------------------------------------------------------
-
-/// Pin the Haiku 4.5 alias; dateless 4.6 IDs are already canonical API model IDs.
-pub fn anthropic_model_id(short: &str) -> &str {
-    match short {
-        "claude-haiku-4-5" => "claude-haiku-4-5-20251001",
-        _ => short,
     }
 }
 
@@ -119,10 +117,10 @@ pub fn execute_ai_request(req: &AiRequest) -> Result<AiResponse, String> {
     } else {
         SYSTEM_PROMPT_TEXT
     };
-    let timeout = if is_vision {
-        Duration::from_secs(60)
+    let timeout = if req.provider == "local" {
+        LOCAL_TIMEOUT
     } else {
-        Duration::from_secs(30)
+        CLOUD_TIMEOUT
     };
 
     let api_key = if req.provider == "local" {
@@ -134,7 +132,7 @@ pub fn execute_ai_request(req: &AiRequest) -> Result<AiResponse, String> {
         "openai" => openai_request(req, &api_key, system_prompt, timeout),
         "gemini" => gemini_request(req, &api_key, system_prompt, timeout),
         "anthropic" => anthropic_request(req, &api_key, system_prompt, timeout),
-        "deepseek" => openai_compatible_request(req, &api_key, system_prompt, timeout, "DeepSeek"),
+        "deepseek" => deepseek_request(req, &api_key, system_prompt, timeout),
         "local" => local_request_transform(req, system_prompt, timeout),
         other => Err(format!("Unknown AI provider: {other}")),
     }?;
@@ -157,7 +155,7 @@ pub fn execute_ai_request(req: &AiRequest) -> Result<AiResponse, String> {
             || lower.contains("does not support image")
         {
             return Err(
-                "This model doesn't support image analysis. Try a vision model (llava, minicpm-v, GPT-4o, Claude, Gemini)"
+                "This model doesn't support image analysis. Try a vision model (llava, minicpm-v, OpenAI, Claude, Gemini)"
                     .into(),
             );
         }
@@ -184,7 +182,7 @@ pub fn validate_saved_key(provider: crate::secrets::CloudProvider) -> Result<(),
     let request = if matches!(provider, CloudProvider::Anthropic) {
         request
             .set("x-api-key", &key)
-            .set("anthropic-version", "2023-06-01")
+            .set("anthropic-version", ANTHROPIC_API_VERSION)
     } else {
         request.set("Authorization", &format!("Bearer {key}"))
     };
@@ -218,7 +216,7 @@ fn openai_request(
             { "role": "developer", "content": system_prompt },
             { "role": "user", "content": user_content },
         ],
-        "max_completion_tokens": 4096,
+        "max_completion_tokens": MAX_OUTPUT_TOKENS,
         "reasoning_effort": "low",
     });
     call_openai_compatible(
@@ -232,42 +230,40 @@ fn openai_request(
 }
 
 // ---------------------------------------------------------------------------
-// OpenAI-compatible (shared for DeepSeek)
+// DeepSeek (OpenAI-compatible)
 // ---------------------------------------------------------------------------
 
-fn openai_compatible_request(
+/// Settings store one API model in two modes: `deepseek-flash` and `deepseek-flash-thinking`.
+/// The API thinks by default, so the mode is always sent.
+fn deepseek_model(saved: &str) -> (&str, &'static str) {
+    match saved.strip_suffix("-thinking") {
+        Some(model) => (model, "enabled"),
+        None => (saved, "disabled"),
+    }
+}
+
+fn deepseek_request(
     req: &AiRequest,
     api_key: &str,
     system_prompt: &str,
     timeout: Duration,
-    provider_name: &str,
 ) -> Result<String, String> {
-    let endpoint = match provider_name {
-        "DeepSeek" => "https://api.deepseek.com/chat/completions".to_string(),
-        _ => format!(
-            "{}/v1/chat/completions",
-            req.endpoint
-                .as_deref()
-                .unwrap_or("")
-                .trim()
-                .trim_end_matches('/')
-        ),
-    };
-    let user_content = build_openai_user_message(req);
+    let (model, thinking) = deepseek_model(&req.model);
     let body = json!({
-        "model": req.model,
+        "model": model,
         "messages": [
             { "role": "system", "content": system_prompt },
-            { "role": "user", "content": user_content },
+            { "role": "user", "content": build_openai_user_message(req) },
         ],
-        "max_tokens": 4096,
+        "max_tokens": MAX_OUTPUT_TOKENS,
+        "thinking": { "type": thinking },
     });
     call_openai_compatible(
-        &endpoint,
+        "https://api.deepseek.com/chat/completions",
         api_key,
         &body,
         timeout,
-        provider_name,
+        "DeepSeek",
         req.image_base64.is_some(),
     )
 }
@@ -289,8 +285,7 @@ fn gemini_request(
             { "role": "system", "content": system_prompt },
             { "role": "user", "content": user_content },
         ],
-        "max_tokens": 4096,
-        "temperature": 0.3,
+        "max_tokens": MAX_OUTPUT_TOKENS,
     });
     call_openai_compatible(
         "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
@@ -302,19 +297,22 @@ fn gemini_request(
     )
 }
 
+/// Keep provider credentials, including Anthropic's custom header, on the original URL.
+fn cloud_post(url: &str, timeout: Duration) -> ureq::Request {
+    ureq::AgentBuilder::new()
+        .redirects(0)
+        .timeout(timeout)
+        .build()
+        .post(url)
+        .set("Content-Type", "application/json")
+}
+
 // ---------------------------------------------------------------------------
 // Anthropic (native Messages API)
 // ---------------------------------------------------------------------------
 
-fn anthropic_request(
-    req: &AiRequest,
-    api_key: &str,
-    system_prompt: &str,
-    timeout: Duration,
-) -> Result<String, String> {
-    let is_vision = req.image_base64.is_some();
-    let model_id = anthropic_model_id(&req.model);
-    let user_text = if is_vision {
+fn build_anthropic_body(req: &AiRequest, system_prompt: &str) -> Value {
+    let user_text = if req.image_base64.is_some() {
         req.prompt.clone()
     } else {
         format!(
@@ -339,20 +337,27 @@ fn anthropic_request(
         json!(user_text)
     };
 
-    let body = json!({
-        "model": model_id,
+    json!({
+        "model": req.model,
         "system": system_prompt,
         "messages": [
             { "role": "user", "content": user_content },
         ],
-        "max_tokens": 4096,
-    });
+        "max_tokens": MAX_OUTPUT_TOKENS,
+    })
+}
 
-    let result = ureq::post("https://api.anthropic.com/v1/messages")
-        .set("Content-Type", "application/json")
+fn anthropic_request(
+    req: &AiRequest,
+    api_key: &str,
+    system_prompt: &str,
+    timeout: Duration,
+) -> Result<String, String> {
+    let is_vision = req.image_base64.is_some();
+    let body = build_anthropic_body(req, system_prompt);
+    let result = cloud_post("https://api.anthropic.com/v1/messages", timeout)
         .set("x-api-key", api_key)
-        .set("anthropic-version", "2023-06-01")
-        .timeout(timeout)
+        .set("anthropic-version", ANTHROPIC_API_VERSION)
         .send_json(&body);
 
     match result {
@@ -381,12 +386,7 @@ fn local_request_transform(
     system_prompt: &str,
     timeout: Duration,
 ) -> Result<String, String> {
-    let ep = req
-        .endpoint
-        .as_deref()
-        .unwrap_or("")
-        .trim()
-        .trim_end_matches('/');
+    let ep = local_base_url(req.endpoint.as_deref().unwrap_or(""));
     if ep.is_empty() {
         return Err("Local LLM endpoint not configured".into());
     }
@@ -426,9 +426,7 @@ fn local_request_transform(
                     .map_err(|e| format!("Invalid JSON from local endpoint: {e}"))?;
 
                 // LM Studio returns 200 + {"error": "..."} on unsupported endpoints
-                if json.get("error").is_some() {
-                    // Not a real Ollama server — fall through to OpenAI format
-                } else {
+                if json["error"].is_null() {
                     return parse_local_chat_body(&json);
                 }
             }
@@ -464,7 +462,7 @@ fn local_request_transform(
         // LM Studio can also return 200 + {"error": "..."} on /v1/chat/completions
         // (e.g. model not loaded, context exceeded). Surface the real error
         // instead of the generic "Empty response" fallback.
-        if json.get("error").is_some() {
+        if !json["error"].is_null() {
             // Delegate to parse_local_chat_body which surfaces the real error message
             return parse_local_chat_body(&json);
         }
@@ -496,7 +494,7 @@ pub fn local_request(
     user_message: &str,
     timeout: Duration,
 ) -> Result<String, String> {
-    let ep = endpoint.trim().trim_end_matches('/');
+    let ep = local_base_url(endpoint);
     if ep.is_empty() {
         return Err("Local LLM endpoint not configured".into());
     }
@@ -530,6 +528,9 @@ pub fn local_request(
             let json: Value = resp
                 .into_json()
                 .map_err(|e| format!("Invalid JSON from local endpoint: {e}"))?;
+            if !json["error"].is_null() {
+                return parse_local_chat_body(&json);
+            }
             parse_openai_compatible_body(&json, "local model")
         }
         Err(err) => Err(map_ureq_error("Local", err, false)),
@@ -569,7 +570,7 @@ fn build_openai_user_message(req: &AiRequest) -> Value {
 
 /// Shared HTTP call for OpenAI-compatible chat completion endpoints.
 /// Handles Authorization header, timeout, JSON parsing, empty response check,
-/// content_filter finish_reason, and reasoning_content fallback.
+/// and unfinished, refused or filtered answers.
 fn call_openai_compatible(
     url: &str,
     api_key: &str,
@@ -578,10 +579,8 @@ fn call_openai_compatible(
     provider_name: &str,
     is_vision: bool,
 ) -> Result<String, String> {
-    let result = ureq::post(url)
-        .set("Content-Type", "application/json")
+    let result = cloud_post(url, timeout)
         .set("Authorization", &format!("Bearer {api_key}"))
-        .timeout(timeout)
         .send_json(body);
 
     match result {
@@ -606,14 +605,13 @@ fn map_ureq_error(provider: &str, err: ureq::Error, is_vision: bool) -> String {
             let kind = t.kind();
             match kind {
                 ureq::ErrorKind::Io => {
-                    let timeout_secs = if is_vision { 60 } else { 30 };
                     // ureq reports timeouts as Io errors with specific messages
                     let msg = t.to_string().to_lowercase();
                     if msg.contains("timed out")
                         || msg.contains("timeout")
                         || msg.contains("deadline")
                     {
-                        format!("Request timed out ({timeout_secs}s)")
+                        "Request timed out".into()
                     } else {
                         format!("Cannot reach {provider}. Check your internet connection")
                     }
@@ -654,6 +652,15 @@ pub(crate) fn local_agent() -> ureq::Agent {
     ureq::AgentBuilder::new().redirects(0).build()
 }
 
+/// Server root without a trailing `/v1`: that is the base URL most local servers print,
+/// and every request path here adds its own prefix.
+pub(crate) fn local_base_url(endpoint: &str) -> &str {
+    let base = endpoint.trim().trim_end_matches('/');
+    base.strip_suffix("/v1")
+        .unwrap_or(base)
+        .trim_end_matches('/')
+}
+
 /// Auto-detect model from a local endpoint's /v1/models.
 fn auto_detect_model(endpoint: &str) -> Result<String, String> {
     let url = format!("{endpoint}/v1/models");
@@ -689,33 +696,40 @@ fn truncate_chars(s: &str, max_chars: usize) -> String {
 }
 
 /// Parse an OpenAI-compatible chat completion JSON body into the result text.
-/// Handles `content` / `reasoning_content` fallback and `content_filter` finish reason.
-/// Falls back to `reasoning_content` when `content` is absent or empty (DeepSeek).
+/// Anything but a finished answer is an error: the result replaces the user's text, so
+/// reasoning, a refusal or a filtered fragment must not pass for one.
 fn parse_openai_compatible_body(
     json: &serde_json::Value,
     provider_name: &str,
 ) -> Result<String, String> {
     let msg0 = &json["choices"][0]["message"];
-    let content_raw = msg0["content"].as_str().unwrap_or("").trim();
-    let content = if content_raw.is_empty() {
-        msg0["reasoning_content"].as_str().unwrap_or("").trim()
-    } else {
-        content_raw
-    };
     let finish_reason = json["choices"][0]["finish_reason"].as_str().unwrap_or("");
-    if finish_reason == "length" {
+    if matches!(
+        finish_reason,
+        "length" | "aborted" | "insufficient_system_resource"
+    ) {
         return Err(incomplete_output_error(provider_name));
     }
+    if finish_reason == "content_filter" {
+        return Err("Content was filtered by the AI provider's safety policy".into());
+    }
+    if msg0["refusal"].as_str().is_some_and(|r| !r.is_empty()) {
+        return Err(refusal_error(provider_name));
+    }
 
+    let content = msg0["content"].as_str().unwrap_or("").trim();
     if content.is_empty() {
-        if finish_reason == "content_filter" {
-            Err("Content was filtered by the AI provider's safety policy".into())
-        } else {
-            Err(format!("Empty response from {provider_name}"))
-        }
+        Err(format!("Empty response from {provider_name}"))
     } else {
         Ok(content.to_string())
     }
+}
+
+/// `{"error": {"message": ...}}`. Gemini wraps the same object in an array.
+fn api_error_message(body: &str) -> Option<String> {
+    let json: Value = serde_json::from_str(body).ok()?;
+    let json = json.get(0).unwrap_or(&json);
+    json["error"]["message"].as_str().map(str::to_string)
 }
 
 /// Map an HTTP status code + response body to a human-readable error string.
@@ -723,7 +737,11 @@ fn parse_openai_compatible_body(
 fn map_status_error(provider: &str, status: u16, body: &str, is_vision: bool) -> String {
     match status {
         401 => "API key is invalid or expired".into(),
-        429 => "Rate limited \u{2014} please wait a moment".into(),
+        // A used-up quota (free tiers, unpaid bills) does not pass by waiting a moment.
+        429 => match api_error_message(body) {
+            Some(msg) if msg.to_lowercase().contains("quota") => msg,
+            _ => "Rate limited \u{2014} please wait a moment".into(),
+        },
         400 => {
             // Check for vision-related error keywords
             let lower = body.to_lowercase();
@@ -737,24 +755,20 @@ fn map_status_error(provider: &str, status: u16, body: &str, is_vision: bool) ->
             ];
             if is_vision && vision_keywords.iter().any(|kw| lower.contains(kw)) {
                 "This model doesn't support image analysis. \
-                 Try GPT-4o, Claude, or Gemini"
+                 Try OpenAI, Claude, or Gemini"
                     .into()
             } else {
                 // Try to parse error message from JSON
-                if let Ok(json) = serde_json::from_str::<Value>(body) {
-                    if let Some(msg) = json["error"]["message"].as_str() {
-                        return msg.to_string();
-                    }
+                if let Some(msg) = api_error_message(body) {
+                    return msg;
                 }
                 format!("Bad request: {}", truncate_chars(body, 500))
             }
         }
         _ => {
             // Try to parse error message from JSON body
-            if let Ok(json) = serde_json::from_str::<Value>(body) {
-                if let Some(msg) = json["error"]["message"].as_str() {
-                    return msg.to_string();
-                }
+            if let Some(msg) = api_error_message(body) {
+                return msg;
             }
             format!("{provider} API error {status}")
         }
@@ -765,8 +779,14 @@ fn map_status_error(provider: &str, status: u16, body: &str, is_vision: bool) ->
 /// Finds the first content block with `"type": "text"` — Sonnet may return
 /// thinking blocks before the text block.
 fn parse_anthropic_body(json: &serde_json::Value) -> Result<String, String> {
-    if json["stop_reason"].as_str() == Some("max_tokens") {
+    if matches!(
+        json["stop_reason"].as_str(),
+        Some("max_tokens" | "model_context_window_exceeded")
+    ) {
         return Err(incomplete_output_error("Anthropic"));
+    }
+    if json["stop_reason"].as_str() == Some("refusal") {
+        return Err(refusal_error("Anthropic"));
     }
     let content = json["content"]
         .as_array()
@@ -793,7 +813,7 @@ fn parse_anthropic_body(json: &serde_json::Value) -> Result<String, String> {
 /// gotcha) and `Ok(content)` for a real Ollama `{"message":{"content":"…"}}` reply.
 fn parse_local_chat_body(json: &serde_json::Value) -> Result<String, String> {
     // LM Studio returns 200 + {"error": "..."} on unsupported endpoints
-    if let Some(err) = json.get("error") {
+    if let Some(err) = json.get("error").filter(|err| !err.is_null()) {
         let msg = err
             .as_str()
             .map(|s| s.to_string())
@@ -819,6 +839,10 @@ fn parse_local_chat_body(json: &serde_json::Value) -> Result<String, String> {
     } else {
         Ok(content)
     }
+}
+
+fn refusal_error(provider: &str) -> String {
+    format!("{provider} declined this request")
 }
 
 fn incomplete_output_error(provider: &str) -> String {
@@ -879,6 +903,56 @@ mod tests {
             input_text: "synthetic input".into(),
             image_base64: vision.then(|| "c3ludGhldGlj".into()),
             image_mime: vision.then(|| "image/png".into()),
+        }
+    }
+
+    #[test]
+    fn cloud_posts_do_not_follow_redirects() {
+        let timeout = Duration::from_secs(2);
+        for status in [301, 302, 303, 307, 308] {
+            let server = LoopbackServer::new(vec![(status, "")]);
+            let response = cloud_post(&server.endpoint, timeout)
+                .set("x-api-key", "synthetic")
+                .send_json(json!({}))
+                .unwrap();
+            assert_eq!(server.finish().len(), 1, "followed HTTP {status}");
+            assert_eq!(response.status(), status);
+
+            let server = LoopbackServer::new(vec![(status, "")]);
+            let result = call_openai_compatible(
+                &server.endpoint,
+                "synthetic",
+                &json!({}),
+                timeout,
+                "test",
+                false,
+            );
+            assert_eq!(server.finish().len(), 1, "followed HTTP {status}");
+            assert!(result.is_err());
+        }
+    }
+
+    #[test]
+    fn local_text_accepts_null_error_in_successful_responses() {
+        let server = LoopbackServer::new(vec![(
+            200,
+            r#"{"error":null,"choices":[{"message":{"content":"answer"}}]}"#,
+        )]);
+        let result = execute_ai_request(&local_transform_request(&server.endpoint, false));
+        assert_eq!(server.finish().len(), 1);
+        assert_eq!(result.unwrap().text, "answer");
+    }
+
+    #[test]
+    fn local_text_surfaces_errors_in_successful_http_responses() {
+        for body in [
+            r#"{"error":"model unloaded"}"#,
+            r#"{"error":{"message":"model unloaded"}}"#,
+        ] {
+            let server = LoopbackServer::new(vec![(200, body)]);
+            let result = execute_ai_request(&local_transform_request(&server.endpoint, false));
+            assert_eq!(server.finish().len(), 1);
+            assert_eq!(result.unwrap_err(), "Local LLM error: model unloaded");
         }
     }
 
@@ -978,12 +1052,15 @@ mod tests {
     #[test]
     fn local_vision_preserves_ollama_and_openai_fallback() {
         for responses in [
-            vec![(200, r#"{"message":{"content":"local answer"}}"#)],
+            vec![(
+                200,
+                r#"{"error":null,"message":{"content":"local answer"}}"#,
+            )],
             vec![
                 (404, ""),
                 (
                     200,
-                    r#"{"choices":[{"message":{"content":"local answer"}}]}"#,
+                    r#"{"error":null,"choices":[{"message":{"content":"local answer"}}]}"#,
                 ),
             ],
             vec![
@@ -1031,7 +1108,7 @@ mod tests {
     #[test]
     fn strip_think_unclosed_tag() {
         let input = "<think>reasoning with partial output...";
-        assert_eq!(strip_think_tags(input), "reasoning with partial output...");
+        assert_eq!(strip_think_tags(input), "");
     }
 
     #[test]
@@ -1047,14 +1124,44 @@ mod tests {
     }
 
     #[test]
-    fn anthropic_model_id_maps_short_names() {
+    fn deepseek_modes_share_one_api_model() {
         assert_eq!(
-            anthropic_model_id("claude-haiku-4-5"),
-            "claude-haiku-4-5-20251001"
+            deepseek_model("deepseek-flash"),
+            ("deepseek-flash", "disabled")
         );
-        assert_eq!(anthropic_model_id("claude-sonnet-4-6"), "claude-sonnet-4-6");
-        // Unknown models pass through
-        assert_eq!(anthropic_model_id("claude-opus-5"), "claude-opus-5");
+        assert_eq!(
+            deepseek_model("deepseek-flash-thinking"),
+            ("deepseek-flash", "enabled")
+        );
+    }
+
+    #[test]
+    fn local_base_url_accepts_a_v1_suffix() {
+        for endpoint in [
+            "http://localhost:1234",
+            "http://localhost:1234/",
+            "http://localhost:1234/v1",
+            " http://localhost:1234/v1/ ",
+        ] {
+            assert_eq!(local_base_url(endpoint), "http://localhost:1234");
+        }
+        assert_eq!(
+            local_base_url("http://localhost:1234/api/v1"),
+            "http://localhost:1234/api"
+        );
+    }
+
+    #[test]
+    fn local_endpoint_with_v1_reaches_the_same_path() {
+        let server = LoopbackServer::new(vec![(
+            200,
+            r#"{"choices":[{"message":{"content":"local answer"}}]}"#,
+        )]);
+        let endpoint = format!("{}/v1", server.endpoint);
+        let result = execute_ai_request(&local_transform_request(&endpoint, false));
+        let requests = server.finish();
+        assert_eq!(result.unwrap().text, "local answer");
+        assert_eq!(requests[0].0, "POST /v1/chat/completions HTTP/1.1");
     }
 
     // ---------------------------------------------------------------------------
@@ -1074,25 +1181,54 @@ mod tests {
     }
 
     #[test]
-    fn parse_openai_body_reasoning_content_fallback() {
+    fn parse_openai_body_never_returns_reasoning_as_the_answer() {
         let json: serde_json::Value = serde_json::from_str(
             r#"{"choices":[{"message":{"content":"","reasoning_content":"deep thought"},"finish_reason":"stop"}]}"#,
         )
         .unwrap();
-        assert_eq!(
-            parse_openai_compatible_body(&json, "DeepSeek").unwrap(),
-            "deep thought"
-        );
+        let err = parse_openai_compatible_body(&json, "DeepSeek").unwrap_err();
+        assert!(err.contains("Empty response"), "got: {err}");
+    }
+
+    #[test]
+    fn interrupted_answers_are_errors() {
+        for reason in ["aborted", "insufficient_system_resource"] {
+            let body = json!({"choices": [{
+                "message": { "content": "Half an ans" }, "finish_reason": reason
+            }]});
+            assert!(parse_openai_compatible_body(&body, "DeepSeek").is_err());
+        }
+        let body = json!({
+            "content": [{ "type": "text", "text": "Half an ans" }],
+            "stop_reason": "model_context_window_exceeded"
+        });
+        assert!(parse_anthropic_body(&body).is_err());
     }
 
     #[test]
     fn parse_openai_body_content_filter() {
-        let json: serde_json::Value = serde_json::from_str(
-            r#"{"choices":[{"message":{"content":""},"finish_reason":"content_filter"}]}"#,
-        )
-        .unwrap();
-        let err = parse_openai_compatible_body(&json, "OpenAI").unwrap_err();
-        assert!(err.contains("filtered"), "got: {err}");
+        for content in ["", "partial answer"] {
+            let json = json!({"choices": [{
+                "message": { "content": content }, "finish_reason": "content_filter"
+            }]});
+            let err = parse_openai_compatible_body(&json, "OpenAI").unwrap_err();
+            assert!(err.contains("filtered"), "got: {err}");
+        }
+    }
+
+    #[test]
+    fn refusals_are_errors() {
+        let openai = json!({"choices": [{
+            "message": { "content": null, "refusal": "I can't help" }, "finish_reason": "stop"
+        }]});
+        let err = parse_openai_compatible_body(&openai, "OpenAI").unwrap_err();
+        assert!(err.contains("declined"), "got: {err}");
+
+        let anthropic = json!({
+            "content": [{ "type": "text", "text": "I can't" }], "stop_reason": "refusal"
+        });
+        let err = parse_anthropic_body(&anthropic).unwrap_err();
+        assert!(err.contains("declined"), "got: {err}");
     }
 
     #[test]
@@ -1138,6 +1274,18 @@ mod tests {
     }
 
     #[test]
+    fn used_up_quota_is_not_reported_as_a_short_wait() {
+        let body = r#"[{"error": {"code": 429, "message": "You exceeded your current quota"}}]"#;
+        assert!(map_status_error("Gemini", 429, body, false).contains("quota"));
+    }
+
+    #[test]
+    fn gemini_error_message_is_read_from_an_array() {
+        let body = r#"[{"error": {"code": 503, "message": "high demand"}}]"#;
+        assert_eq!(map_status_error("Gemini", 503, body, false), "high demand");
+    }
+
+    #[test]
     fn map_status_error_400_raw_body_is_truncated() {
         let long = "y".repeat(2000);
         let msg = map_status_error("OpenAI", 400, &long, false);
@@ -1158,8 +1306,34 @@ mod tests {
     }
 
     // ---------------------------------------------------------------------------
-    // parse_anthropic_body tests
+    // Anthropic body tests
     // ---------------------------------------------------------------------------
+
+    #[test]
+    fn anthropic_messages_omit_sampling_parameters() {
+        let mut req = AiRequest {
+            provider: "anthropic".into(),
+            model: "test-model".into(),
+            endpoint: None,
+            prompt: "Summarize".into(),
+            input_text: "synthetic input".into(),
+            image_base64: None,
+            image_mime: None,
+        };
+        let text = build_anthropic_body(&req, SYSTEM_PROMPT_TEXT);
+        assert!(text["messages"][0]["content"].is_string());
+
+        req.image_base64 = Some("c3ludGhldGlj".into());
+        req.image_mime = Some("image/png".into());
+        let image = build_anthropic_body(&req, SYSTEM_PROMPT_VISION);
+        assert_eq!(image["messages"][0]["content"][0]["type"], "image");
+
+        for body in [text, image] {
+            for key in ["temperature", "top_p", "top_k"] {
+                assert!(body.get(key).is_none(), "unexpected {key} in {body}");
+            }
+        }
+    }
 
     #[test]
     fn parse_anthropic_body_happy_path() {
@@ -1190,8 +1364,9 @@ mod tests {
 
     #[test]
     fn parse_local_chat_body_happy_path() {
-        let json: serde_json::Value =
-            serde_json::from_str(r#"{"message":{"content":"hello from ollama"}}"#).unwrap();
+        let mut json = json!({"message":{"content":"hello from ollama"}});
+        assert_eq!(parse_local_chat_body(&json).unwrap(), "hello from ollama");
+        json["error"] = Value::Null;
         assert_eq!(parse_local_chat_body(&json).unwrap(), "hello from ollama");
     }
 
