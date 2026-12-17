@@ -2,7 +2,7 @@
 
 Answers to the most common questions about Beetroot.
 
-**Documentation scope:** Current source and the 1.6.8 GitHub installers. See the [release status](index.md) for distribution channels.
+**Documentation scope:** Current source and the 1.6.8 GitHub installers. See the [documentation index](index.md).
 **Last updated:** 2026-12-17
 
 ---
@@ -29,13 +29,13 @@ A: Go to Settings > About and click "Report issue" to open a GitHub issue. Inclu
 ## Privacy and Security
 
 **Q: Does Beetroot send my clipboard data anywhere?**
-A: History stays local. When you request a cloud transform, Beetroot sends the selected clip’s full text or image, your prompt, a built-in instruction and model parameters to the chosen provider using your API key. It does not attach tags, notes, app details or other clips. See [PRIVACY.md](../../PRIVACY.md).
+A: Beetroot stores history on your PC and has no sync service. When you request a cloud transform, Beetroot sends the selected clip’s full text or image, your prompt, a built-in instruction and model parameters to the chosen provider using your API key. It does not attach tags, notes, app details or other clips. See [PRIVACY.md](../../PRIVACY.md).
 
 **Q: Does Beetroot capture passwords?**
-A: Beetroot skips copies marked to exclude monitoring or Windows clipboard history. A restriction on cloud sync alone still allows local history. Without a marker or app exclusion, passwords can be saved. Local checks mask likely passwords and keys in the list and preview. **Reveal** shows the text in preview and lets you transform it. Copy and paste use the original stored text. Pause monitoring before copying anything you want to keep out of history.
+A: Beetroot skips copies marked to exclude monitoring or Windows clipboard history. A restriction on cloud sync alone still allows local history. Without a marker or app exclusion, passwords can be saved. Local checks mask likely passwords and keys in the list and preview. **Reveal** shows the text in preview and lets you transform it. Copy and paste use the original stored text. Pause monitoring before copying anything you want to keep out of history. Monitoring resumes when Beetroot restarts.
 
 **Q: Can I use Beetroot without an internet connection?**
-A: History, search, tags and Windows OCR work offline. A downloaded model can run offline if your local server is configured for it. Cloud transforms, saved-key tests and standalone update checks need internet access.
+A: History, search and tags work offline. Windows OCR works offline once you install a supported OCR language. Installation may need internet access. A downloaded model can run offline if your local server is configured for it. Cloud transforms, saved-key tests and standalone update checks need internet access.
 
 **Q: How does Beetroot update?**
 A: Standalone builds check [GitHub release metadata](https://github.com/mnardit/beetroot-releases/releases/latest/download/latest.json) after startup if enabled in Settings > General. You can check manually in Settings > About. Microsoft Store handles Store updates.
@@ -51,15 +51,15 @@ A: Windows Credential Manager stores a separate key per provider. On upgrade, an
 A: By default, in `%APPDATA%\com.beetroot.desktop\`. This includes a SQLite database file and an `images` folder. Settings > Data shows the actual selected location; WebView settings and API keys are stored separately.
 
 **Q: Can I sync my clipboard history across computers?**
-A: No, and this is intentional. Cloud sync services (OneDrive, Dropbox, etc.) can corrupt the SQLite database. Beetroot is designed to work on a single computer.
+A: Beetroot has no sync service. Keep the database out of synced folders to avoid corruption. Windows clipboard history and other clipboard apps can keep or sync clips you paste or copy, including AI results, under their own settings.
 
 **Q: Can I export my clipboard history?**
 A: Quit Beetroot from the tray before copying your selected data folder, including the images and any database sidecars. See the [backup instructions](../../PRIVACY.md#exporting-clipboard-history). This does not export WebView settings or API keys.
 
 **Q: What happens when I reach the history limit?**
-A: Cleanup removes the least recently used unprotected clips first. Starred and tagged clips are never removed by the history limit.
+A: The limit controls how many unprotected clips you see. Periodic cleanup removes the least recently used ones first and skips starred and tagged clips. For immediate removal, delete clips or use **Settings > Data > Clear history**.
 
-**Q: How do I completely remove a clip?**
+**Q: How do I remove a clip from history?**
 A: Press Alt+Delete or right-click > Delete. Undo is offered when restoration is available. This removes the entry from active history, not securely from every backup or recovery copy; see [retention and deletion](../../PRIVACY.md#4-retention-and-deletion).
 
 **Q: How do I stop saving clips from one app?**
@@ -85,7 +85,7 @@ A: Search runs in the Rust backend with ranked text and metadata matches, accent
 A: Yes. Click the `.*` button in the search bar to switch to regex mode. Enter a pattern supported by the Rust regex engine. Regex search is case-insensitive by default.
 
 **Q: How does OCR work?**
-A: Beetroot uses the Windows built-in OCR engine -- no internet required. Right-click an image clip and select "Extract text (OCR)." The recognized text is saved as a new clip.
+A: Windows OCR works offline once you install a supported OCR language. Installation may need internet access. Right-click an image clip and choose **Extract text (OCR)** to save the text as a new clip.
 
 **Q: What is "Pin Window" mode?**
 A: Pin mode keeps the Beetroot window visible on top of all other windows. When pinned, clicking a clip copies it to your clipboard instead of auto-pasting, because the target app might not be correct. A drag handle appears so you can move the window around.
@@ -96,8 +96,8 @@ A: Follow Cursor positions the popup near the cursor when it opens. It does not 
 **Q: What is no-focus mode?**
 A: Normal and follow-cursor hotkey openings can leave the original app focused while you select with navigation keys. Start typing to search. Clicking search or using an active input method can give Beetroot focus and end an Explorer rename. If the original input is no longer available, Beetroot copies with feedback instead of pasting into a different target. Pinned windows copy rather than automatically paste.
 
-**Q: What is the "Copied" overlay?**
-A: A small frosted-glass pill that confirms clipboard capture. It also confirms when a selected clip was copied but could not be automatically pasted after the popup closed, for example because a modifier key stayed held or the destination changed. Focus the destination and press Ctrl+V manually. You can change the overlay's position and duration or turn it off in Settings > General. If you turn it off, you won’t see the confirmation when the popup is hidden.
+**Q: How do I change the “Copied” notification?**
+A: In **Settings > General**, turn on **Copy notification** to adjust **Position**, **Duration** and **Animation**. The notification also appears if Beetroot copies a clip but can’t paste it after the popup closes. Click the destination and press `Ctrl+V`. If you turn off the notification, you won’t see that confirmation.
 
 **Q: Can I navigate clips while in preview?**
 A: Yes. Press Arrow Up or Arrow Down while the preview panel is open to browse through your clips without closing the panel.
@@ -113,10 +113,10 @@ A: An optional global hotkey (you set it in Settings > Shortcuts) that pastes th
 ## Troubleshooting
 
 **Q: The hotkey does not open Beetroot.**
-A: Make sure Beetroot is running (check the system tray). Your hotkey might conflict with another application -- go to Settings > Shortcuts and try a different key combination. On AZERTY or QWERTZ keyboards, the backtick key may not be available; record a new hotkey.
+A: Make sure Beetroot is running (check the system tray). Your hotkey might conflict with another application -- go to Settings > Shortcuts and try a different key combination. On German and French keyboards, the key to the left of `1` usually reads `^` or `²`.
 
 **Q: Clipboard monitoring seems paused.**
-A: Look for a yellow "Clipboard monitoring paused" banner. Click the pause/play button in the footer bar to resume.
+A: Look for a yellow "Clipboard monitoring paused" banner. Click the pause/play button in the footer bar to resume. Monitoring resumes when Beetroot restarts.
 
 **Q: Beetroot says the database is damaged.**
 A: On startup, Beetroot attempts recovery after retaining the original database. It may restore a valid backup or create a fresh database if none is available. Other startup errors stop with a message. Keep the original and backups when investigating; recovery can lose recent history.

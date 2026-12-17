@@ -24,13 +24,13 @@ Apache 2.0 does not grant trademark rights beyond the uses described in section 
 
 Beetroot captures supported clipboard content while monitoring is enabled, subject to exclusions and limits. History may contain private information. Clipboard exclusion markers and app exclusions cannot identify every sensitive clip. Local masking hides likely passwords and keys on screen. The original text remains in history and can still be copied or pasted.
 
-Secure your Windows account and device, pause monitoring when needed, choose appropriate retention settings and keep backups of important data. The clipboard database is not encrypted. Automatic recovery is not a guarantee against data loss.
+Secure your Windows account and device. Pause monitoring before copying sensitive content. Monitoring resumes when Beetroot restarts. Choose a history limit and keep backups of important data. The clipboard database is not encrypted. Automatic recovery is not a guarantee against data loss.
 
 Storage, network activity, API-key migration and deletion are explained in [PRIVACY.md](PRIVACY.md). History, WebView settings and Credential Manager keys are separate: uninstalling the app or deleting one history folder does not guarantee removal of all copies.
 
 ## Optional AI Features
 
-Cloud AI transforms send the selected clip’s full text or image, your prompt, a built-in instruction and model parameters to your chosen provider using your API key. Saved-key tests authenticate with that provider without sending clipboard content. You are responsible for your provider account, charges and compliance with applicable provider terms.
+Cloud AI transforms send the selected clip’s full text or image, your prompt, a built-in instruction and model parameters to your chosen provider using your API key. Saved-key tests authenticate with that provider without sending clipboard content. You are responsible for your provider account, charges and compliance with applicable provider terms. Check your provider’s [age and data-use rules](PRIVACY.md#children) before you start.
 
 Local AI connects to a loopback server that you run. That server's own processing and network activity are outside Beetroot's control. Review the sensitivity of content before using either mode. AI output may be incomplete or incorrect; verify it before relying on it.
 

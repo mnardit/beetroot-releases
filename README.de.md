@@ -4,13 +4,13 @@
 
 **[Beetroot 1.6.8](https://github.com/mnardit/beetroot-releases/releases/tag/v1.6.8)** · [Für Windows herunterladen](https://github.com/mnardit/beetroot-releases/releases/latest) · [Microsoft Store](https://apps.microsoft.com/detail/9ng50mkds58x) · [Website](https://max.nardit.com/beetroot)
 
-Ich bin [Max Nardit](https://max.nardit.com). Ich habe Beetroot für Windows entwickelt. Damit kannst du den Verlauf deiner Zwischenablage durchsuchen. Beetroot ist kostenlos und der Quellcode ist offen.
+Ich bin [Max Nardit](https://max.nardit.com). Ich habe Beetroot entwickelt, einen kostenlosen Open-Source-Manager für die Windows-Zwischenablage. Es gibt keine Werbung, Testphasen oder kostenpflichtigen Pakete.
 
-Für die letzten paar Einträge reicht oft Win+V. Aber wie findest du den Befehl wieder, den du letzten Dienstag kopiert hast? Tipp ein, woran du dich noch erinnerst, wähle die App aus, aus der du kopiert hast, und drücke die Eingabetaste zum Einfügen. Der Verlauf bleibt auch nach einem Neustart erhalten.
+Für die letzten paar Einträge reicht oft `Win+V`. Den Befehl vom letzten Dienstag findest du mit Beetroot wieder. Tipp ein, woran du dich erinnerst, filtere die Textclips nach der App, aus der du kopiert hast, und drücke zum Einfügen `Eingabe`. Der Verlauf bleibt auch nach einem Neustart erhalten.
 
 ## Neu in 1.6.8
 
-**Tags.** Mit `Alt+G` gibst du einem Clip einen Tag. Mit `Ctrl+G` filterst du danach. Du kannst auch `#work` ins Suchfeld tippen. Falls du noch keine Tags hast, legt Beetroot einmalig vier Beispiele an (`work`, `personal`, `code` und `ideas`). Du kannst sie umbenennen oder löschen. Beim automatischen Aufräumen bleiben Clips mit Stern oder Tag erhalten.
+**Tags.** Mit `Alt+G` gibst du einem Clip einen Tag. Mit `Strg+G` filterst du danach. Du kannst auch `#work` ins Suchfeld tippen. Falls du noch keine Tags hast, legt Beetroot zum Einstieg vier Beispiele an (`work`, `personal`, `code` und `ideas`). Du kannst sie umbenennen oder löschen. Beim automatischen Aufräumen bleiben Clips mit Stern oder Tag erhalten.
 
 **Tippen in deiner Sprache.** Du kannst gleich nach dem Öffnen auf Chinesisch, Japanisch oder Koreanisch lostippen. Auch bei Akzenten, Tottasten und AltGr auf deutschen, französischen, spanischen und polnischen Tastaturen habe ich einiges korrigiert. Danke für die Fehlermeldungen.
 
@@ -23,13 +23,24 @@ Für die letzten paar Einträge reicht oft Win+V. Aber wie findest du den Befehl
 </p>
 
 <p align="center">
-  <img src="docs/screenshots/tags.png" alt="Tags eines Clips bearbeiten" width="46%">
+  <img src="docs/screenshots/tags.png" alt="Clips nach Tag filtern" width="46%">
   <img src="docs/screenshots/preview-image.png" alt="Ein Bild in der Vorschau vergrößern" width="46%">
 </p>
 
+<details>
+<summary>Weitere Screenshots</summary>
+
+|                                                                                                         |                                                                                                     |
+| ------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| <img src="docs/screenshots/hero-light.png" alt="Helles Design" width="400">                             | <img src="docs/screenshots/search.png" alt="Hervorgehobene Suchtreffer" width="400">                |
+| <img src="docs/screenshots/masked.png" alt="Verdecktes Passwort mit der Option „Anzeigen“" width="400"> | <img src="docs/screenshots/exclude-app.png" alt="Clips aus einer App ausschließen" width="400">     |
+| <img src="docs/screenshots/ai-menu.png" alt="KI-Transformationen" width="400">                          | <img src="docs/screenshots/settings-appearance.png" alt="Designs in den Einstellungen" width="400"> |
+
+</details>
+
 ## Installation
 
-Für Windows 10 und 11 gibt es das [Installationsprogramm für x64 (.exe oder .msi)](https://github.com/mnardit/beetroot-releases/releases/latest) und die Version im [Microsoft Store](https://apps.microsoft.com/detail/9ng50mkds58x). Wenn du einen Paketmanager verwendest, wähle den passenden Befehlsblock.
+Für Windows 10 und 11 gibt es das [Installationsprogramm für x64 (.exe oder .msi)](https://github.com/mnardit/beetroot-releases/releases/latest) und die Version im [Microsoft Store](https://apps.microsoft.com/detail/9ng50mkds58x). Du kannst Beetroot auch mit einem Paketmanager installieren.
 
 ```powershell
 # WinGet
@@ -43,62 +54,70 @@ scoop install beetroot
 choco install beetroot
 ```
 
+Du kannst zwischen 26 Sprachen für die Oberfläche und 9 Designs wählen.
+
 ## Clips finden und einfügen
 
-Drücke `` Ctrl+` `` (Strg und die Taste für den Gravis) und tipp los. Such nach einem Wort aus einer Notiz oder klicke für reguläre Ausdrücke auf `.*`. Mit `#work invoice` findest du „invoice“ in Clips mit dem Tag `work`.
+Drücke `Strg` und die Taste links neben der `1` (auf deutschen Tastaturen `^`) und tipp los. Die Suche verzeiht Tippfehler und durchsucht auch Notizen und Fenstertitel. Klicke für reguläre Ausdrücke auf `.*`. Mit `#work invoice` findest du „invoice“ in Clips mit dem Tag `work`.
 
-Mit Strg+Klick wählst du mehrere Textclips aus, um sie zusammen einzufügen. Die Leertaste öffnet die Vorschau. Dort kannst du Code lesen, eine Notiz ergänzen oder ein Bild vergrößern und verschieben. Für Text aus einem Screenshot klicke mit der rechten Maustaste darauf und wähle **Text extrahieren (OCR)**. Das erledigt Windows auf deinem PC.
+Mit `Strg+Klick` wählst du mehrere Textclips aus, um sie zusammen einzufügen. Die `Leertaste` öffnet die Vorschau. Dort kannst du Code lesen, eine Notiz ergänzen oder ein Bild vergrößern und verschieben. Für Text aus einem Screenshot klicke mit der rechten Maustaste darauf und wähle **Text extrahieren (OCR)**. Das erledigt Windows auf deinem PC.
 
-Mit `Alt+T` öffnest du das Menü **Transformieren**. Zeilen sortieren und Duplikate entfernen geht offline. Für Übersetzungen und Zusammenfassungen kannst du unter **Einstellungen > AI** OpenAI, Gemini, Anthropic, DeepSeek oder ein lokales Modell einrichten. [KI einrichten](docs/public/AI_SETUP.md) · [Handbuch](docs/public/USER_GUIDE.md)
+Mit `Alt+T` öffnest du das Menü **Transformieren**. Zeilen kannst du auch offline sortieren und Duplikate entfernen.
+
+Für Übersetzungen, Zusammenfassungen oder eigene Prompts richtest du unter **Einstellungen > AI** ein Modell ein. Nutze deinen eigenen API-Schlüssel für OpenAI, Gemini, Anthropic oder DeepSeek oder starte ein lokales Modell mit Ollama oder LM Studio. Ein Beetroot-Abo brauchst du dafür nicht. Modelle mit Bildunterstützung können in der Cloud und lokal Text aus Screenshots lesen oder Bilder beschreiben. [KI einrichten](docs/public/AI_SETUP.md) · [Handbuch](docs/public/USER_GUIDE.md)
 
 ## Tastenkürzel
 
-Das erste Kürzel funktioniert überall, die übrigen in der geöffneten Clipliste. Auf deutschen Tastaturen steht Strg für Ctrl.
+Das erste Kürzel funktioniert überall, die übrigen in der geöffneten Clipliste.
 
-| Tasten                  | Aktion                                                |
-| ----------------------- | ----------------------------------------------------- |
-| `` Ctrl+` ``            | Beetroot ein- oder ausblenden                         |
-| `↑` / `↓`               | Clip auswählen                                        |
-| `←` / `→`               | Bei leerem Suchfeld den Tab wechseln                  |
-| `Enter` / `Ctrl+C`      | Einfügen / kopieren                                   |
-| `Ctrl+1` bis `Ctrl+9`   | Clip 1 bis 9 der aktuellen Liste verwenden            |
-| `Space`                 | Vorschau öffnen oder schließen                        |
-| `Alt+S`                 | Stern setzen oder entfernen                           |
-| `Alt+G` / `Ctrl+G`      | Tags bearbeiten / nach Tag filtern                    |
-| `Alt+T` / `Shift+F10`   | Transformieren / Kontextmenü öffnen                   |
-| `Alt+P` / `Alt+F`       | Fenster anheften / am Mauszeiger öffnen               |
-| `Alt+Delete` / `Ctrl+Z` | Löschen / Löschung rückgängig machen                  |
-| `Esc`                   | Menü schließen, Suche leeren oder Beetroot ausblenden |
+| Tasten                   | Aktion                                                                 |
+| ------------------------ | ---------------------------------------------------------------------- |
+| `Strg+^`                 | Beetroot ein- oder ausblenden                                          |
+| `↑` / `↓`                | Clip auswählen                                                         |
+| `←` / `→`                | Bei leerem Suchfeld den Tab wechseln                                   |
+| `Eingabe` / `Strg+C`     | Einfügen / kopieren                                                    |
+| `Strg+1` bis `Strg+9`    | Einen der ersten neun Clips der aktuellen Liste einfügen oder kopieren |
+| `Leertaste`              | Vorschau öffnen oder schließen                                         |
+| `Alt+S`                  | Stern setzen oder entfernen                                            |
+| `Alt+G` / `Strg+G`       | Tags bearbeiten / nach Tag filtern                                     |
+| `Alt+T` / `Umschalt+F10` | Transformieren / Kontextmenü öffnen                                    |
+| `Alt+P` / `Alt+F`        | Fenster anheften / am Mauszeiger öffnen                                |
+| `Alt+Entf` / `Strg+Z`    | Löschen / Löschung rückgängig machen                                   |
+| `Esc`                    | Menü schließen, Suche leeren oder Beetroot ausblenden                  |
 
 Unter **Einstellungen > Tastenkürzel** kannst du das globale Kürzel ändern und Tasten für unformatiertes Einfügen, Anheften und Öffnen am Mauszeiger festlegen. [Alle Tastenkürzel](docs/public/KEYBOARD_SHORTCUTS.md)
 
 ## Häufige Fragen
 
-**Was bleibt auf meinem PC?** Beetroot hat keine Telemetrie. Verlauf und Tags liegen in einer lokalen, unverschlüsselten Datenbank, Bilder als PNG-Dateien. Bei einer KI-Anfrage in der Cloud erhält der gewählte Anbieter den vollständigen Text oder das Bild des Clips, deinen Prompt, eine eingebaute Anweisung und die Modelleinstellungen. Notizen, Tags und andere Clips werden nicht mitgeschickt. [Datenschutz](PRIVACY.md)
+**Was bleibt auf meinem PC?** Ich sammle keine Nutzungsstatistiken oder Absturzberichte. Beetroot speichert Verlauf und Tags in einer lokalen, unverschlüsselten Datenbank und Bilder als PNG-Dateien. Bei einer KI-Anfrage in der Cloud erhält der gewählte Anbieter den vollständigen Text oder das Bild des ausgewählten Clips und deinen Prompt. Notizen, Tags und andere Clips werden nicht mitgeschickt. [Datenschutz](PRIVACY.md)
 
-**Was passiert mit Passwörtern?** Beetroot überspringt Inhalte, die eine App von der Überwachung oder vom Windows-Zwischenablageverlauf ausschließt. Vermutete Passwörter und Schlüssel werden in Liste und Vorschau verdeckt. Mit **Anzeigen** siehst du das gespeicherte Original. Um künftig eine App auszunehmen, klicke mit der rechten Maustaste auf einen ihrer Clips und wähle **Nichts aus … speichern**. Du kannst die Überwachung auch vor dem Kopieren anhalten.
+**Was passiert mit Passwörtern?** Beetroot überspringt Inhalte, die eine App als vertraulich oder vom Windows-Zwischenablageverlauf ausgeschlossen markiert. Vermutete Passwörter und Schlüssel werden in Liste und Vorschau verdeckt. Mit **Anzeigen** siehst du das gespeicherte Original. Um künftig eine App auszunehmen, klicke mit der rechten Maustaste auf einen ihrer Clips und wähle **Nichts aus … speichern**. Du kannst die Überwachung auch vor dem Kopieren anhalten. Nach einem Neustart von Beetroot läuft die Überwachung wieder.
 
-**Wo liegt mein API-Schlüssel?** Klicke unter **Einstellungen > AI** auf **Schlüssel jetzt speichern**. Der Schlüssel landet in der Windows-Anmeldeinformationsverwaltung. Beetroot verwendet ihn für Cloud-Anfragen und beim **Testen**. Der Test sendet keinen Clip.
+**Wo liegt mein API-Schlüssel?** In der Windows-Anmeldeinformationsverwaltung, getrennt von deinen Einstellungen. Klicke unter **Einstellungen > AI** auf **Schlüssel jetzt speichern**. Beetroot verwendet ihn für Cloud-Anfragen und beim **Testen**. Der Test sendet keinen Clip.
 
-**Geht das auch offline?** Ja, der Verlauf, die Suche und die Windows-Texterkennung funktionieren offline. Das geht auch mit einem heruntergeladenen Modell auf einem lokalen Server. Prüfe, was der Server protokolliert und weiterleitet.
+**Geht das auch offline?** Ja, Verlauf und Suche funktionieren offline. Das gilt auch für die Windows-Texterkennung, sobald eine unterstützte OCR-Sprache installiert ist. Die Installation kann eine Internetverbindung erfordern. Ein heruntergeladenes Modell kann ebenfalls offline laufen. Prüfe, was dein lokaler Server protokolliert und weiterleitet.
 
-**Wo liegen meine Daten?** Standardmäßig unter `%APPDATA%\com.beetroot.desktop\`. Den aktuellen Ordner siehst du unter **Einstellungen > Daten**. Beende Beetroot über das Symbol im Infobereich, bevor du [den ganzen Ordner sicherst](PRIVACY.md#exporting-clipboard-history). Einstellungen und Schlüssel liegen separat.
+**Wo liegen meine Daten?** Standardmäßig unter `%APPDATA%\com.beetroot.desktop\`. Den aktuellen Ordner siehst du unter **Einstellungen > Daten**. Beende Beetroot über das Symbol im Infobereich, bevor du [den ganzen Ordner sicherst](PRIVACY.md#exporting-clipboard-history). Einstellungen und Schlüssel liegen separat. Lege den Ordner weder auf einem Netzlaufwerk noch in OneDrive, Dropbox oder Google Drive ab. Die automatischen Datenbanksicherungen enthalten keine Bilder oder Einstellungen.
 
-**Wie bekomme ich Updates?** Die direkt installierte Version sucht nach dem Start auf GitHub nach Updates. Du entscheidest, wann du sie installierst. Unter **Einstellungen > Allgemein** kannst du die automatische Suche abschalten, unter **Über** manuell suchen. Die Store-Version aktualisiert der Microsoft Store.
+**Wie viele Clips bleiben im Verlauf?** Standardmäßig sind es 500 plus Clips mit Stern oder Tag. Der höchste Zahlenwert in den Einstellungen ist 1.000. Beetroot kann gespeicherte Werte bis 10.000 lesen. Die Bereinigung läuft in regelmäßigen Abständen. Um Clips sofort zu entfernen, lösche sie oder leere den Verlauf.
+
+**Wie bekomme ich Updates?** Wenn du Beetroot nicht aus dem Microsoft Store installiert hast, sucht es nach dem Start auf GitHub nach Updates. Du entscheidest, wann du sie installierst. Unter **Einstellungen > Allgemein** kannst du die automatische Suche abschalten, unter **Einstellungen > Über** manuell suchen. Die Store-Version aktualisiert der Microsoft Store.
 
 ## Wenn etwas nicht klappt
 
 **Das Kürzel reagiert nicht.** Schau im Infobereich nach dem Beetroot-Symbol. Probiere in den Einstellungen ein anderes Kürzel aus. Vielleicht verwendet eine andere App diese Kombination.
 
-**Der Clip wurde nur kopiert.** Das passiert bei angeheftetem Fenster, im Modus „Nur kopieren“ oder wenn das ursprüngliche Eingabefeld weg ist. Klicke ins Zielfeld und drücke `Ctrl+V`. Windows kann automatisches Einfügen in Apps mit Administratorrechten blockieren.
+**Der Clip wurde nur kopiert.** Das passiert, wenn du das Fenster angeheftet oder **Nur kopieren** gewählt hast oder wenn das ursprüngliche Eingabefeld nicht mehr aktiv ist. Klicke ins Zielfeld und drücke `Strg+V`. Windows kann automatisches Einfügen in Apps mit Administratorrechten blockieren.
 
-**Die Texterkennung findet nichts.** Prüfe, ob das Sprachpaket in Windows installiert ist. Versuche es mit einem schärferen Screenshot.
+**Die Texterkennung findet nichts.** Prüfe in Windows unter **Einstellungen > Zeit und Sprache > Sprache und Region** (unter Windows 10 **Sprache**), ob die Texterkennung für deine Sprache installiert ist. Versuche es mit einem schärferen Screenshot.
 
-**Das Update schlägt fehl oder SmartScreen meldet sich.** Bis einschließlich 1.0.5 aktualisierst du manuell. Lade das Installationsprogramm von [GitHub Releases](https://github.com/mnardit/beetroot-releases/releases) und prüfe vor dem Start die Herkunft. Die Tauri-Updatesignatur und die Windows-Herausgebersignatur sind voneinander unabhängig. [Weitere Antworten](docs/public/FAQ.md)
+**Das Update schlägt fehl.** Bis einschließlich Version 1.0.5 musst du [das aktuelle Installationsprogramm herunterladen](https://github.com/mnardit/beetroot-releases/releases/latest) und Beetroot manuell aktualisieren.
+
+**Windows SmartScreen zeigt eine Warnung.** Das kann passieren, wenn Windows den Herausgeber nicht kennt. Beetroot prüft die Tauri-Signatur des Updates. Die Windows-Signatur des Herausgebers ist davon unabhängig. Lade Beetroot von [GitHub Releases](https://github.com/mnardit/beetroot-releases/releases) oder aus dem [Microsoft Store](https://apps.microsoft.com/detail/9ng50mkds58x) herunter. [Weitere Antworten](docs/public/FAQ.md)
 
 ## Rückmeldungen
 
-[Melde einen Fehler oder schlage eine Funktion vor](https://github.com/mnardit/beetroot-releases/issues). Schreib mir bitte die Beetroot-Version (**Einstellungen > Über**), die Windows-Version (`winver`) und die Schritte, mit denen ich den Fehler nachstellen kann. Entferne private Clips und Schlüssel aus Screenshots. Sicherheitsprobleme bitte [vertraulich melden](SECURITY.md).
+[Melde einen Fehler oder schlage eine Funktion vor](https://github.com/mnardit/beetroot-releases/issues). Schreib mir bitte die Beetroot-Version (**Einstellungen > Über**), die Windows-Version (`winver`) und die Schritte, mit denen ich den Fehler nachstellen kann. Entferne private Clips und Schlüssel aus Screenshots und schwärze App-Namen und Dateipfade in Diagnoseausgaben, bevor du sie teilst. Sicherheitsprobleme bitte [vertraulich melden](SECURITY.md).
 
 ## Mitmachen
 
@@ -106,9 +125,9 @@ Unter **Einstellungen > Tastenkürzel** kannst du das globale Kürzel ändern un
 
 [Quellcode](https://github.com/mnardit/beetroot-releases) · [Mitmachen](CONTRIBUTING.md) · [Architektur](docs/architecture.md) · [Dokumentation](docs/public/index.md) · [Änderungsprotokoll](CHANGELOG.md)
 
-## Lizenz und Mitwirkende
+## Lizenz und Danksagungen
 
-Die [Apache-Lizenz 2.0](LICENSE) erlaubt unter ihren Bedingungen private und gewerbliche Nutzung, Änderungen und Weitergabe. [Urheber](NOTICE) · [Drittlizenzen](THIRD_PARTY_NOTICES.md) · [Nutzungsbedingungen](TERMS.md)
+Beetroot steht unter der [Apache-Lizenz 2.0](LICENSE). Du kannst es privat und beruflich nutzen, ändern und weitergeben. Die Einzelheiten stehen in der Lizenz. [Urheber](NOTICE) · [Drittlizenzen](THIRD_PARTY_NOTICES.md) · [Nutzungsbedingungen](TERMS.md)
 
 [Tauri 2](https://tauri.app/) · React 19 · TypeScript · Rust · SQLite
 

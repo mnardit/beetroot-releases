@@ -1,6 +1,6 @@
 # Keyboard Shortcuts
 
-Default shortcuts for Beetroot 1.6.8. See the [release status](index.md) for distribution channels.
+Default shortcuts for Beetroot 1.6.8. See the [documentation index](index.md).
 
 **Last updated:** 2026-12-17
 
@@ -10,10 +10,10 @@ Default shortcuts for Beetroot 1.6.8. See the [release status](index.md) for dis
 
 These work system-wide, even when Beetroot is hidden.
 
-| Shortcut                | Action                                                           |     Customizable     |
-| ----------------------- | ---------------------------------------------------------------- | :------------------: |
-| `` Ctrl+` `` (backtick) | Show or hide Beetroot                                            |         Yes          |
-| Plain text hotkey       | Paste as plain text unless the clipboard is marked as restricted | Yes (off by default) |
+| Shortcut                                  | Action                                                           |     Customizable     |
+| ----------------------------------------- | ---------------------------------------------------------------- | :------------------: |
+| `` Ctrl+` `` (the key to the left of `1`) | Show or hide Beetroot                                            |         Yes          |
+| Plain text hotkey                         | Paste as plain text unless the clipboard is marked as restricted | Yes (off by default) |
 
 > Change these two hotkeys in Settings > Shortcuts. The plain-text hotkey preserves clipboard exclusion and cloud restrictions by pasting marked content unchanged. Formatting may remain.
 
@@ -35,7 +35,7 @@ These shortcuts work in the open popup. Ctrl+1 through Ctrl+9 also work in searc
 | Enter                        | Paste the selected clip (or copy, if in pinned or copy-only mode)                                          |
 | Space                        | Toggle preview from the list. In search, Space can enter text or go to the input method.                   |
 | Escape                       | Dismiss the top layer, clear the query or hide Beetroot                                                    |
-| Ctrl+1 through Ctrl+9        | Use the first through ninth clips                                                                          |
+| Ctrl+1 through Ctrl+9        | Paste or copy one of the first nine clips in the current list                                              |
 | Ctrl+C                       | Copy the selected clip from the list. In search, copy selected text.                                       |
 | Alt+S                        | Star / unstar the selected clip                                                                            |
 | Alt+G                        | Edit the tags of the selected clip (or of all selected clips)                                              |

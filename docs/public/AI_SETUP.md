@@ -2,7 +2,7 @@
 
 Beetroot can translate text, summarize a clip or read an image. Choose a cloud provider and supply your own API key, or run a model locally. Only a requested AI transform sends clip content to the selected provider.
 
-**Documentation scope:** Current source and the 1.6.8 GitHub installers. See the [release status](index.md) for distribution channels.
+**Documentation scope:** Current source and the 1.6.8 GitHub installers. See the [documentation index](index.md).
 **Last updated:** 2026-12-17
 
 ---
@@ -23,7 +23,7 @@ These are the choices in **Settings > AI**. Model availability and charges depen
 
 ## Cloud Provider Setup
 
-1. Choose your provider in **Settings > AI**. Pause monitoring before copying the key if you want to keep it out of history. Paste it into the API key field.
+1. Choose your provider in **Settings > AI**. Pause monitoring before copying the key if you want to keep it out of history. Paste it into the API key field. Monitoring resumes when Beetroot restarts.
 2. Click the disk icon (**Save key now**). Wait for **Key saved in Windows Credential Manager**.
 3. Click **Test**. This checks the saved key with a model-list request, without sending clipboard content. Test is disabled while you have an unsaved key in the field.
 4. Choose a model. Provider and model changes save automatically.
@@ -34,7 +34,7 @@ Create a key at [platform.openai.com](https://platform.openai.com). Beetroot map
 
 ### Google Gemini
 
-Create a key at [aistudio.google.com](https://aistudio.google.com).
+The [Gemini API terms](https://ai.google.dev/gemini-api/terms) require you to be at least 18. Check the data-use rules for your plan before sending a clip. Create a key at [aistudio.google.com](https://aistudio.google.com).
 
 ### Anthropic
 
@@ -80,9 +80,9 @@ Discovery uses `/v1/models`. Text requests use `/v1/chat/completions`. For image
 
 ---
 
-## Model Recommendations
+## Images and OCR
 
-For image prompts, choose a model that accepts images. To extract text without sending an image to a model, right-click it and choose **Extract text (OCR)**.
+For image prompts, choose a model that accepts images. To extract text without sending an image to a model, right-click it and choose **Extract text (OCR)**. Windows OCR works offline once you install a supported OCR language. Installation may need internet access.
 
 ---
 
@@ -137,7 +137,7 @@ The image prompts are **Read text**, **Describe image**, **Extract data**, **Sum
 | "API key is invalid"             | Double-check your key. Make sure it matches the selected provider.                                                                                                                   |
 | "Request timed out"              | Each transform request has a 90-second timeout for cloud providers or 180 seconds locally. Try shorter input. Key tests allow 15 seconds and local model discovery allows 5 seconds. |
 | "Empty response"                 | The AI returned nothing. Try a different prompt or model.                                                                                                                            |
-| "Text too long for AI transform" | Use a clip of at most 100,000 UTF-8 bytes. Images have a separate limit of 14,000,000 base64 bytes.                                                                                  |
+| "Text too long for AI transform" | Copy a shorter section (up to 100,000 UTF-8 bytes) as a new clip, then transform that clip. Images have a separate limit of 14,000,000 base64 bytes.                                 |
 | Local LLM "Failed"               | Make sure your model server (Ollama or LM Studio) is running and the endpoint is correct.                                                                                            |
 
 ---
@@ -147,7 +147,7 @@ The image prompts are **Read text**, **Describe image**, **Extract data**, **Sum
 - A transform sends the full plain text of one clip or its base64-encoded image, the chosen prompt, a built-in instruction and model parameters. Cloud requests also use your saved key.
 - Beetroot does not attach separate HTML formatting, notes, tags, app details, window titles or other clips. The prompt name can appear in local history and notifications. It is not a separate field in the provider request. Check everything visible in an image before sending it.
 - Local LLM requests go to a loopback server. That server's own network activity and retention are outside Beetroot's control.
-- Cloud API keys are saved in Windows Credential Manager and are transmitted only to their respective provider for key tests and transforms. Non-secret settings are stored separately in the WebView's `localStorage`.
+- Beetroot saves cloud API keys in Windows Credential Manager and sends each key only to its provider for tests and transforms. [Windows profile settings](../../PRIVACY.md#api-keys) can affect where keys are stored. Non-secret settings are stored separately in the WebView's `localStorage`.
 
 ---
 

@@ -22,7 +22,6 @@
 - [Source code](https://github.com/mnardit/beetroot-releases)
 - [Contributing](../../CONTRIBUTING.md)
 - [Apache 2.0 license](../../LICENSE) and [author attribution](../../NOTICE)
-
 - [Download Beetroot](https://github.com/mnardit/beetroot-releases/releases/latest)
 - [Report an Issue](https://github.com/mnardit/beetroot-releases/issues)
 - [Privacy Policy](https://github.com/mnardit/beetroot-releases/blob/main/PRIVACY.md)

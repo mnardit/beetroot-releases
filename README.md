@@ -4,13 +4,13 @@
 
 **[Beetroot 1.6.8](https://github.com/mnardit/beetroot-releases/releases/tag/v1.6.8)** · [Download for Windows](https://github.com/mnardit/beetroot-releases/releases/latest) · [Microsoft Store](https://apps.microsoft.com/detail/9ng50mkds58x) · [Website](https://max.nardit.com/beetroot)
 
-I’m [Max Nardit](https://max.nardit.com). I made Beetroot, a free, open-source clipboard manager for Windows.
+I’m [Max Nardit](https://max.nardit.com). I made Beetroot, a free, open-source clipboard manager for Windows. No ads, trials or paid tiers.
 
-Win+V is handy for recent copies. What if you need a command you copied last Tuesday? Type the part you remember, pick the app you copied it from and press Enter to paste. Beetroot keeps your history across restarts.
+`Win+V` is fine for the last few things you copied. For that command you copied last Tuesday, type the part you remember in Beetroot, filter text clips by source app and press `Enter` to paste. Your history survives a restart.
 
 ## What’s new in 1.6.8
 
-**Tags.** Press `Alt+G` to tag a clip. Press `Ctrl+G` to filter by tag, or type `#work` in search. If you don’t have any tags yet, Beetroot adds four to get you started (`work`, `personal`, `code` and `ideas`). Rename or delete them as you like. Automatic cleanup keeps starred and tagged clips.
+**Tags.** Press `Alt+G` to tag a clip, then filter by tag with `Ctrl+G` or type `#work` in search. If you don’t have any tags yet, Beetroot adds four to get you started (`work`, `personal`, `code` and `ideas`). Rename or delete them as you like. Automatic cleanup never removes starred or tagged clips.
 
 **Typing in your language.** You can start typing in Chinese, Japanese or Korean as soon as you open Beetroot. I also fixed accents, dead keys and AltGr on French, German, Spanish and Polish layouts. Thanks for the bug reports.
 
@@ -33,14 +33,14 @@ Win+V is handy for recent copies. What if you need a command you copied last Tue
 |                                                                                         |                                                                                             |
 | --------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
 | <img src="docs/screenshots/hero-light.png" alt="Light theme" width="400">               | <img src="docs/screenshots/search.png" alt="Search highlights matches" width="400">         |
-| <img src="docs/screenshots/masked.png" alt="A masked password with Reveal" width="400"> | <img src="docs/screenshots/exclude-app.png" alt="Don't save clips from an app" width="400"> |
+| <img src="docs/screenshots/masked.png" alt="A masked password with Reveal" width="400"> | <img src="docs/screenshots/exclude-app.png" alt="Don’t save clips from an app" width="400"> |
 | <img src="docs/screenshots/ai-menu.png" alt="AI transforms" width="400">                | <img src="docs/screenshots/settings-appearance.png" alt="Themes in Settings" width="400">   |
 
 </details>
 
 ## Install
 
-For Windows 10 and 11. Get the [x64 installer (.exe or .msi)](https://github.com/mnardit/beetroot-releases/releases/latest) or install Beetroot from the [Microsoft Store](https://apps.microsoft.com/detail/9ng50mkds58x). If you use a package manager, pick one of these.
+Beetroot runs on Windows 10 and 11. Download the [x64 installer (.exe or .msi)](https://github.com/mnardit/beetroot-releases/releases/latest), install from the [Microsoft Store](https://apps.microsoft.com/detail/9ng50mkds58x) or use a package manager.
 
 ```powershell
 # WinGet
@@ -54,72 +54,80 @@ scoop install beetroot
 choco install beetroot
 ```
 
+You can choose from 26 interface languages and 9 themes.
+
 ## Find a clip and use it
 
-Press `` Ctrl+` `` (Ctrl and the backtick key) and start typing. Try a word from a note, or click `.*` for a regular expression. Type `#work invoice` to find invoices in clips tagged `work`.
+Press `Ctrl` and the key to the left of `1`, then start typing. On a US keyboard that’s `` Ctrl+` ``. Search can handle typos and finds words in notes and window titles too. Click `.*` for a regular expression or type `#work invoice` to find “invoice” in clips tagged `work`.
 
-Ctrl+click several text clips to paste them together. Press Space in the list to preview code, add a note or zoom and pan an image. To get text out of a screenshot, right-click it and choose **Extract text (OCR)**. Windows does that on your PC.
+`Ctrl+click` several text clips to paste them together. Press `Space` in the list to preview code, add a note or zoom and pan an image. Right-click a screenshot and choose **Extract text (OCR)** to read the text on your PC with Windows OCR.
 
-`Alt+T` opens Transform. You can sort lines or remove duplicates offline. For translation or a summary, set up OpenAI, Gemini, Anthropic, DeepSeek or a local model in **Settings > AI**. [AI setup](docs/public/AI_SETUP.md) · [User guide](docs/public/USER_GUIDE.md)
+`Alt+T` opens the **Transform** menu. You can sort lines or remove duplicates offline.
+
+For translations, summaries or your own prompts, set up a model in **Settings > AI**. Bring your own API key for OpenAI, Gemini, Anthropic or DeepSeek, or run a local model with Ollama or LM Studio. There’s no Beetroot subscription. Cloud and local models that support images can read the text in a screenshot or describe a picture. [AI setup](docs/public/AI_SETUP.md) · [User guide](docs/public/USER_GUIDE.md)
 
 ## Keyboard shortcuts
 
 The first shortcut works anywhere. The rest are for the open clip list.
 
-| Keys                    | Action                                      |
-| ----------------------- | ------------------------------------------- |
-| `` Ctrl+` ``            | Show or hide Beetroot                       |
-| `↑` / `↓`               | Select a clip                               |
-| `←` / `→`               | Switch tabs when search is empty            |
-| `Enter` / `Ctrl+C`      | Paste / copy                                |
-| `Ctrl+1` to `Ctrl+9`    | Use clips 1 to 9 in the current list        |
-| `Space`                 | Toggle preview                              |
-| `Alt+S`                 | Star or unstar                              |
-| `Alt+G` / `Ctrl+G`      | Edit tags / filter by tag                   |
-| `Alt+T` / `Shift+F10`   | Open Transform / open the context menu      |
-| `Alt+P` / `Alt+F`       | Pin the window / open near the pointer      |
-| `Alt+Delete` / `Ctrl+Z` | Delete / undo a recent deletion             |
-| `Esc`                   | Close a menu, clear search or hide Beetroot |
+| Keys                     | Action                                                        |
+| ------------------------ | ------------------------------------------------------------- |
+| `Ctrl` + key left of `1` | Show or hide Beetroot                                         |
+| `↑` / `↓`                | Select a clip                                                 |
+| `←` / `→`                | Switch tabs when search is empty                              |
+| `Enter` / `Ctrl+C`       | Paste / copy                                                  |
+| `Ctrl+1` to `Ctrl+9`     | Paste or copy one of the first nine clips in the current list |
+| `Space`                  | Toggle preview                                                |
+| `Alt+S`                  | Star or unstar                                                |
+| `Alt+G` / `Ctrl+G`       | Edit tags / filter by tag                                     |
+| `Alt+T` / `Shift+F10`    | Open Transform / open the context menu                        |
+| `Alt+P` / `Alt+F`        | Pin the window / open near the cursor                         |
+| `Alt+Delete` / `Ctrl+Z`  | Delete / undo a recent deletion                               |
+| `Esc`                    | Close a menu, clear search or hide Beetroot                   |
 
 In **Settings > Shortcuts** you can change the global shortcut, set one for plain-text paste and remap Pin and Follow Cursor. [All shortcuts](docs/public/KEYBOARD_SHORTCUTS.md)
 
 ## FAQ
 
-**What stays on my PC?** Beetroot has no telemetry. History and tags stay in a local, unencrypted database. Beetroot also stores images as PNG files. Cloud AI sends the selected clip’s full text or image, your prompt, a built-in instruction and model settings to the provider you chose. It leaves out notes, tags and other clips. [Privacy](PRIVACY.md)
+**What stays on my PC?** I don't collect usage analytics or crash reports. Beetroot saves history and tags in a local, unencrypted database and images as PNG files. If you run a cloud AI prompt, the provider you picked gets that one clip in full, text or image, plus your prompt. Beetroot leaves out notes, tags and other clips. [Privacy](PRIVACY.md)
 
-**What about passwords?** Beetroot skips copies marked to exclude monitoring or Windows clipboard history. It hides likely passwords and keys in the list and preview. **Reveal** shows the original, which is still saved. To keep future clips from an app out of history, right-click one and choose **Don’t save clips from …**. You can also pause monitoring before you copy.
+**What about passwords?** If an app tells Windows to skip monitoring or leave a copy out of clipboard history, Beetroot skips it too. Beetroot masks likely passwords and keys in the list and preview but still saves the original. Choose **Reveal** to see it. To skip future clips from an app, right-click one and choose **Don’t save clips from …**. You can also pause monitoring before you copy. Monitoring resumes when Beetroot restarts.
 
-**Where’s my API key stored?** Click **Save key now** in **Settings > AI** to store it in Windows Credential Manager. Cloud transforms and **Test** use the saved key. The test sends no clip.
+**Where’s my API key stored?** In Windows Credential Manager, separate from your settings. Click **Save key now** in **Settings > AI**. Cloud transforms and **Test** use the saved key. **Test** doesn’t send a clip.
 
-**Can I work offline?** Yes. History, search and Windows OCR work offline. So can a downloaded model running on a local server. Check that server’s logging and forwarding settings.
+**Can I work offline?** Yes. History and search work offline. Windows OCR works offline once you install a supported OCR language. You may need internet access for the installation. A model you’ve downloaded can run offline too. What your local server logs or forwards depends on its settings.
 
-**Where’s my data?** The default folder is `%APPDATA%\com.beetroot.desktop\`. Check **Settings > Data** for yours. Quit Beetroot from the tray before [backing up the whole folder](PRIVACY.md#exporting-clipboard-history). Settings and keys are separate.
+**Where’s my data?** The default folder is `%APPDATA%\com.beetroot.desktop\`. Check **Settings > Data** for yours. Quit Beetroot from the tray before [backing up the whole folder](PRIVACY.md#exporting-clipboard-history). Settings and keys are separate. Keep the folder off network drives and out of OneDrive, Dropbox and Google Drive. Automatic database backups don’t include images or settings.
 
-**How do updates work?** The standalone app checks GitHub after startup. You choose when to install. Turn off automatic checks in **Settings > General** or check manually under **About**. Microsoft Store handles its own updates.
+**How much history does Beetroot keep?** The default limit is 500 clips, plus starred and tagged clips. The highest numbered option in Settings is 1,000. Beetroot can read a saved limit of up to 10,000. Cleanup runs periodically. To remove clips right away, delete them or clear history.
+
+**How do updates work?** The standalone app checks GitHub after startup and lets you choose when to install. Turn off automatic checks in **Settings > General** or check manually in **Settings > About**. Microsoft Store handles its own updates.
 
 ## Troubleshooting
 
 **The shortcut does nothing.** Check the tray icon and try another shortcut in Settings. Another app may be using yours.
 
-**The clip copied but didn’t paste.** A pinned window, Copy only mode or a lost destination can cause this. Click where you want to paste and press `Ctrl+V`. Windows can also block automatic paste into an app running as administrator.
+**The clip copied but didn’t paste.** This can happen if the window is pinned, **Copy only** is on or the original input field is no longer active. Click where you want to paste and press `Ctrl+V`. Windows can also block automatic paste into an app running as administrator.
 
-**OCR missed the text.** Check that the language pack is installed in Windows. Try a clearer screenshot.
+**OCR missed the text.** Check for OCR support for your language in Windows **Settings > Time & language > Language & region** (**Language** on Windows 10). Try a clearer screenshot.
 
-**The updater failed or SmartScreen appeared.** For older versions (1.0.5 or earlier), update manually. Get the installer from [GitHub Releases](https://github.com/mnardit/beetroot-releases/releases) and check its origin before running it. Tauri update signatures and Windows publisher signatures are separate. [More answers](docs/public/FAQ.md)
+**The update failed.** If you’re on 1.0.5 or earlier, [download the latest installer](https://github.com/mnardit/beetroot-releases/releases/latest) and update manually.
+
+**Windows SmartScreen showed a warning.** Windows may warn you if it doesn’t recognize the publisher. The Tauri signature Beetroot checks on updates is separate from the Windows publisher signature. Get Beetroot from [GitHub Releases](https://github.com/mnardit/beetroot-releases/releases) or the [Microsoft Store](https://apps.microsoft.com/detail/9ng50mkds58x). [More answers](docs/public/FAQ.md)
 
 ## Feedback
 
-[Report a bug or suggest a feature](https://github.com/mnardit/beetroot-releases/issues). Tell me your Beetroot version (**Settings > About**), Windows version (`winver`) and how to reproduce the problem. Please remove private clips and keys from screenshots. Report security issues [privately](SECURITY.md).
+[Report a bug or suggest a feature](https://github.com/mnardit/beetroot-releases/issues). Tell me your Beetroot version (**Settings > About**), Windows version (`winver`) and how to reproduce the problem. Please hide private clips and keys in screenshots and remove app names and paths from any diagnostic output you share. Report security issues [privately](SECURITY.md).
 
 ## Contributing
 
-I welcome translations and small fixes. For a bigger change, please talk to me first. Native development needs Windows. Frontend checks also run on Linux and macOS. You don’t need signing keys.
+Thanks for helping with translations and small fixes. Please talk to me before starting a bigger change. You’ll need Windows for native development, but frontend checks also run on Linux and macOS. You don’t need signing keys.
 
 [Source](https://github.com/mnardit/beetroot-releases) · [Contributing](CONTRIBUTING.md) · [Architecture](docs/architecture.md) · [Documentation](docs/public/index.md) · [Changelog](CHANGELOG.md)
 
 ## License and credits
 
-[Apache 2.0](LICENSE) permits personal and commercial use, modification and redistribution under its terms. [Author](NOTICE) · [Third-party licenses](THIRD_PARTY_NOTICES.md) · [Terms](TERMS.md)
+Beetroot is licensed under [Apache 2.0](LICENSE). Use it at home or at work, change it or share it. The license has the details. [Author](NOTICE) · [Third-party licenses](THIRD_PARTY_NOTICES.md) · [Terms](TERMS.md)
 
 [Tauri 2](https://tauri.app/) · React 19 · TypeScript · Rust · SQLite
 

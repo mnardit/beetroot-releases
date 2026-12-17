@@ -13,7 +13,7 @@ Only the latest release is supported with security updates.
 
 Report vulnerabilities privately using GitHub's [Report a vulnerability](https://github.com/mnardit/beetroot-releases/security/advisories/new) form.
 
-Do not open public issues for security vulnerabilities. I will acknowledge reports within 48 hours and provide a fix timeline within 7 days.
+Do not open public issues for security vulnerabilities. I aim to acknowledge reports within 48 hours and share next steps within seven days.
 
 ## Security Model
 

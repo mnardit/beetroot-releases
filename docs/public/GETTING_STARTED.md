@@ -2,7 +2,7 @@
 
 Start with a clip you want to use again.
 
-**Documentation scope:** Current source and the 1.6.8 GitHub installers. See the [release status](index.md) for distribution channels.
+**Documentation scope:** Current source and the 1.6.8 GitHub installers. See the [documentation index](index.md).
 **Last updated:** 2026-12-17
 
 ---
@@ -40,7 +40,7 @@ choco install beetroot
 
 Once you open Beetroot, look for its icon in the system tray near the clock.
 
-While monitoring is on, Beetroot saves supported text and images unless an exclusion or size limit applies. Pause before copying private text. Masking hides likely passwords and keys on screen but saves the original. To skip future clips from an app, right-click one of its clips and choose **Don’t save clips from …**.
+While monitoring is on, Beetroot saves supported text and images unless an exclusion or size limit applies. Pause monitoring before copying private text. Monitoring resumes when Beetroot restarts. Masking hides likely passwords and keys on screen but saves the original. To skip future clips from an app, right-click one of its clips and choose **Don’t save clips from …**.
 
 ---
 
@@ -48,7 +48,7 @@ While monitoring is on, Beetroot saves supported text and images unless an exclu
 
 ### 1. Open Beetroot
 
-Press `` Ctrl+` `` (Ctrl and the backtick key). Beetroot opens on the monitor where your pointer is. In normal mode you can often browse clips without taking focus away from your app.
+Press `` Ctrl+` `` (Ctrl and the key to the left of `1`). Beetroot opens on the monitor where your pointer is. In normal mode you can often browse clips without taking focus away from your app.
 
 > If the shortcut is awkward on your keyboard, change it in Settings > Shortcuts.
 
@@ -72,21 +72,21 @@ Press **Alt+T**. Eight built-in text actions, including Sort Lines, work offline
 
 ## Common Keyboard Shortcuts
 
-| Shortcut               | Action                                             |
-| ---------------------- | -------------------------------------------------- |
-| `` Ctrl+` ``           | Show or hide Beetroot                              |
-| **Arrow Up / Down**    | Navigate the clip list                             |
-| **Arrow Left / Right** | Switch tabs when search is empty                   |
-| **Enter**              | Paste, or copy in pinned or copy-only mode         |
-| **Space**              | Toggle preview from the list                       |
-| **Escape**             | Close the top layer, clear search or hide Beetroot |
-| **Alt+S**              | Star / unstar the selected clip                    |
-| **Alt+G**              | Edit tags of the selected clip                     |
-| **Ctrl+G**             | Filter the list by tag                             |
-| **Alt+T**              | Open the Transform menu                            |
-| **Alt+Delete**         | Delete the selected clip                           |
-| **Ctrl+C**             | Copy the selected clip to clipboard                |
-| **Ctrl+1 to Ctrl+9**   | Use the first through ninth clips in the open list |
+| Shortcut               | Action                                                        |
+| ---------------------- | ------------------------------------------------------------- |
+| `` Ctrl+` ``           | Show or hide Beetroot                                         |
+| **Arrow Up / Down**    | Navigate the clip list                                        |
+| **Arrow Left / Right** | Switch tabs when search is empty                              |
+| **Enter**              | Paste, or copy in pinned or copy-only mode                    |
+| **Space**              | Toggle preview from the list                                  |
+| **Escape**             | Close the top layer, clear search or hide Beetroot            |
+| **Alt+S**              | Star / unstar the selected clip                               |
+| **Alt+G**              | Edit tags of the selected clip                                |
+| **Ctrl+G**             | Filter the list by tag                                        |
+| **Alt+T**              | Open the Transform menu                                       |
+| **Alt+Delete**         | Delete the selected clip                                      |
+| **Ctrl+C**             | Copy the selected clip to clipboard                           |
+| **Ctrl+1 to Ctrl+9**   | Paste or copy one of the first nine clips in the current list |
 
 For the full list, see [Keyboard Shortcuts](KEYBOARD_SHORTCUTS.md).
 

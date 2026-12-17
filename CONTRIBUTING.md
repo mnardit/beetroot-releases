@@ -64,7 +64,7 @@ Follow ESLint, Prettier and Rustfmt. Share constants where they represent a shar
 2. Explain the behavior being changed and provide reproduction steps.
 3. Add focused regression tests and run the relevant checks.
 4. For UI or native changes, include screenshots or manual test results with Windows version.
-5. Do not include API keys, clipboard databases, signing material or generated installers.
+5. Do not include API keys, clipboard databases, signing material or generated installers. Redact private details such as app names and file paths from any diagnostic output you share.
 
 For user-visible changes, add a short entry under **Unreleased** in `CHANGELOG.md`. Describe the effect on the user rather than internal implementation details. Do not bump the application version in an ordinary fix or feature PR.
 

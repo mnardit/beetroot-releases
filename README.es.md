@@ -4,9 +4,9 @@
 
 **[Beetroot 1.6.8](https://github.com/mnardit/beetroot-releases/releases/tag/v1.6.8)** · [Descargar para Windows](https://github.com/mnardit/beetroot-releases/releases/latest) · [Microsoft Store](https://apps.microsoft.com/detail/9ng50mkds58x) · [Sitio web](https://max.nardit.com/beetroot)
 
-Soy [Max Nardit](https://max.nardit.com). Creé Beetroot para gestionar el portapapeles de Windows. Es gratis y de código abierto.
+Soy [Max Nardit](https://max.nardit.com). Creé Beetroot para gestionar el portapapeles de Windows. Es gratis y de código abierto. No hay anuncios, periodos de prueba ni planes de pago.
 
-Win+V viene bien para recuperar algo que acabas de copiar. ¿Y si buscas un comando que copiaste el martes pasado? En Beetroot puedes escribir la parte que recuerdes, filtrar por la aplicación de origen y pulsar Intro para pegarlo. El historial se conserva al reiniciar el equipo.
+`Win+V` viene bien para recuperar algo que acabas de copiar. Para encontrar aquel comando del martes pasado, escribe en Beetroot la parte que recuerdes, filtra los clips de texto por la aplicación de origen y pulsa `Intro` para pegarlo. El historial se conserva al reiniciar el equipo.
 
 ## Novedades de la versión 1.6.8
 
@@ -23,13 +23,24 @@ Win+V viene bien para recuperar algo que acabas de copiar. ¿Y si buscas un coma
 </p>
 
 <p align="center">
-  <img src="docs/screenshots/tags.png" alt="Cómo editar las etiquetas de un clip" width="46%">
+  <img src="docs/screenshots/tags.png" alt="Filtrar clips por etiqueta" width="46%">
   <img src="docs/screenshots/preview-image.png" alt="Una imagen ampliada en la vista previa" width="46%">
 </p>
 
+<details>
+<summary>Más capturas de pantalla</summary>
+
+|                                                                                                     |                                                                                                    |
+| --------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| <img src="docs/screenshots/hero-light.png" alt="Tema claro" width="400">                            | <img src="docs/screenshots/search.png" alt="Coincidencias resaltadas en la búsqueda" width="400">  |
+| <img src="docs/screenshots/masked.png" alt="Contraseña oculta con la opción «Mostrar»" width="400"> | <img src="docs/screenshots/exclude-app.png" alt="Excluir los clips de una aplicación" width="400"> |
+| <img src="docs/screenshots/ai-menu.png" alt="Transformaciones con IA" width="400">                  | <img src="docs/screenshots/settings-appearance.png" alt="Temas en la configuración" width="400">   |
+
+</details>
+
 ## Instalación
 
-Para Windows 10 y 11, descarga el [instalador x64 (.exe o .msi)](https://github.com/mnardit/beetroot-releases/releases/latest) o usa [Microsoft Store](https://apps.microsoft.com/detail/9ng50mkds58x). Si prefieres un gestor de paquetes, elige el bloque que le corresponda.
+Para Windows 10 y 11, descarga el [instalador x64 (.exe o .msi)](https://github.com/mnardit/beetroot-releases/releases/latest) o usa [Microsoft Store](https://apps.microsoft.com/detail/9ng50mkds58x). También puedes instalar Beetroot con un gestor de paquetes.
 
 ```powershell
 # WinGet
@@ -43,72 +54,80 @@ scoop install beetroot
 choco install beetroot
 ```
 
+Puedes elegir entre 26 idiomas para la interfaz y 9 temas.
+
 ## Buscar y usar un clip
 
-Pulsa `` Ctrl+` `` (Ctrl y la tecla del acento grave) y empieza a escribir. Prueba con una palabra de una nota o pulsa `.*` para usar una expresión regular. Con `#work invoice` buscas «invoice» en los clips con la etiqueta `work`.
+Pulsa `Ctrl` y la tecla a la izquierda del `1` y empieza a escribir. La búsqueda tolera errores de tecleo y también encuentra palabras en las notas y los títulos de las ventanas. Haz clic en `.*` para usar una expresión regular. Con `#work invoice` buscas «invoice» en los clips con la etiqueta `work`.
 
-Haz Ctrl+clic en varios clips de texto para pegarlos juntos. Pulsa la barra espaciadora en la lista para ver código, añadir una nota o ampliar y desplazar una imagen. Para sacar el texto de una captura, haz clic derecho sobre ella y elige **Extraer texto (OCR)**. Windows lo hace en tu equipo.
+Haz `Ctrl+clic` en varios clips de texto para pegarlos juntos. Pulsa `Espacio` en la lista para ver código, añadir una nota o ampliar y desplazar una imagen. Para sacar el texto de una captura, haz clic derecho sobre ella y elige **Extraer texto (OCR)**. Windows lo hace en tu equipo.
 
-`Alt+T` abre el menú **Transformar**. Puedes ordenar líneas y eliminar duplicados sin conexión. Para traducir o resumir, configura OpenAI, Gemini, Anthropic, DeepSeek o un modelo local en **Configuración > AI**. [Configurar la IA](docs/public/AI_SETUP.md) · [Guía de uso](docs/public/USER_GUIDE.md)
+`Alt+T` abre el menú **Transformar**. Puedes ordenar líneas y eliminar duplicados sin conexión.
+
+Para traducir, resumir o usar tus propios prompts, configura un modelo en **Configuración > AI**. Usa tu propia clave de API de OpenAI, Gemini, Anthropic o DeepSeek, o ejecuta un modelo local con Ollama o LM Studio. No necesitas una suscripción a Beetroot. Los modelos que admiten imágenes, tanto locales como en la nube, pueden leer el texto de una captura o describir una imagen. [Configurar la IA](docs/public/AI_SETUP.md) · [Guía de uso](docs/public/USER_GUIDE.md)
 
 ## Atajos de teclado
 
 El primer atajo funciona en cualquier aplicación. Los demás se usan con la lista de clips abierta.
 
-| Teclas                  | Acción                                                  |
-| ----------------------- | ------------------------------------------------------- |
-| `` Ctrl+` ``            | Mostrar u ocultar Beetroot                              |
-| `↑` / `↓`               | Seleccionar un clip                                     |
-| `←` / `→`               | Cambiar de pestaña si el buscador está vacío            |
-| `Enter` / `Ctrl+C`      | Pegar / copiar                                          |
-| `Ctrl+1` a `Ctrl+9`     | Usar uno de los nueve primeros clips de la lista actual |
-| `Space`                 | Abrir o cerrar la vista previa                          |
-| `Alt+S`                 | Poner o quitar una estrella                             |
-| `Alt+G` / `Ctrl+G`      | Editar etiquetas / filtrar por etiqueta                 |
-| `Alt+T` / `Shift+F10`   | Abrir Transformar / el menú contextual                  |
-| `Alt+P` / `Alt+F`       | Fijar la ventana / abrirla junto al puntero             |
-| `Alt+Delete` / `Ctrl+Z` | Borrar / deshacer un borrado reciente                   |
-| `Esc`                   | Cerrar un menú, borrar la búsqueda u ocultar Beetroot   |
+| Teclas                                | Acción                                                            |
+| ------------------------------------- | ----------------------------------------------------------------- |
+| `Ctrl` + tecla a la izquierda del `1` | Mostrar u ocultar Beetroot                                        |
+| `↑` / `↓`                             | Seleccionar un clip                                               |
+| `←` / `→`                             | Cambiar de pestaña si el buscador está vacío                      |
+| `Intro` / `Ctrl+C`                    | Pegar / copiar                                                    |
+| `Ctrl+1` a `Ctrl+9`                   | Pegar o copiar uno de los nueve primeros clips de la lista actual |
+| `Espacio`                             | Abrir o cerrar la vista previa                                    |
+| `Alt+S`                               | Poner o quitar una estrella                                       |
+| `Alt+G` / `Ctrl+G`                    | Editar etiquetas / filtrar por etiqueta                           |
+| `Alt+T` / `Mayús+F10`                 | Abrir Transformar / el menú contextual                            |
+| `Alt+P` / `Alt+F`                     | Fijar la ventana / abrirla junto al cursor                        |
+| `Alt+Supr` / `Ctrl+Z`                 | Borrar / deshacer un borrado reciente                             |
+| `Esc`                                 | Cerrar un menú, borrar la búsqueda u ocultar Beetroot             |
 
 En **Configuración > Atajos** puedes cambiar el atajo global, asignar uno para pegar sin formato y modificar los de fijar la ventana y seguir el cursor. [Todos los atajos](docs/public/KEYBOARD_SHORTCUTS.md)
 
 ## Preguntas frecuentes
 
-**¿Qué se queda en mi equipo?** Beetroot no recoge telemetría. Guarda el historial y las etiquetas en una base de datos local sin cifrar, y las imágenes en archivos PNG. Si usas IA en la nube, el proveedor elegido recibe el texto completo o la imagen del clip, tu petición, una instrucción de Beetroot y los ajustes del modelo. No se adjuntan notas, etiquetas ni otros clips. [Privacidad](PRIVACY.md)
+**¿Qué se queda en mi equipo?** No recopilo estadísticas de uso ni informes de fallos. Beetroot guarda el historial y las etiquetas en una base de datos local sin cifrar y las imágenes en archivos PNG. Si usas IA en la nube, el proveedor elegido recibe el texto completo o la imagen del clip que elegiste y tu prompt. No se adjuntan notas, etiquetas ni otros clips. [Privacidad](PRIVACY.md)
 
-**¿Y las contraseñas?** Beetroot omite lo que la aplicación de origen excluye de la supervisión o del historial del portapapeles de Windows. Oculta las posibles contraseñas y claves en la lista y la vista previa. Con **Mostrar** verás el original, que sigue guardado. Para excluir en adelante una aplicación, haz clic derecho en uno de sus clips y elige **No guardar de …**. También puedes pausar la supervisión antes de copiar.
+**¿Y las contraseñas?** Beetroot omite lo que la aplicación de origen excluye de la supervisión o del historial del portapapeles de Windows. Oculta las posibles contraseñas y claves en la lista y la vista previa. Con **Mostrar** verás el original, que sigue guardado. Para no volver a guardar clips de una aplicación, haz clic derecho en uno de ellos y elige **No guardar de …**. También puedes pausar la supervisión antes de copiar. La supervisión se reanuda al reiniciar Beetroot.
 
-**¿Dónde se guarda mi clave de API?** Pulsa **Guardar clave ahora** en **Configuración > AI** para guardarla en el Administrador de credenciales de Windows. Beetroot la usa para las transformaciones en la nube y al pulsar **Probar**. La prueba no envía ningún clip.
+**¿Dónde se guarda mi clave de API?** En el Administrador de credenciales de Windows, aparte de la configuración. Haz clic en **Guardar clave ahora** en **Configuración > AI**. Beetroot usa esa clave para las transformaciones en la nube y al hacer clic en **Probar**. La prueba no envía ningún clip.
 
-**¿Puedo trabajar sin conexión?** Sí. El historial, la búsqueda y el OCR de Windows funcionan sin internet. También puedes usar un modelo descargado en un servidor local. Comprueba qué registra y reenvía el servidor.
+**¿Puedo trabajar sin conexión?** Sí. El historial y la búsqueda funcionan sin conexión. El OCR de Windows también funciona sin conexión una vez instalado un idioma compatible. La instalación puede requerir internet. Puedes usar un modelo descargado en un servidor local sin conexión. Comprueba qué registra y reenvía el servidor.
 
-**¿Dónde están mis datos?** La carpeta predeterminada es `%APPDATA%\com.beetroot.desktop\`. En **Configuración > Datos** verás la que estás usando. Sal de Beetroot desde el icono del área de notificación antes de [copiar toda la carpeta](PRIVACY.md#exporting-clipboard-history). Los ajustes y las claves se guardan aparte.
+**¿Dónde están mis datos?** La carpeta predeterminada es `%APPDATA%\com.beetroot.desktop\`. En **Configuración > Datos** verás la que estás usando. Sal de Beetroot desde el icono del área de notificación antes de [copiar toda la carpeta](PRIVACY.md#exporting-clipboard-history). Los ajustes y las claves se guardan aparte. Mantén la carpeta fuera de OneDrive, Dropbox, Google Drive y las unidades de red. Las copias automáticas de la base de datos no incluyen imágenes ni ajustes.
 
-**¿Cómo se actualiza?** La versión independiente busca actualizaciones en GitHub al iniciarse. Tú decides cuándo instalarlas. Puedes desactivar la búsqueda automática en **Configuración > General** o buscar a mano en **Acerca de**. Microsoft Store actualiza su propia versión.
+**¿Cuántos clips guarda Beetroot?** El límite predeterminado es de 500 clips, sin contar los que tienen estrella o etiqueta. El valor numérico más alto que puedes elegir en Configuración es 1000. Beetroot puede leer límites guardados de hasta 10 000. La limpieza es periódica. Para quitar clips de inmediato, bórralos o vacía el historial.
+
+**¿Cómo se actualiza?** La versión independiente busca actualizaciones en GitHub al iniciarse. Tú decides cuándo instalarlas. Puedes desactivar la búsqueda automática en **Configuración > General** o buscar a mano en **Configuración > Acerca de**. Microsoft Store actualiza su propia versión.
 
 ## Solución de problemas
 
 **El atajo no responde.** Busca el icono de Beetroot en el área de notificación y prueba otro atajo en Configuración. Puede que otra aplicación ya use esa combinación.
 
-**El clip se copió, pero no se pegó.** Puede pasar si la ventana está fija, si elegiste «Solo copiar» o si se cerró el campo de destino. Haz clic donde quieras pegar y pulsa `Ctrl+V`. Windows también puede bloquear el pegado automático en aplicaciones con permisos de administrador.
+**El clip se copió, pero no se pegó.** Puede pasar si la ventana está fija, si elegiste **Solo copiar** o si el campo de destino ya no está activo. Haz clic donde quieras pegar y pulsa `Ctrl+V`. Windows también puede bloquear el pegado automático en aplicaciones con permisos de administrador.
 
-**El OCR no reconoce el texto.** Comprueba que Windows tenga instalado el paquete de idioma. Prueba con una captura más nítida.
+**El OCR no reconoce el texto.** En Windows, abre **Configuración > Hora e idioma > Idioma y región** (**Idioma** en Windows 10) y comprueba que tengas instalado el OCR de tu idioma. Prueba con una captura más nítida.
 
-**Falla la actualización o aparece SmartScreen.** Si usas la versión 1.0.5 o una anterior, actualiza a mano. Descarga el instalador de [GitHub Releases](https://github.com/mnardit/beetroot-releases/releases) y comprueba su procedencia antes de ejecutarlo. La firma de actualización de Tauri y la firma del editor de Windows son independientes. [Más respuestas](docs/public/FAQ.md)
+**Falla la actualización.** Si usas la versión 1.0.5 o una anterior, [descarga el instalador más reciente](https://github.com/mnardit/beetroot-releases/releases/latest) y actualiza a mano.
 
-## Comentarios
+**Windows SmartScreen muestra un aviso.** Puede ocurrir si Windows no reconoce al editor. Beetroot comprueba la firma de actualización de Tauri. La firma del editor en Windows es independiente. Descarga Beetroot desde [GitHub Releases](https://github.com/mnardit/beetroot-releases/releases) o [Microsoft Store](https://apps.microsoft.com/detail/9ng50mkds58x). [Más respuestas](docs/public/FAQ.md)
 
-[Comunica un fallo o propón una función](https://github.com/mnardit/beetroot-releases/issues). Dime qué versiones de Beetroot (**Configuración > Acerca de**) y de Windows (`winver`) usas y cómo puedo reproducir el problema. Quita los clips privados y las claves de las capturas. Comunica los problemas de seguridad [en privado](SECURITY.md).
+## Sugerencias y errores
+
+[Informa de un error o propón una función](https://github.com/mnardit/beetroot-releases/issues). Dime qué versiones de Beetroot (**Configuración > Acerca de**) y de Windows (`winver`) usas y cómo puedo reproducir el problema. Quita los clips privados y las claves de las capturas y oculta los nombres de las aplicaciones y las rutas de archivos antes de compartir datos de diagnóstico. Comunica los problemas de seguridad [en privado](SECURITY.md).
 
 ## Cómo colaborar
 
-Agradezco las traducciones y las pequeñas correcciones. Si tienes en mente un cambio grande, háblalo conmigo primero. Para desarrollar la parte nativa necesitas Windows. Las comprobaciones de la interfaz también funcionan en Linux y macOS. No necesitas claves de firma.
+Agradezco las traducciones y las pequeñas correcciones. Si tienes en mente un cambio grande, háblalo conmigo primero. Para desarrollar la parte nativa necesitas Windows. Las comprobaciones del frontend también funcionan en Linux y macOS. No necesitas claves de firma.
 
 [Código fuente](https://github.com/mnardit/beetroot-releases) · [Cómo colaborar](CONTRIBUTING.md) · [Arquitectura](docs/architecture.md) · [Documentación](docs/public/index.md) · [Historial de cambios](CHANGELOG.md)
 
 ## Licencia y créditos
 
-La [licencia Apache 2.0](LICENSE) permite el uso personal y comercial, la modificación y la redistribución conforme a sus condiciones. [Autoría](NOTICE) · [Licencias de terceros](THIRD_PARTY_NOTICES.md) · [Condiciones de uso](TERMS.md)
+Beetroot se distribuye bajo la [licencia Apache 2.0](LICENSE). Puedes usarlo en casa o en el trabajo, modificarlo y compartirlo. Consulta los detalles en la licencia. [Autoría](NOTICE) · [Licencias de terceros](THIRD_PARTY_NOTICES.md) · [Condiciones de uso](TERMS.md)
 
 [Tauri 2](https://tauri.app/) · React 19 · TypeScript · Rust · SQLite
 
