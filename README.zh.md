@@ -127,7 +127,7 @@ choco install beetroot
 
 - **5 个内置视觉提示词** — 识别文字、描述图片、提取数据、总结图片内容、翻译图片文字
 - **适用于历史记录中的所有图片** — 截图、照片、扫描件、手写笔记
-- **云端 + 本地** — GPT-5.4、Claude、Gemini，或本地模型（Ollama llava/bakllava/moondream、LM Studio）
+- **云端 + 本地** — GPT-6、Claude、Gemini，或本地模型（Ollama llava/bakllava/moondream、LM Studio）
 - **自定义视觉提示词** — 在设置 → AI 中创建，类型选择"图片"
 - **应用场景：** 识别手写处方、从收据中提取数据、OCR 外语截图、描述图表和图示
 
@@ -206,7 +206,7 @@ choco install beetroot
 历史记录保存在本地。仅在您请求转换时，云 AI 才会收到选中的内容和提示词。本地 AI 使用回环服务器，该服务器自身的日志和网络行为取决于其配置。更新和密钥测试也会发出请求。详见 [PRIVACY.md](PRIVACY.md)。
 
 **Beetroot 能识别图片中的文字吗？**
-可以。右键点击剪贴板历史中的图片 → AI → 识别文字。支持云端提供商（GPT-5.4、Claude、Gemini）和本地视觉模型（Ollama llava、LM Studio）。如果只需要简单 OCR 而不需要 AI，可以使用内置 OCR 功能（Windows 原生引擎，完全离线）。
+可以。右键点击剪贴板历史中的图片 → AI → 识别文字。支持云端提供商（GPT-6、Claude、Gemini）和本地视觉模型（Ollama llava、LM Studio）。如果只需要简单 OCR 而不需要 AI，可以使用内置 OCR 功能（Windows 原生引擎，完全离线）。
 
 **AI 视觉可以离线使用吗？**
 可以，需要在本地服务器中运行已下载的模型。Beetroot 通过回环连接访问服务器；请同时检查服务器自身的离线设置。

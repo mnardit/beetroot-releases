@@ -19,7 +19,7 @@ function formatMessage(level: LogLevel, module: string, message: string): string
   return `[${ts}] [${level.toUpperCase()}] [${module}] ${message}`;
 }
 
-export type Logger = ReturnType<typeof createLogger>;
+type Logger = ReturnType<typeof createLogger>;
 
 /** Create a namespaced logger. Level controlled by VITE_LOG_LEVEL (default: debug in dev, warn in prod). */
 export function createLogger(module: string) {

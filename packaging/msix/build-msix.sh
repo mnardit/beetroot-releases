@@ -25,6 +25,16 @@ if [ ! -f "$RELEASE_DIR/beetroot.exe" ]; then
   exit 1
 fi
 
+# A leftover executable from an older build must not ship under the new package version.
+EXE_VERSION=$(powershell.exe -NoProfile -Command "[System.Diagnostics.FileVersionInfo]::GetVersionInfo('$(cygpath -w "$RELEASE_DIR/beetroot.exe")').ProductVersion" | tr -d '\r')
+case "$EXE_VERSION" in
+  "$THREE_PART" | "$THREE_PART".0) ;;
+  *)
+    echo "ERROR: beetroot.exe is version '$EXE_VERSION', expected $THREE_PART. Rebuild with 'npm run build:desktop'."
+    exit 1
+    ;;
+esac
+
 if [ ! -f "$MAKEAPPX" ]; then
   echo "ERROR: MakeAppx.exe not found at $MAKEAPPX"
   exit 1

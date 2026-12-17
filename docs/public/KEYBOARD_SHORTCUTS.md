@@ -28,6 +28,7 @@ These shortcuts apply while the popup/list is active. In particular, Ctrl+1 thro
 | Shortcut                     | Action                                                                              |
 | ---------------------------- | ----------------------------------------------------------------------------------- |
 | Arrow Up / Arrow Down        | Navigate the clip list                                                              |
+| Arrow Left / Arrow Right     | Switch tabs (All, Starred, Text...). In typed search text they move the cursor.     |
 | Home                         | Jump to first clip                                                                  |
 | End                          | Jump to last clip                                                                   |
 | Page Up / Page Down          | Jump 10 clips up / down                                                             |
@@ -37,6 +38,8 @@ These shortcuts apply while the popup/list is active. In particular, Ctrl+1 thro
 | Ctrl+1 through Ctrl+9        | Quick-paste the 1st through 9th clip                                                |
 | Ctrl+C                       | Copy the selected clip to clipboard without pasting                                 |
 | Alt+S                        | Star / unstar the selected clip                                                     |
+| Alt+G                        | Edit the tags of the selected clip (or of all selected clips)                       |
+| Ctrl+G                       | Open the Tags filter with the cursor in its search                                  |
 | Alt+T                        | Toggle the Transform menu for the selected clip (open and close)                    |
 | Alt+Delete                   | Delete the selected clip                                                            |
 | Ctrl+Space                   | Toggle multi-select on the current clip                                             |

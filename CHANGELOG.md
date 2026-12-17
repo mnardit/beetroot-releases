@@ -7,7 +7,32 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-No unreleased changes.
+## [1.6.8] - 2026-12-17
+
+The biggest update since Beetroot went open source. Three things I'm happiest about:
+
+### Tags
+
+Press Alt+G to tag a clip, then filter by tag with Ctrl+G or type `#work` in search. Tagged clips are never removed by automatic cleanup. To get you started, Beetroot adds four example tags: work, personal, code and ideas. Rename or delete them as you like.
+
+### Typing in your language
+
+You can start typing right after the shortcut in Chinese, Japanese or Korean, and the input method now works in search. French, German, Spanish and Polish layouts got the same care: accents, AltGr and dead keys behave. Many of these fixes came from your bug reports. Thank you.
+
+### A cleaner look
+
+The clip list, Settings and the welcome guide were redesigned. Everything is easier to read and keyboard shortcuts are easier to discover.
+
+### Also new
+
+- **Skip apps you don't want in history.** Right-click a clip and choose "Don't save clips from …". Handy for password managers and voice typing.
+- **Passwords and keys stay hidden** in the list until you choose Reveal.
+- **Zoom and pan images** in the preview, or open them in your usual viewer.
+- **Left and Right arrows switch tabs** when the search field is empty.
+
+### Fixes
+
+Cleanup and Undo are safer, and images now survive moving your data folder or a database recovery. AI transforms only replace your text with a complete answer, and the model lists are up to date. Search in long clips is faster and no longer freezes on code-like text.
 
 ## [1.6.7] - 2026-09-09
 

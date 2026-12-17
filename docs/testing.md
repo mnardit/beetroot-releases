@@ -34,5 +34,3 @@ Run the [native harness](../tests/smoke/README.md) in a disposable Hyper-V Windo
 The PowerShell harness unit tests do not launch Beetroot or touch the clipboard: `Invoke-Pester tests/smoke/Harness.Tests.ps1`. `npm run audit:locales` validates translated interpolation parameters and reports missing keys, which use the English fallback.
 
 Exercise capture, paste suppression, search, hotkeys, settings and application restart with synthetic data. Use a real MSIX installation when testing Store autostart; see [MSIX packaging](../packaging/msix/README.md). Test standalone installation and updater behavior separately from Store updates.
-
-`e2e/` is an inactive Playwright scaffold, not part of the verified test suite. See [its status](../e2e/README.md) before using it.

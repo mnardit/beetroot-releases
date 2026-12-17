@@ -4,7 +4,7 @@
 
 **Last updated:** September 8, 2026
 
-This policy describes the source in this repository, including changes planned for 1.6.7. The current packaged release is 1.6.6 and does not yet include those changes. In particular, older versions store AI keys in WebView settings instead of Windows Credential Manager.
+This policy describes Beetroot 1.6.7 and later. Versions before 1.6.7 store AI keys in WebView settings instead of Windows Credential Manager.
 
 ## 1. What Beetroot Stores
 
@@ -44,7 +44,7 @@ Disabling automatic updates stops the startup check, not manual checks, download
 
 ### Cloud AI
 
-Beetroot supports OpenAI, Gemini, Anthropic and DeepSeek. Cloud features require your own provider API key. Only providers and models that support images can perform vision transforms; DeepSeek integration is text-only.
+Beetroot supports OpenAI, Gemini, Anthropic and DeepSeek. Cloud features require your own provider API key. Only providers and models that support images can perform vision transforms.
 
 A transform sends the selected content and prompt directly to the provider. Images may expose everything visible in a screenshot. Consider the sensitivity of the content before submitting it. Beetroot does not control the provider's retention, training policies, processing locations or account settings.
 
@@ -71,7 +71,7 @@ This depends on the copying application publishing the marker. It is not a guara
 
 ## 4. Retention and Deletion
 
-The default history limit is 500 items; **Settings > General** offers other limits and optional age-based deletion. Starred items are excluded from automatic pruning. Individual items and history can be deleted in the app.
+The default history limit is 500 items; **Settings > General** offers other limits and optional age-based deletion. Starred and tagged items are excluded from automatic pruning. Individual items and history can be deleted in the app.
 
 Deleting a history entry is not secure erasure. Undo state, database backups, recovery copies and backups made by you or other software may still retain content. Database backups do not include separate PNG image files, WebView settings or Credential Manager keys.
 
