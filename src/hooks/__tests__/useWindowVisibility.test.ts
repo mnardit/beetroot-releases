@@ -157,4 +157,41 @@ describe("useWindowVisibility", () => {
     vi.advanceTimersByTime(BLUR_HIDE_DELAY_MS);
     expect(mockHide).not.toHaveBeenCalled();
   });
+
+  it("immediately unlistens late registrations and ignores their callbacks", async () => {
+    const unlisten = vi.fn();
+    const show = vi.fn();
+    mockOnFocusChanged.mockResolvedValueOnce(unlisten);
+    mockListen.mockResolvedValueOnce(unlisten).mockResolvedValueOnce(unlisten);
+    const { unmount } = renderHook(() => useWindowVisibility(show));
+    unmount();
+    await Promise.resolve();
+    expect(unlisten).toHaveBeenCalledTimes(3);
+    mockOnFocusChanged.mock.calls[0][0]({ payload: false });
+    mockListen.mock.calls[0][1]();
+    vi.runAllTimers();
+    expect(show).not.toHaveBeenCalled();
+    expect(mockHide).not.toHaveBeenCalled();
+  });
+
+  it.each(["focus", "reopen", "suppress", "generation", "window-hidden"])(
+    "cancels every blur timer on %s",
+    (event) => {
+      const { rerender } = renderHook(
+        (suppressHideOnBlur: boolean) => useWindowVisibility(vi.fn(), { suppressHideOnBlur }),
+        { initialProps: false },
+      );
+      const focus = mockOnFocusChanged.mock.calls[0][0];
+      focus({ payload: false });
+      focus({ payload: false });
+      if (event === "focus") focus({ payload: true });
+      if (event === "reopen") window.dispatchEvent(new Event("beetroot-popup-changed"));
+      if (event === "suppress") rerender(true);
+      if (event === "generation") window.__beetrootPopup = 123;
+      if (event === "window-hidden") mockListen.mock.calls.find(([name]) => name === event)![1]();
+      vi.advanceTimersByTime(BLUR_HIDE_DELAY_MS);
+      delete window.__beetrootPopup;
+      expect(mockHide).not.toHaveBeenCalled();
+    },
+  );
 });

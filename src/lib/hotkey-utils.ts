@@ -4,8 +4,16 @@
 /** Default hotkey for the main toggle shortcut. */
 export const DEFAULT_HOTKEY = "Ctrl+Backquote";
 
+/** Multi-select and quick selection use physical positions. Undo follows the letter Z. */
+export const RESERVED_POPUP_CHORD = /^Ctrl\+(Space|Digit[1-9])$/;
+
+export function isUndoHotkey(hotkey: string, labels: Record<string, string>): boolean {
+  const key = displayHotkey(hotkey, labels);
+  return key === "Ctrl+Z" || (hotkey === "Ctrl+KeyZ" && !/^Ctrl\+[A-Z]$/.test(key));
+}
+
 /** Allowed physical key codes for hotkey registration (e.code values). */
-export const ALLOWED_KEY_CODES = new Set([
+const ALLOWED_KEY_CODES = new Set([
   "Space",
   "Backquote",
   "Semicolon",
