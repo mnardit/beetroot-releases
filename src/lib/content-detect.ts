@@ -1,5 +1,9 @@
 export type ContentType = "url" | "email" | "code" | "json" | "color" | "plain";
 
+export function isFilePath(text: string) {
+  return /^(?:[a-z]:[\\/]|\\\\[^\\\s]+\\|~\/|\.\.?\/|\/[^/\s]+\/|file:\/\/)[^\r\n]+$/i.test(text);
+}
+
 const URL_RE = /^https?:\/\/\S+|^www\.\S+/i;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const HEX_COLOR_RE = /^#(?:[0-9a-f]{3}){1,2}$/i;
@@ -17,7 +21,8 @@ const SHELL_RE =
 const CODE_LANG_SPECIFIC =
   /\bfn\s+\w+|impl\s+\w+|\btrait\s+\w+|println!|macro_rules!|#\[derive|func\s+\w+|defer\s|:=\s|fmt\.\w+|guard\s+let|@IBOutlet|attr_accessor|elsif\b|unless\b|<\?php|\$this->/;
 // Object/config literals: multiple key: value lines with nesting (JS objects, YAML-like configs)
-const OBJ_LITERAL_RE = /^\s*\{[\s\S]*\w+\s*:\s*.+[\s\S]*\w+\s*:\s*.+[\s\S]*\}\s*$/;
+// Pairs are counted one by one: a single pattern for the whole literal backtracks for seconds.
+const KEY_VALUE_RE = /\w\s*:\s*[^\s}]/g;
 const REGEX_RE = /\\[sdwbSDWB]|\\[tn]|\[\^[^\]]+\]|\(\?[=!:<]/;
 // Windows paths (C:\...) and LaTeX (\section, \begin) produce false \s, \d, \b, \t, \n matches
 const WIN_PATH_RE = /^[A-Za-z]:\\/;
@@ -29,6 +34,12 @@ const COLOR_EXTRACT_RE =
   /#(?:[0-9a-f]{3}){1,2}\b|rgba?\(\s*\d{1,3}\s*,\s*\d{1,3}\s*,\s*\d{1,3}(?:\s*,\s*[\d.]+)?\s*\)|hsla?\(\s*\d{1,3}\s*,\s*\d{1,3}%?\s*,\s*\d{1,3}%?(?:\s*,\s*[\d.]+)?\s*\)/i;
 
 const contentTypeCache = new Map<string, ContentType>();
+
+function looksLikeObjectLiteral(text: string): boolean {
+  if (!text.startsWith("{") || !text.endsWith("}")) return false;
+  const pairs = text.matchAll(KEY_VALUE_RE);
+  return !pairs.next().done && !pairs.next().done;
+}
 
 function looksLikeCode(text: string): boolean {
   // JS/Python/Java/C keywords + braces/semicolons
@@ -66,7 +77,7 @@ export function detectContentType(text: string): ContentType {
         result = "json";
       } catch {
         // not valid JSON — check for code patterns or object/config literals
-        if (looksLikeCode(trimmed) || OBJ_LITERAL_RE.test(trimmed)) result = "code";
+        if (looksLikeCode(trimmed) || looksLikeObjectLiteral(trimmed)) result = "code";
       }
     } else if (looksLikeCode(trimmed)) result = "code";
   }
