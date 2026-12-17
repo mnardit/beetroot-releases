@@ -1,8 +1,28 @@
-# Beetroot
+<p align="center">
+  <img src="docs/screenshots/hero-dark.png" alt="Beetroot — Windows用クリップボードマネージャー" width="700" />
+</p>
 
-[English](README.md) · [Deutsch](README.de.md) · [Español](README.es.md) · [Русский](README.ru.md) · [中文](README.zh.md) · [日本語](README.ja.md)
+<h1 align="center">Beetroot</h1>
 
-**[Beetroot 1.6.8](https://github.com/mnardit/beetroot-releases/releases/tag/v1.6.8)** · [Windows 版をダウンロード](https://github.com/mnardit/beetroot-releases/releases/latest) · [Microsoft Store](https://apps.microsoft.com/detail/9ng50mkds58x) · [公式サイト](https://max.nardit.com/beetroot)
+<p align="center">
+  <a href="https://github.com/mnardit/beetroot-releases">ソースコード</a> · <a href="CONTRIBUTING.md">開発に参加</a> · <a href="https://max.nardit.com">Max Nardit</a>
+</p>
+
+<p align="center">
+  <a href="https://github.com/mnardit/beetroot-releases/releases/latest"><img src="https://img.shields.io/github/v/release/mnardit/beetroot-releases?label=version" alt="バージョン"></a>
+  <a href="https://github.com/mnardit/beetroot-releases/releases"><img src="https://img.shields.io/github/downloads/mnardit/beetroot-releases/total" alt="ダウンロード数"></a>
+  <img src="https://img.shields.io/badge/platform-Windows%2010%2F11-0078D4" alt="Windows 10/11">
+  <img src="https://img.shields.io/badge/price-free-brightgreen" alt="無料">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache%202.0-blue" alt="Apache 2.0"></a>
+</p>
+
+<p align="center">
+  <a href="https://github.com/mnardit/beetroot-releases/releases/latest"><strong>Beetrootをダウンロード（無料）</strong></a> · <a href="https://apps.microsoft.com/detail/9ng50mkds58x">Microsoft Store</a> · <a href="https://max.nardit.com/beetroot">ウェブサイト</a> · <a href="https://github.com/mnardit/beetroot-releases/releases">変更履歴</a>
+</p>
+
+<p align="center">
+  <a href="README.md">English</a> · <a href="README.de.md">Deutsch</a> · <a href="README.es.md">Español</a> · <a href="README.ru.md">Русский</a> · <a href="README.zh.md">中文</a> · <b>日本語</b>
+</p>
 
 [Max Nardit](https://max.nardit.com) です。Windows のクリップボードの履歴を管理するために Beetroot を作りました。無料で使えて、ソースコードも公開しています。広告、試用期間、有料プランはありません。
 
@@ -17,10 +37,6 @@
 **画面をすっきりと**。クリップ一覧、設定、初回のガイドを作り直しました。ショートカットの表示も見つけやすくなりました。
 
 ## スクリーンショット
-
-<p align="center">
-  <img src="docs/screenshots/hero-dark.png" alt="ダークテーマで表示した Beetroot のクリップボード履歴" width="700">
-</p>
 
 <p align="center">
   <img src="docs/screenshots/tags.png" alt="タグでクリップを絞り込む画面" width="46%">

@@ -1,8 +1,28 @@
-# Beetroot
+<p align="center">
+  <img src="docs/screenshots/hero-dark.png" alt="Beetroot — Windows 剪贴板管理器" width="700" />
+</p>
 
-[English](README.md) · [Deutsch](README.de.md) · [Español](README.es.md) · [Русский](README.ru.md) · [中文](README.zh.md) · [日本語](README.ja.md)
+<h1 align="center">Beetroot</h1>
 
-**[Beetroot 1.6.8](https://github.com/mnardit/beetroot-releases/releases/tag/v1.6.8)** · [下载 Windows 版](https://github.com/mnardit/beetroot-releases/releases/latest) · [Microsoft Store](https://apps.microsoft.com/detail/9ng50mkds58x) · [官网](https://max.nardit.com/beetroot)
+<p align="center">
+  <a href="https://github.com/mnardit/beetroot-releases">源代码</a> · <a href="CONTRIBUTING.md">参与开发</a> · <a href="https://max.nardit.com">Max Nardit</a>
+</p>
+
+<p align="center">
+  <a href="https://github.com/mnardit/beetroot-releases/releases/latest"><img src="https://img.shields.io/github/v/release/mnardit/beetroot-releases?label=version" alt="版本"></a>
+  <a href="https://github.com/mnardit/beetroot-releases/releases"><img src="https://img.shields.io/github/downloads/mnardit/beetroot-releases/total" alt="下载量"></a>
+  <img src="https://img.shields.io/badge/platform-Windows%2010%2F11-0078D4" alt="Windows 10/11">
+  <img src="https://img.shields.io/badge/price-free-brightgreen" alt="免费">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache%202.0-blue" alt="Apache 2.0"></a>
+</p>
+
+<p align="center">
+  <a href="https://github.com/mnardit/beetroot-releases/releases/latest"><strong>下载 Beetroot（免费）</strong></a> · <a href="https://apps.microsoft.com/detail/9ng50mkds58x">Microsoft Store</a> · <a href="https://max.nardit.com/beetroot">官网</a> · <a href="https://github.com/mnardit/beetroot-releases/releases">更新日志</a>
+</p>
+
+<p align="center">
+  <a href="README.md">English</a> · <a href="README.de.md">Deutsch</a> · <a href="README.es.md">Español</a> · <a href="README.ru.md">Русский</a> · <b>中文</b> · <a href="README.ja.md">日本語</a>
+</p>
 
 我是 [Max Nardit](https://max.nardit.com)。Beetroot 是我为 Windows 写的一款剪贴板管理器，免费、开源。没有广告、试用期或付费档位。
 
@@ -17,10 +37,6 @@
 **界面更清楚了**。我重新设计了剪贴列表、设置和欢迎指南。现在更容易找到快捷键提示了。
 
 ## 截图
-
-<p align="center">
-  <img src="docs/screenshots/hero-dark.png" alt="Beetroot 深色主题下的剪贴板历史记录" width="700">
-</p>
 
 <p align="center">
   <img src="docs/screenshots/tags.png" alt="按标签筛选剪贴项" width="46%">
