@@ -1,0 +1,31 @@
+.tooltip-anchor {
+  display: contents;
+}
+
+.tooltip {
+  position: fixed;
+  z-index: var(--z-toast);
+  display: inline-flex;
+  align-items: safe center;
+  gap: var(--sp-8);
+  inline-size: max-content;
+  max-inline-size: min(calc(var(--dialog-w) - var(--sp-40)), 100% - var(--sp-8));
+  min-block-size: var(--control-sm);
+  max-block-size: calc(100% - var(--sp-8));
+  overflow: auto;
+  padding: var(--sp-2) var(--sp-8);
+  border: var(--hairline-w) solid var(--hairline);
+  border-radius: var(--radius-md);
+  background: var(--surface-raised);
+  box-shadow: var(--shadow-md);
+  color: var(--ink);
+  font: var(--text-caption-weight) var(--text-caption-size) / var(--text-caption-line-height)
+    var(--font-ui-small);
+  overflow-wrap: anywhere;
+}
+
+@media (forced-colors: active) {
+  .tooltip {
+    border-color: CanvasText;
+  }
+}
