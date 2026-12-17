@@ -24,7 +24,7 @@
   <a href="README.md">English</a> · <a href="README.de.md">Deutsch</a> · <b>Español</b> · <a href="README.ru.md">Русский</a> · <a href="README.zh.md">中文</a> · <a href="README.ja.md">日本語</a>
 </p>
 
-Soy [Max Nardit](https://max.nardit.com). Creé Beetroot para gestionar el portapapeles de Windows. Es gratis y de código abierto. No hay anuncios, periodos de prueba ni planes de pago.
+Cuando pasé de Mac a Windows, eché de menos Paste, así que creé Beetroot: un gestor del portapapeles para Windows, gratis y de código abierto. No hay anuncios, periodos de prueba ni planes de pago.
 
 `Win+V` viene bien para recuperar algo que acabas de copiar. Para encontrar aquel comando del martes pasado, escribe en Beetroot la parte que recuerdes, filtra los clips de texto por la aplicación de origen y pulsa `Intro` para pegarlo. El historial se conserva al reiniciar el equipo.
 

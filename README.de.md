@@ -24,7 +24,7 @@
   <a href="README.md">English</a> · <b>Deutsch</b> · <a href="README.es.md">Español</a> · <a href="README.ru.md">Русский</a> · <a href="README.zh.md">中文</a> · <a href="README.ja.md">日本語</a>
 </p>
 
-Ich bin [Max Nardit](https://max.nardit.com). Ich habe Beetroot entwickelt, einen kostenlosen Open-Source-Manager für die Windows-Zwischenablage. Es gibt keine Werbung, Testphasen oder kostenpflichtigen Pakete.
+Als ich vom Mac auf Windows umgestiegen bin, hat mir Paste gefehlt. Also habe ich Beetroot gebaut, einen kostenlosen Open-Source-Manager für die Windows-Zwischenablage. Es gibt keine Werbung, Testphasen oder kostenpflichtigen Pakete.
 
 Für die letzten paar Einträge reicht oft `Win+V`. Den Befehl vom letzten Dienstag findest du mit Beetroot wieder. Tipp ein, woran du dich erinnerst, filtere die Textclips nach der App, aus der du kopiert hast, und drücke zum Einfügen `Eingabe`. Der Verlauf bleibt auch nach einem Neustart erhalten.
 

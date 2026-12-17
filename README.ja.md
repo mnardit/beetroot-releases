@@ -24,7 +24,7 @@
   <a href="README.md">English</a> · <a href="README.de.md">Deutsch</a> · <a href="README.es.md">Español</a> · <a href="README.ru.md">Русский</a> · <a href="README.zh.md">中文</a> · <b>日本語</b>
 </p>
 
-[Max Nardit](https://max.nardit.com) です。Windows のクリップボードの履歴を管理するために Beetroot を作りました。無料で使えて、ソースコードも公開しています。広告、試用期間、有料プランはありません。
+Mac から Windows に移ったとき、Paste が恋しくなって Beetroot を作りました。Windows 向けの無料・オープンソースのクリップボードマネージャーです。広告、試用期間、有料プランはありません。
 
 さっきコピーしたものなら、`Win+V` で見つかります。先週の火曜日にコピーしたコマンドなら、Beetroot に覚えている部分を入力して、テキストのクリップをコピー元のアプリで絞り込んでください。`Enter` で貼り付けられます。パソコンを再起動しても履歴は残ります。
 
