@@ -2,7 +2,7 @@
 
 This directory contains manifests for distributing Beetroot through Windows package managers.
 
-The checked-in manifests describe the published 1.6.7 binaries under Apache-2.0. Manifest metadata must match the distributed binary.
+The checked-in manifests describe the published 1.6.8 binaries under Apache-2.0. Manifest metadata must match the distributed binary.
 
 For each new release, update the version, artifact URLs, hashes and license metadata together. Pin license URLs to the corresponding release tag and leave previously published artifacts unchanged.
 
