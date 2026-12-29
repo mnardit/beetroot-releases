@@ -141,6 +141,14 @@ Thanks for helping with translations and small fixes. Please talk to me before s
 
 [Source](https://github.com/mnardit/beetroot-releases) · [Contributing](CONTRIBUTING.md) · [Architecture](docs/architecture.md) · [Documentation](docs/public/index.md) · [Changelog](CHANGELOG.md)
 
+## Code signing policy
+
+Beetroot’s Windows installers are **not signed yet**. I’m applying to the [SignPath Foundation](https://signpath.org) program for open-source projects. Once Beetroot is accepted, signed releases will carry this note: “Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org).”
+
+- GitHub Actions builds each release from the source code in this repository.
+- Committer, reviewer and approver: [Max Nardit](https://github.com/mnardit). I review outside contributions before merging them and approve each release for signing by hand.
+- Privacy: Beetroot connects to GitHub to check for updates (you can turn off automatic checks) and to an AI provider only when you use it. See the [Privacy Policy](PRIVACY.md).
+
 ## License and credits
 
 Beetroot is licensed under the [Apache License 2.0](LICENSE). Use it at home or at work, change it or share it. The license has the details. [NOTICE](NOTICE) · [Third-party licenses](THIRD_PARTY_NOTICES.md) · [Terms](TERMS.md)
